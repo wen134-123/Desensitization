@@ -1,0 +1,84 @@
+{
+  "sample_count": 14,
+  "mode": "filtered",
+  "models": {
+    "baseline": {
+      "metrics": [
+        {
+          "category": "PERSON",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 11,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "category": "COMPANY",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "category": "ADDRESS",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 6,
+          "fp": 0,
+          "fn": 0
+        }
+      ],
+      "false_positives": [],
+      "false_negatives": []
+    },
+    "candidate": {
+      "metrics": [
+        {
+          "category": "PERSON",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 11,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "category": "COMPANY",
+          "precision": 0.9230769230769231,
+          "recall": 0.9230769230769231,
+          "f1": 0.9230769230769231,
+          "tp": 12,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "category": "ADDRESS",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 6,
+          "fp": 0,
+          "fn": 0
+        }
+      ],
+      "false_positives": [
+        {
+          "text": "中国政府采购网公开中标公告显示，华云智联信息技术有限公司中标本次信息化采购项目，代理机构中恒信招标代理有限公司负责组织评审，项目负责人为张明远。",
+          "prediction": "恒信招标代理有限公司",
+          "category": "COMPANY"
+        }
+      ],
+      "false_negatives": [
+        {
+          "text": "中国政府采购网公开中标公告显示，华云智联信息技术有限公司中标本次信息化采购项目，代理机构中恒信招标代理有限公司负责组织评审，项目负责人为张明远。",
+          "expected": "中恒信招标代理有限公司",
+          "category": "COMPANY"
+        }
+      ]
+    }
+  }
+}
