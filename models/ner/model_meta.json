@@ -1,16 +1,12 @@
 {
-  "version": "v4",
-  "created_at": "2026-11-26",
+  "version": "v5",
+  "created_at": "2026-11-27",
   "tagging_scheme": "BMESO-compatible",
-  "labels": [
-    "PERSON",
-    "COMPANY",
-    "ADDRESS"
-  ],
-  "source": "seed core + reviewed feedback + synthetic + targeted synthetic",
-  "training_samples": 10463,
-  "best_dev_f1": 0.9992,
-  "evaluation_report": "datasets/ner/evaluation-v4-release.json",
-  "notes": "v4 uses expanded person/company/domain synthetic data. COMPANY false positives improved from 5 to 4 on the fixed release evaluation; PERSON and ADDRESS did not regress.",
+  "labels": ["O", "S-INTEGER", "S-ORDINAL", "S-LOCATION", "S-DATE", "S-ORGANIZATION", "B-LOCATION", "M-LOCATION", "E-LOCATION", "S-PERSON", "S-MONEY", "S-DURATION", "B-ORGANIZATION", "E-ORGANIZATION", "S-TIME", "M-ORGANIZATION", "S-LENGTH", "S-AGE", "S-FREQUENCY", "S-ANGLE", "S-PHONE", "S-PERCENT", "S-FRACTION", "S-WEIGHT", "S-AREA", "S-CAPACTITY", "S-DECIMAL", "S-MEASURE", "S-SPEED", "S-TEMPERATURE", "S-POSTALCODE", "S-RATE", "S-WWW", "B-PERSON", "M-PERSON", "E-PERSON"],
+  "source": "local review feedback and curated NER datasets",
+  "training_samples": 10937,
+  "best_dev_f1": null,
+  "evaluation_report": "datasets/ner/evaluation-candidate-release.json",
+  "notes": "v5 is exported from reviewed local feedback and curated data. On the 2,346-sample release set, total FP dropped from 37 to 2 and total FN dropped from 53 to 7 versus v4.",
   "app_version": "1.0.5"
 }
