@@ -58,8 +58,25 @@ def test_boundary_correction_keeps_positive_and_ignores_overreach() -> None:
     assert records[0]["spans"][0]["entity"] == "神佳米公司"
 
 
+def test_plain_hard_negative_sentences_survive() -> None:
+    """51 行 hard_negatives.jsonl 里 41 行只有 reason、无 spans/negative_spans——
+    旧逻辑会静默丢弃它们；修复后必须全量进训练。"""
+    plain = {
+        "domain": "bidding_finance",
+        "review_status": "confirmed",
+        "source": "hard_negative",
+        "text": "周末安排值班，不作为工期顺延依据。",
+        "spans": [],
+        "hard_negative_reason": "周末是时间词，不是PERSON",
+    }
+    records = build_training_samples([], [plain])
+    assert len(records) == 1, "纯负例行（只有 reason）被丢弃了"
+    assert records[0]["spans"] == []
+
+
 if __name__ == "__main__":
     test_rejected_feedback_becomes_narrow_negative()
     test_positive_feedback_is_preserved()
     test_boundary_correction_keeps_positive_and_ignores_overreach()
+    test_plain_hard_negative_sentences_survive()
     print("NER training data checks passed")

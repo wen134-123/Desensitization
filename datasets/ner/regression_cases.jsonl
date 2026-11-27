@@ -1,8 +1,8 @@
-{"domain":"bidding_finance","text":"质控复核某某某","review_status":"confirmed","source":"regression","spans":[{"start":4,"end":7,"label":"PERSON","entity":"某某某"}]}
-{"domain":"bidding_finance","text":"某某某 性别：男 年龄：58岁 职务：董事长","review_status":"confirmed","source":"regression","spans":[{"start":0,"end":3,"label":"PERSON","entity":"某某某"}]}
-{"domain":"bidding_finance","text":"项目负责人某某某、项目经理某某某全程参与","review_status":"confirmed","source":"regression","spans":[{"start":5,"end":8,"label":"PERSON","entity":"某某某"},{"start":13,"end":16,"label":"PERSON","entity":"某某某"}]}
-{"domain":"bidding_finance","text":"某某某某某某某某某某某某某某某某某某某某某某某某","review_status":"confirmed","source":"regression","spans":[{"start":0,"end":24,"label":"ADDRESS","entity":"某某某某某某某某某某某某某某某某某某某某某某某某"}]}
-{"domain":"bidding_finance","text":"印花税、万元、周末、管理层、管理费、满足、水务","review_status":"confirmed","source":"regression","spans":[]}
-{"domain":"bidding_finance","text":"纳入集团管理，电力能源类集团属于类目描述","review_status":"confirmed","source":"regression","spans":[]}
-{"domain":"bidding_finance","text":"负责神木至佳县路","review_status":"confirmed","source":"regression","spans":[]}
-{"domain":"bidding_finance","text":"某某某某某某某某某某负责本项目实施","review_status":"confirmed","source":"regression","spans":[{"start":0,"end":10,"label":"COMPANY","entity":"某某某某某某某某某某"}]}
+{"domain": "bidding_finance", "text": "质控复核某某某", "review_status": "confirmed", "source": "regression", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "某某某"}]}
+{"domain": "bidding_finance", "text": "某某某 性别：男 年龄：58岁 职务：董事长", "review_status": "confirmed", "source": "regression", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "某某某"}]}
+{"domain": "bidding_finance", "text": "项目负责人某某某、项目经理某某某全程参与", "review_status": "confirmed", "source": "regression", "spans": [{"start": 5, "end": 8, "label": "PERSON", "entity": "某某某"}, {"start": 13, "end": 16, "label": "PERSON", "entity": "某某某"}]}
+{"domain": "bidding_finance", "text": "某某某某某某某某某某某某某某某某某某某某某某某某", "review_status": "confirmed", "source": "regression", "spans": [{"start": 0, "end": 24, "label": "ADDRESS", "entity": "某某某某某某某某某某某某某某某某某某某某某某某某"}]}
+{"domain": "bidding_finance", "text": "印花税、万元、周末、管理层、管理费、满足、水务", "review_status": "confirmed", "source": "regression", "spans": [], "hard_negative_reason": "历史回归负例：全句无实体"}
+{"domain": "bidding_finance", "text": "纳入集团管理，电力能源类集团属于类目描述", "review_status": "confirmed", "source": "regression", "spans": [], "hard_negative_reason": "历史回归负例：全句无实体"}
+{"domain": "bidding_finance", "text": "负责神木至佳县路", "review_status": "confirmed", "source": "regression", "spans": [], "hard_negative_reason": "历史回归负例：全句无实体"}
+{"domain": "bidding_finance", "text": "某某某某某某某某某某负责本项目实施", "review_status": "confirmed", "source": "regression", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "某某某某某某某某某某"}]}

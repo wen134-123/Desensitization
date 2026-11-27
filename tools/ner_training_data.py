@@ -165,7 +165,7 @@ def build_training_samples(
         normalized["negative_spans"] = [
             span for span in sample.get("negative_spans") or [] if _valid_span(span, len(text))
         ]
-        if normalized["spans"] or normalized["negative_spans"]:
+        if normalized["spans"] or normalized["negative_spans"] or normalized.get("hard_negative_reason"):
             normalized_hard_negatives.append(normalized)
 
     training: list[dict] = []
@@ -184,6 +184,10 @@ def build_training_samples(
         if sample.get("spans"):
             training.append(sample)
         elif sample.get("negative_spans"):
+            training.append(sample)
+        elif sample.get("hard_negative_reason"):
+            # 纯负例行（spans=[]、无 negative_spans、只有 reason）：
+            # 整句全 O 也是有效训练信号（"周末安排值班…"里没有任何实体）
             training.append(sample)
 
     return _dedupe(training)
