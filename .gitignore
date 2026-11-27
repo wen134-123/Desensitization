@@ -4,8 +4,16 @@ dist/
 __pycache__/
 *.pyc
 .DS_Store
+.tools/
+.cloudflare/
+.wrangler/
+feedback_config.json
+update_config.json
 
 workspace/
 
 license_server/data/
 license_server/keys/private_key.pem
+
+# 原始反馈数据含真实标书人名/公司名/地址，禁止入库
+datasets/ner/raw_feedback/**/*.jsonl

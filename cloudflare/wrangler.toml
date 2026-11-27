@@ -1,0 +1,22 @@
+name = "bidredact-feedback"
+main = "src/index.js"
+compatibility_date = "2026-11-24"
+account_id = "44193d959a1f98defe0811b904098f2f"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[triggers]
+crons = ["0 3 * * *"]
+
+[[r2_buckets]]
+binding = "RELEASE_BUCKET"
+bucket_name = "bidredact-release"
+
+[[d1_databases]]
+binding = "FEEDBACK_DB"
+database_name = "bidredact-feedback"
+database_id = "6bdb9c43-d733-494a-b74f-e58a02e740d3"

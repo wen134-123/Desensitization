@@ -1,0 +1,9 @@
+{
+  "upload_url": "https://bidredact-feedback.correhcj8.workers.dev/api/v1/feedback",
+  "auth_header": "X-BidRedact-Feedback-Token",
+  "auth_token_env": "REDACT_FEEDBACK_TOKEN",
+  "auth_token": "<从密码管理器粘贴 FEEDBACK_TOKEN>",
+  "timeout_seconds": 12,
+  "max_records": 2000,
+  "max_payload_bytes": 2097152
+}

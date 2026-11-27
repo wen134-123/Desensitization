@@ -132,7 +132,7 @@ python -m uvicorn license_server.app:app --host 0.0.0.0 --port 8790
 - 订单与支付回调骨架已内置：`POST /api/orders`、`GET /api/orders/{id}`、
   `POST /api/payments/webhook/{provider}`（HMAC-SHA256 校验）。
 - 开发环境可设 `LICENSE_DEV_PAYMENTS=1` 启用模拟支付。
-- `site/` 为定价与下载页，授权服务启动后挂载在根路径。
+- `apps/website/` 为 Next.js 官网与账户/下单前端，Cloudflare Worker 作为后端 API。
 
 | 管理命令 | 作用 |
 | --- | --- |
@@ -165,9 +165,9 @@ licensing.py       机器码、许可证校验、宽限期、心跳
 ner_backend.py     NER 后端（ONNX / jieba）
 redactor.py        识别、脱敏、预览、还原引擎
 models/ner/        内置 ONNX NER 模型
-web/               内嵌网页
+apps/desktop-ui/   内嵌桌面网页
 license_server/    授权服务器与管理 CLI
-site/              官网定价页
+apps/website/      Next.js 官网与账户/下单前端
 tools/             模型导出脚本
 bidredact.spec     PyInstaller 配置
 build_macos.sh     macOS 打包脚本

@@ -15,12 +15,16 @@
     result: null,
     analyzing: false,
     redacting: false,
-    restoring: false
+    restoring: false,
+    selectedExportIds: {},
+    feedbackUploadSelection: {}
   };
 
   var CATEGORY_ORDER = [
     "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK",
-    "EMAIL", "ADDRESS", "AMOUNT", "CODE", "CREDITCODE"
+    "EMAIL", "ADDRESS", "AMOUNT", "CODE", "CREDITCODE",
+    "IDENTITY", "CONTACT", "ORGCODE", "DOCNO", "FINANCE",
+    "VEHICLE", "DATE", "BRAND"
   ];
 
   var ALL_CATEGORIES = [
@@ -33,17 +37,34 @@
     { key: "ADDRESS", cn: "地址" },
     { key: "AMOUNT", cn: "报价/金额" },
     { key: "CODE", cn: "项目代号" },
-    { key: "CREDITCODE", cn: "信用代码" }
+    { key: "CREDITCODE", cn: "信用代码" },
+    { key: "IDENTITY", cn: "护照/年龄" },
+    { key: "CONTACT", cn: "邮编/网址/社交" },
+    { key: "ORGCODE", cn: "机构编码" },
+    { key: "DOCNO", cn: "文书/业务编号" },
+    { key: "FINANCE", cn: "证券/票据" },
+    { key: "VEHICLE", cn: "车辆标识" },
+    { key: "DATE", cn: "日期" },
+    { key: "BRAND", cn: "产品/品牌" }
   ];
 
   var STRATEGY_OPTIONS = [
+    { value: "none", label: "不需脱敏" },
     { value: "star", label: "星号遮盖（不可还原）" },
     { value: "fake", label: "假名替换（可还原）" },
+    { value: "mask", label: "涂色遮罩（不可还原）" },
     { value: "delete", label: "严格删除（不可还原）" }
   ];
 
   var DOC_EXT = [".docx", ".txt", ".md", ".markdown"];
   var MAX_SIZE = 50 * 1024 * 1024;
+  var FEEDBACK_HIGH_RISK_DOMAINS = {
+    legal: true,
+    finance_audit: true,
+    trade_cross_border: true,
+    medical_health: true
+  };
+  var FEEDBACK_SHORT_CONTEXT_RADIUS = 60;
 
   function currentPageSize() {
     var sel = $("previewPageSize");
@@ -87,6 +108,83 @@
     show(el);
   }
 
+  function simpleHash(text) {
+    var value = String(text || "");
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < value.length; i += 1) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function feedbackRecordKey(record, index) {
+    return record.occurrence_id || (record.category + ":" + simpleHash(record.entity + "\0" + record.context) + ":" + index);
+  }
+
+  function feedbackContextMode() {
+    var checked = qsa('input[name="feedbackUploadMode"]').filter(function (input) { return input.checked; })[0];
+    return checked ? checked.value : "short";
+  }
+
+  function defaultFeedbackMode(domain) {
+    return FEEDBACK_HIGH_RISK_DOMAINS[domain] ? "hash" : "short";
+  }
+
+  function setFeedbackMode(mode) {
+    qsa('input[name="feedbackUploadMode"]').forEach(function (input) {
+      input.checked = input.value === mode;
+    });
+  }
+
+  function shortFeedbackContext(record) {
+    var context = String(record.context || "");
+    var entity = String(record.entity || "");
+    var plainContext = context.replace(/[⟦⟧]/g, "");
+    var start = plainContext.indexOf(entity);
+    if (start < 0) return "";
+    var end = start + entity.length;
+    return plainContext.slice(
+      Math.max(0, start - FEEDBACK_SHORT_CONTEXT_RADIUS),
+      Math.min(plainContext.length, end + FEEDBACK_SHORT_CONTEXT_RADIUS)
+    );
+  }
+
+  function prepareFeedbackUploadRecords(records, mode) {
+    return records.filter(function (record, index) {
+      var key = feedbackRecordKey(record, index);
+      return state.feedbackUploadSelection[key] !== false;
+    }).map(function (record) {
+      if (mode === "hash") {
+        return {
+          category: record.category,
+          decision: record.decision,
+          occurrence_id: record.occurrence_id,
+          entity: "hash:" + simpleHash(record.category + "\0" + record.entity + "\0" + record.occurrence_id),
+          context: ""
+        };
+      }
+      if (mode === "result") {
+        return {
+          category: record.category,
+          entity: record.entity,
+          decision: record.decision,
+          occurrence_id: record.occurrence_id,
+          context: ""
+        };
+      }
+      var context = mode === "short" ? shortFeedbackContext(record) : String(record.context || "");
+      if (!context || context.indexOf(record.entity) < 0) return null;
+      return {
+        category: record.category,
+        entity: record.entity,
+        decision: record.decision,
+        occurrence_id: record.occurrence_id,
+        context: context
+      };
+    }).filter(Boolean);
+  }
+
   function setLoading(btn, loading) {
     if (!btn) return;
     btn.classList.toggle("loading", !!loading);
@@ -94,6 +192,7 @@
   }
 
   function switchView(name) {
+    document.body.dataset.view = name;
     qsa(".tab").forEach(function (tab) {
       tab.classList.toggle("active", tab.dataset.view === name);
     });
@@ -123,6 +222,7 @@
     if (step !== 1) hide($("uploadCard"));
     if (step !== 2) hide($("reviewCard"));
     if (step !== 3) hide($("previewCard"));
+    if (step === 3) syncCompareDivider();
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -363,7 +463,9 @@
     var categoryNames = {
       COMPANY: "公司", PERSON: "人名", PHONE: "电话", IDCARD: "身份证",
       BANK: "银行卡", EMAIL: "邮箱", ADDRESS: "地址", AMOUNT: "报价",
-      CODE: "代号", CREDITCODE: "信用代码", WHITELIST: "白名单"
+      CODE: "代号", CREDITCODE: "信用代码", IDENTITY: "护照",
+      CONTACT: "邮编", ORGCODE: "机构代码", DOCNO: "案号", FINANCE: "证券",
+      VEHICLE: "车牌", DATE: "日期", BRAND: "品牌", WHITELIST: "白名单"
     };
     var spec = (categoryNames[category] || "公司") + "|" + word;
     var textarea = $("customWords");
@@ -461,6 +563,7 @@
         body.appendChild(row);
       });
     }
+    syncCompareDivider();
 
     $("previewSubtitle").textContent =
       ($("onlyChanged").checked ? "有变化内容块 " + blocks.length + " 个；" : "") +
@@ -497,6 +600,13 @@
     fillParts(paragraph, parts, hlClass);
     cell.appendChild(paragraph);
     return cell;
+  }
+
+  function syncCompareDivider() {
+    var compare = document.querySelector("#previewCard .compare");
+    var body = $("compareBody");
+    if (!compare || !body) return;
+    compare.style.setProperty("--compare-scrollbar-width", Math.max(0, body.offsetWidth - body.clientWidth) + "px");
   }
 
   function buildTableSide(block, side) {
@@ -561,20 +671,55 @@
   // ---------------------------------------------------------------
   // 复核渲染
   // ---------------------------------------------------------------
-  function renderReview(data) {
-    $("reviewSubtitle").textContent =
-      data.file.name + " · " + formatSize(data.file.size) + " · 共 " +
-      data.entities + " 个实体、" + data.occurrences + " 处出现。请取消勾选误标项，右侧可实时预览脱敏效果。";
+  function isCategoryDisabled(category) {
+    var select = $("strategy-" + category);
+    return !!select && select.value === "none";
+  }
 
-    var chips = $("summaryChips"); chips.innerHTML = "";
-    data.categories.forEach(function (cat) {
+  function activeAnalysis() {
+    var analysis = state.analysis;
+    if (!analysis) return null;
+    return {
+      entities: (analysis.findings || []).filter(function (finding) {
+        return !isCategoryDisabled(finding.category);
+      }).length,
+      occurrences: (analysis.findings || []).filter(function (finding) {
+        return !isCategoryDisabled(finding.category);
+      }).reduce(function (sum, finding) { return sum + finding.count; }, 0)
+    };
+  }
+
+  function renderReviewSummary() {
+    var analysis = state.analysis;
+    if (!analysis) return;
+    var counts = activeAnalysis() || { entities: 0, occurrences: 0 };
+    $("reviewSubtitle").textContent =
+      analysis.file.name + " · " + formatSize(analysis.file.size) + " · 需复核 " +
+      counts.entities + " 个实体、" + counts.occurrences + " 处出现。请取消勾选误标项，右侧可实时预览脱敏效果。";
+
+    var chips = $("summaryChips");
+    chips.innerHTML = "";
+    (analysis.categories || []).filter(function (cat) {
+      return !isCategoryDisabled(cat.key);
+    }).forEach(function (cat) {
       var chip = document.createElement("span");
       chip.className = "chip cat-" + cat.key;
+      chip.dataset.category = cat.key;
+      chip.tabIndex = 0;
+      chip.setAttribute("role", "button");
+      chip.title = "点击定位到该类别";
       chip.innerHTML = "<span>" + cat.cn + "</span><b>" + cat.entities + "</b><span>个 · " + cat.occurrences + " 处</span>";
       chips.appendChild(chip);
     });
+  }
 
+  function renderReview(data) {
+    state.analysis = data;
+    renderReviewSummary();
     renderFindings();
+    $("findingsList").scrollTop = 0;
+    $("findingsList").dataset.lastScrollTop = "0";
+    $("reviewCard").classList.remove("scrolled");
     if (!$("strategiesList").children.length) renderStrategies(ALL_CATEGORIES);
     updateSelectionInfo();
     setAlert($("redactError"), "");
@@ -592,15 +737,21 @@
   function renderFindings() {
     var list = $("findingsList"); list.innerHTML = "";
     var findings = (state.analysis && state.analysis.findings) || [];
+    findings = findings.filter(function (finding) {
+      return !isCategoryDisabled(finding.category);
+    });
     if (!findings.length) {
       var empty = document.createElement("div"); empty.className = "empty";
-      empty.textContent = "未识别到敏感信息。可在「智能识别与补充词」中按 类别|词 手动添加后重新识别。";
+      empty.textContent = (state.analysis && (state.analysis.findings || []).length)
+        ? "已选择“不需脱敏”的类别不会出现在复核列表。"
+        : "未识别到敏感信息。可在「智能识别与补充词」中按 类别|词 手动添加后重新识别。";
       list.appendChild(empty); return;
     }
     findings.forEach(function (finding) {
       var row = document.createElement("div");
       row.className = "finding";
       row.dataset.key = finding.key;
+      row.dataset.category = finding.category;
       var contexts = (finding.contexts || []).concat((finding.occurrences || []).map(function (o) { return o.context; })).join(" ");
       row.dataset.search = (finding.text + " " + finding.category_cn + " " + finding.category + " " + contexts)
         .replace(/[⟦⟧]/g, "").toLowerCase();
@@ -652,9 +803,46 @@
         select.appendChild(option);
       });
       select.value = "star";
-      select.addEventListener("change", function () { updateReviewHint(); schedulePreview(); });
+      select.addEventListener("change", function () {
+        var quick = $("quickStrategy");
+        if (quick) quick.value = "";
+        updateReviewHint();
+        if (state.analysis) {
+          renderReviewSummary();
+          renderFindings();
+          updateSelectionInfo();
+        }
+        schedulePreview();
+      });
       row.appendChild(label); row.appendChild(select); wrap.appendChild(row);
     });
+    var quick = $("quickStrategy");
+    if (quick) quick.value = "";
+    updateModeHint();
+  }
+
+  function bindStrategyQuick() {
+    var select = $("quickStrategy");
+    if (!select) return;
+    select.addEventListener("change", function () {
+      if (!select.value) return;
+      qsa("#strategiesList select").forEach(function (item) {
+        item.value = select.value;
+      });
+      updateReviewHint();
+      schedulePreview();
+    });
+  }
+
+  function updateModeHint() {
+    var hasIrreversible = qsa(".strategy-row select").some(function (select) {
+      return select.value === "star" || select.value === "mask" || select.value === "delete";
+    });
+    var hint = $("modeHint");
+    hint.classList.toggle("mode-warning", hasIrreversible);
+    hint.textContent = hasIrreversible
+      ? "已选择星号遮盖、涂色遮罩或严格删除：对应类别会忽略替换方式且不可还原；如需还原，请改选假名替换。"
+      : "仅对“假名替换”生效；“不需脱敏”会保留原文；选择星号遮盖、涂色遮罩或严格删除的类别会忽略此设置，且不可还原。";
   }
 
   function updateSelectionInfo() {
@@ -706,7 +894,7 @@
     }
     var irreversible = 0;
     qsa("#strategiesList select").forEach(function (select) {
-      if (select.value !== "fake") {
+      if (select.value !== "fake" && select.value !== "none") {
         var catCount = selectedOccurrences.filter(function (cat) { return cat === select.dataset.category; }).length;
         if (catCount) irreversible += catCount;
       }
@@ -714,6 +902,253 @@
     hint.textContent = "将处理 " + selectedOccurrences.length + " 处出现" +
       (irreversible ? "（" + irreversible + " 处不可还原）" : "，全部可还原");
   }
+
+  function collectNerFeedbackRecords() {
+    if (!state.analysis || !state.analysis.findings) {
+      throw new Error("请先完成识别");
+    }
+    var nerCategories = { COMPANY: true, PERSON: true, ADDRESS: true };
+    var rowMap = {};
+    qsa("#findingsList .finding").forEach(function (row) {
+      rowMap[row.dataset.key] = row;
+    });
+    var records = [];
+    (state.analysis.findings || []).forEach(function (finding) {
+      if (!nerCategories[finding.category]) return;
+      var row = rowMap[finding.key];
+      if (!row) return;
+      var occurrences = (finding.occurrences || []).length
+        ? finding.occurrences
+        : (finding.contexts || []).map(function (context, index) {
+            return { id: finding.key + ":" + index, context: context };
+          });
+      var occurrenceBoxes = qsa(".finding-occurrence-check", row);
+      occurrences.forEach(function (occurrence) {
+        var box = null;
+        for (var i = 0; i < occurrenceBoxes.length; i++) {
+          if (occurrenceBoxes[i].dataset.key === occurrence.id) {
+            box = occurrenceBoxes[i];
+            break;
+          }
+        }
+        var entityBox = row.querySelector(".finding-entity-check");
+        var checked = box ? box.checked : !!entityBox && entityBox.checked;
+        records.push({
+          category: finding.category,
+          entity: finding.text,
+          decision: checked ? "accept" : "reject",
+          context: occurrence.context || "",
+          occurrence_id: occurrence.id || ""
+        });
+      });
+    });
+    return records;
+  }
+
+  function renderFeedbackPreview(records) {
+    var categoryNames = { COMPANY: "公司/单位", PERSON: "人名", ADDRESS: "地址" };
+    var list = $("feedbackPreviewList");
+    list.innerHTML = "";
+    var uploadChecked = $("feedbackUpload").checked;
+    var mode = feedbackContextMode();
+    for (var i = 0; i < records.length; i++) {
+      var record = records[i];
+      var recordKey = feedbackRecordKey(record, i);
+      var item = document.createElement("div");
+      item.className = "feedback-preview-item feedback-preview-selectable";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.dataset.key = recordKey;
+      box.checked = state.feedbackUploadSelection[recordKey] !== false;
+      box.addEventListener("change", function () {
+        state.feedbackUploadSelection[this.dataset.key] = this.checked;
+      });
+      var badge = document.createElement("span");
+      badge.className = "cat-badge cat-" + record.category;
+      badge.textContent = categoryNames[record.category] || record.category;
+      var decision = document.createElement("b");
+      decision.textContent = record.decision === "accept" ? "真实" : "误报";
+      var text = document.createElement("span");
+      text.textContent = (record.context || record.entity || "").replace(/[⟦⟧]/g, "");
+      item.appendChild(box); item.appendChild(badge); item.appendChild(decision); item.appendChild(text);
+      var cloud = document.createElement("small");
+      cloud.className = "feedback-cloud-preview";
+      if (!uploadChecked) {
+        cloud.textContent = "云端：不上传";
+      } else if (mode === "hash") {
+        cloud.textContent = "云端：实体哈希 + 判定，不上传原文/上下文";
+      } else if (mode === "result") {
+        cloud.textContent = "云端：实体 + 判定，不上传上下文";
+      } else {
+        var previewContext = mode === "short" ? shortFeedbackContext(record) : String(record.context || "");
+        cloud.textContent = "云端：" + ((previewContext || "无有效上下文").replace(/[⟦⟧]/g, ""));
+      }
+      item.appendChild(cloud);
+      list.appendChild(item);
+    }
+  }
+
+  function checkFeedbackUploadConfig() {
+    var checkbox = $("feedbackUpload");
+    var status = $("feedbackUploadStatus");
+    checkbox.checked = false;
+    checkbox.disabled = true;
+    status.textContent = "正在检查反馈服务…";
+    fetch("/api/ner/feedback/config").then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "检查失败");
+        return data;
+      });
+    }).then(function (data) {
+      if (data.configured) {
+        checkbox.disabled = false;
+        status.textContent = "云端上传通道已开启（" + (data.endpoint_host || "已配置") + "）；默认不上传，只有你勾选后才会上传逐条确认的片段。";
+      } else {
+        status.textContent = "云端上传通道未开启；反馈仍会保存到本机数据集。";
+      }
+    }).catch(function () {
+      status.textContent = "云端上传状态检查失败；反馈仍可保存到本机。";
+    });
+  }
+
+  function openFeedbackModal() {
+    if (!state.jobId) return;
+    var records;
+    try {
+      records = collectNerFeedbackRecords();
+    } catch (err) {
+      setAlert($("feedbackError"), err.message, "error");
+      show($("feedbackModal"));
+      return;
+    }
+    var accepted = records.filter(function (record) { return record.decision === "accept"; }).length;
+    var rejected = records.filter(function (record) { return record.decision === "reject"; }).length;
+    $("feedbackSummary").innerHTML =
+      "<span><b>" + accepted + "</b> 条真实敏感样本</span>" +
+      "<span><b>" + rejected + "</b> 条误识别样本</span>" +
+      "<span><b>" + records.length + "</b> 条待保存</span>";
+    $("feedbackConsent").checked = false;
+    $("feedbackUpload").checked = false;
+    state.feedbackUploadSelection = {};
+    setFeedbackMode(defaultFeedbackMode($("nerFeedbackDomain").value));
+    $("feedbackConfirm").disabled = true;
+    $("feedbackConfirm").textContent = "保存到本机";
+    renderFeedbackPreview(records);
+    checkFeedbackUploadConfig();
+    setAlert($("feedbackError"), "", "error");
+    if (!records.length) {
+      setAlert($("feedbackError"), "当前没有可保存的人名/公司/地址反馈。", "warning");
+    }
+    show($("feedbackModal"));
+  }
+
+  function closeFeedbackModal() {
+    hide($("feedbackModal"));
+  }
+
+  function exportNerFeedback() {
+    if (!state.jobId) return;
+    var records;
+    try {
+      records = collectNerFeedbackRecords();
+    } catch (err) {
+      toast(err.message, true);
+      return;
+    }
+    if (!records.length) {
+      setAlert($("feedbackError"), "当前没有可保存的人名/公司/地址反馈。", "warning");
+      return;
+    }
+    var btn = $("nerFeedbackBtn");
+    var confirmBtn = $("feedbackConfirm");
+    var uploadChecked = $("feedbackUpload").checked;
+    var uploadRecords = uploadChecked ? prepareFeedbackUploadRecords(records, feedbackContextMode()) : [];
+    if (uploadChecked && !uploadRecords.length) {
+      setAlert($("feedbackError"), "没有可上传的有效片段；请检查上下文粒度或先取消上传。", "warning");
+      return;
+    }
+    closeFeedbackModal();
+    btn.disabled = true;
+    confirmBtn.disabled = true;
+    btn.textContent = "保存中…";
+    fetch("/api/ner/feedback/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job_id: state.jobId,
+        domain: $("nerFeedbackDomain").value,
+        records: records
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "导出失败");
+        return data;
+      });
+    }).then(function (data) {
+      if (!uploadChecked) {
+        toast("✓ 已保存 " + data.written + " 条反馈到本机数据集");
+        return data;
+      }
+      return fetch("/api/ner/feedback/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: $("nerFeedbackDomain").value,
+          records: uploadRecords,
+          consent: true,
+          context_mode: feedbackContextMode()
+        })
+      }).then(function (uploadRes) {
+        return uploadRes.json().then(function (uploadData) {
+          if (!uploadRes.ok) throw new Error(uploadData.detail || "上传失败");
+          return uploadData;
+        });
+      }).then(function (uploadData) {
+        toast("✓ 已保存 " + data.written + " 条，并按你的勾选上传 " + uploadData.uploaded + " 条片段");
+        return uploadData;
+      });
+    }).catch(function (err) {
+      toast(err.message, true);
+    }).finally(function () {
+      btn.disabled = false;
+      btn.textContent = "识别质量反馈";
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "保存到本机";
+    });
+  }
+
+  function openUpdateModal() {
+    show($("updateModal"));
+    setAlert($("updateError"), "", "error");
+    $("updateDetails").classList.add("hidden");
+    $("updateDownload").classList.add("hidden");
+    $("updateDownload").removeAttribute("href");
+    $("updateStatus").textContent = "正在检查更新…";
+    fetch("/api/app/update/check").then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "检查失败");
+        return data;
+      });
+    }).then(function (data) {
+      if (data.update_available) {
+        $("updateStatus").textContent = "发现新版本 " + data.latest_version;
+        $("updateDetails").innerHTML =
+          "<h4>版本 " + data.latest_version + "</h4>" +
+          (data.notes ? "<p>" + data.notes + "</p>" : "") +
+          (data.published_at ? "<small>发布时间：" + data.published_at + "</small>" : "");
+        $("updateDetails").classList.remove("hidden");
+        $("updateDownload").href = data.download_url;
+        $("updateDownload").classList.remove("hidden");
+      } else {
+        $("updateStatus").textContent = "当前已是最新版本 " + data.current_version;
+      }
+    }).catch(function (err) {
+      $("updateStatus").textContent = "更新检查未完成。";
+      setAlert($("updateError"), err.message, "error");
+    });
+  }
+
+  function closeUpdateModal() { hide($("updateModal")); }
 
   // ---------------------------------------------------------------
   // 脱敏 + 导出
@@ -776,6 +1211,11 @@
     subtitle += "。耗时 " + data.elapsed + " 秒。";
     $("resultSubtitle").textContent = subtitle;
 
+    var hasRestore = (data.reversible_entities || 0) > 0;
+    var resultWarning = $("resultWarning");
+    resultWarning.textContent = "本次全部使用星号遮盖或严格删除，映射为空，无法还原。如需还原，请在复核页把相关类别改为“假名替换”后重新导出。";
+    resultWarning.classList.toggle("hidden", hasRestore);
+
     var stats = $("resultStats"); stats.innerHTML = "";
     Object.keys(data.stats || {}).forEach(function (key) {
       var chip = document.createElement("span"); chip.className = "chip";
@@ -783,17 +1223,19 @@
       stats.appendChild(chip);
     });
 
+    var hasPwd = data.mapping_encrypted;
     var downloads = $("resultDownloads"); downloads.innerHTML = "";
     (data.files || []).forEach(function (file) {
+      // 映射文件只在加密（设了口令）时显示；处理报告不显示（脱敏痕迹已归档到本机任务目录，无需暴露给用户）
+      if (file.kind === "mapping" && (!hasPwd || !hasRestore)) return;
+      if (file.kind === "report") return;
       var card = document.createElement("button");
       card.type = "button"; card.className = "download-card";
       var icon = document.createElement("span"); icon.className = "dl-icon";
-      icon.textContent = file.kind === "redacted" ? "DOC"
-        : (file.kind === "mapping" ? "MAP" : "LOG");
+      icon.textContent = file.kind === "redacted" ? "DOC" : "MAP";
       var main = document.createElement("span"); main.className = "dl-main";
       var title = document.createElement("b");
-      title.textContent = file.kind === "redacted" ? "脱敏后的文档"
-        : (file.kind === "mapping" ? "映射文件（还原必需）" : "处理报告");
+      title.textContent = file.kind === "redacted" ? "脱敏后的文档" : "映射文件（还原必需）";
       var small = document.createElement("small");
       small.textContent = file.name + " · " + formatSize(file.size);
       main.appendChild(title); main.appendChild(small);
@@ -809,55 +1251,13 @@
   function downloadFile(file) {
     if (!file || !file.url) { toast("导出文件未就绪", true); return; }
     var absUrl = file.url.startsWith("http") ? file.url : window.location.origin + file.url;
-    // pywebview 桌面壳：优先让 Python 侧 fetch + 系统保存对话框（最稳）
-    var api = window.pywebview && window.pywebview.api;
-    if (api) {
-      if (typeof api.save_file_from_url === "function") {
-        toast("准备保存…（选择位置）");
-        api.save_file_from_url(absUrl, file.name).then(function (savedPath) {
-          if (savedPath) toast("已保存：" + savedPath);
-          else toast("已取消保存", true);
-        }).catch(function (err) {
-          toast("保存失败：" + (err && err.message ? err.message : String(err)), true);
-        });
-        return;
-      }
-      if (typeof api.save_file === "function") {
-        toast("准备保存…");
-        fetch(absUrl).then(function (res) {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          return res.arrayBuffer();
-        }).then(function (buf) {
-          var bytes = new Uint8Array(buf);
-          var binary = "";
-          for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-          var b64 = btoa(binary);
-          return api.save_file(b64, file.name);
-        }).then(function (savedPath) {
-          if (savedPath) toast("已保存：" + savedPath);
-          else toast("已取消保存", true);
-        }).catch(function (err) {
-          toast("保存失败：" + (err && err.message ? err.message : String(err)), true);
-        });
-        return;
-      }
-    }
-    // 浏览器 fallback
-    toast("正在下载：" + file.name);
-    fetch(absUrl).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.blob();
-    }).then(function (blob) {
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url; a.download = file.name;
-      document.body.appendChild(a); a.click();
-      document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      toast("已保存：" + file.name + "（" + formatSize(file.size) + "）");
-    }).catch(function (err) {
-      toast("下载失败：" + err.message, true);
-    });
+    var a = document.createElement("a");
+    a.href = absUrl;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast("已触发下载：" + file.name);
   }
 
   function resetWork() {
@@ -875,6 +1275,29 @@
   // 还原
   // ---------------------------------------------------------------
   function bindRestore() {
+    [["restoreDoc", "restoreDocName", "选择 .docx / .txt / .md"],
+     ["restoreMap", "restoreMapName", "选择 .enc / .json"]].forEach(function (spec) {
+      var input = $(spec[0]);
+      var label = input.closest(".file-slot");
+      ["dragenter", "dragover"].forEach(function (evt) {
+        label.addEventListener(evt, function (e) {
+          e.preventDefault(); e.stopPropagation(); label.classList.add("dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach(function (evt) {
+        label.addEventListener(evt, function (e) {
+          e.preventDefault(); e.stopPropagation(); label.classList.remove("dragover");
+        });
+      });
+      label.addEventListener("drop", function (e) {
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length) {
+          try { input.files = files; } catch (err) { return; }
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    });
+
     $("restoreDoc").addEventListener("change", function () {
       var f = this.files && this.files[0];
       $("restoreDocName").textContent = f ? f.name + " · " + formatSize(f.size) : "选择 .docx / .txt / .md";
@@ -928,6 +1351,9 @@
   // ---------------------------------------------------------------
   function loadExports() {
     var list = $("exportsList"); list.innerHTML = "";
+    $("exportsSelectAll").checked = false;
+    $("deleteSelectedExports").disabled = true;
+    state.selectedExportIds = {};
     fetch("/api/exports").then(function (res) {
       return res.json().then(function (d) { if (!res.ok) throw new Error(d.detail || "加载失败"); return d; });
     }).then(function (data) {
@@ -940,13 +1366,36 @@
       exports.forEach(function (item) {
         var card = document.createElement("div"); card.className = "export-item";
         var head = document.createElement("div"); head.className = "export-item-head";
-        head.innerHTML = "<b>" + item.filename + "</b>" +
-          "<span class='hint'>导出于 " + item.exported_at + " · 共 " + item.entities + " 个实体 / " +
+        head.setAttribute("data-jobid", item.job_id);
+        var check = document.createElement("input");
+        check.type = "checkbox"; check.className = "export-check";
+        check.addEventListener("change", function () {
+          if (check.checked) state.selectedExportIds[item.job_id] = true;
+          else delete state.selectedExportIds[item.job_id];
+          var n = Object.keys(state.selectedExportIds).length;
+          $("deleteSelectedExports").disabled = n === 0;
+        });
+        head.appendChild(check);
+        var titleWrap = document.createElement("div");
+        titleWrap.style.flex = "1";
+        titleWrap.style.minWidth = "0";
+        titleWrap.innerHTML = "<b>" + item.filename + "</b>" +
+          "<span class='hint'>导出于 " + item.exported_at + " · " + item.entities + " 个实体 / " +
           item.occurrences + " 处替换" + (item.mapping_encrypted ? " · 映射已加密" : "") + "</span>";
+        head.appendChild(titleWrap);
+        var del = document.createElement("button");
+        del.className = "link-danger";
+        del.textContent = "删除";
+        del.addEventListener("click", function () { deleteExport(item.job_id); });
+        head.appendChild(del);
         card.appendChild(head);
         var fileRow = document.createElement("div"); fileRow.className = "export-files";
+        var hasRestore = (item.reversible_entities || 0) > 0;
         (item.files || []).forEach(function (f) {
-          var label = f.kind === "redacted" ? "脱敏文档" : (f.kind === "mapping" ? "映射文件" : "处理报告");
+          // 导出历史也遵循脱敏完成弹窗的规则：未加密时不显示 mapping；处理报告不显示
+          if (f.kind === "mapping" && (!item.mapping_encrypted || !hasRestore)) return;
+          if (f.kind === "report") return;
+          var label = f.kind === "redacted" ? "脱敏文档" : "映射文件（还原必需）";
           var btnWrap = document.createElement("div"); btnWrap.className = "export-file-row";
           var info = document.createElement("span");
           info.innerHTML = "<b>" + label + "</b><small>" + f.name + (f.size ? " · " + formatSize(f.size) : "") + "</small>";
@@ -971,10 +1420,62 @@
     });
   }
 
+  function deleteExport(jobId) {
+    if (!confirm("确定删除这条导出记录吗？本机任务目录的源文件也会一并清理。")) return;
+    fetch("/api/exports/" + jobId, { method: "DELETE" }).then(function (res) {
+      if (!res.ok) throw new Error("删除失败");
+      toast("✓ 已删除");
+      loadExports();
+    }).catch(function (err) { toast(err.message, true); });
+  }
+
+  function deleteSelectedExports() {
+    var ids = Object.keys(state.selectedExportIds || {});
+    if (!ids.length) return;
+    if (!confirm("确定删除选中的 " + ids.length + " 条记录吗？")) return;
+    toast("正在删除 " + ids.length + " 条…");
+    var done = 0;
+    ids.forEach(function (id) {
+      fetch("/api/exports/" + id, { method: "DELETE" }).finally(function () {
+        done++;
+        if (done === ids.length) { toast("✓ 已删除 " + ids.length + " 条"); loadExports(); }
+      });
+      updateReviewHint();
+      schedulePreview();
+    });
+  }
+
   // ---------------------------------------------------------------
   // 事件绑定
   // ---------------------------------------------------------------
   function bindReview() {
+    $("nerFeedbackBtn").addEventListener("click", openFeedbackModal);
+    $("feedbackCancel").addEventListener("click", closeFeedbackModal);
+    $("feedbackConsent").addEventListener("change", function () {
+      $("feedbackConfirm").disabled = !this.checked;
+    });
+    $("feedbackUpload").addEventListener("change", function () {
+      $("feedbackConfirm").textContent = this.checked ? "保存并上传选中片段" : "保存到本机";
+      try {
+        renderFeedbackPreview(collectNerFeedbackRecords());
+      } catch (_) {}
+    });
+    qsa('input[name="feedbackUploadMode"]').forEach(function (input) {
+      input.addEventListener("change", function () {
+        try {
+          renderFeedbackPreview(collectNerFeedbackRecords());
+        } catch (_) {}
+      });
+    });
+    $("nerFeedbackDomain").addEventListener("change", function () {
+      setFeedbackMode(defaultFeedbackMode(this.value));
+      try {
+        renderFeedbackPreview(collectNerFeedbackRecords());
+      } catch (_) {}
+    });
+    $("feedbackConfirm").addEventListener("click", exportNerFeedback);
+    $("updateCheckBtn").addEventListener("click", openUpdateModal);
+    $("updateClose").addEventListener("click", closeUpdateModal);
     $("searchBox").addEventListener("input", function () {
       var q = this.value.trim().toLowerCase();
       qsa("#findingsList .finding").forEach(function (row) {
@@ -1011,6 +1512,22 @@
       }
       updateSelectionInfo(); updateReviewHint(); schedulePreview();
     });
+    $("findingsList").addEventListener("scroll", function () {
+      var card = $("reviewCard");
+      var previous = parseFloat(this.dataset.lastScrollTop || "0");
+      if (this.scrollTop <= 4 || this.scrollTop < previous - 2) {
+        card.classList.remove("scrolled");
+      } else if (this.scrollTop > previous + 2) {
+        card.classList.add("scrolled");
+      }
+      this.dataset.lastScrollTop = String(this.scrollTop);
+    }, { passive: true });
+    $("summaryChips").addEventListener("click", function (event) {
+      var chip = event.target.closest(".chip");
+      if (!chip || !chip.dataset.category) return;
+      var row = $("findingsList").querySelector('.finding[data-category="' + chip.dataset.category + '"]');
+      if (row) row.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
     $("onlyChanged").addEventListener("change", function () { state.previewPage = 0; if (state.preview) renderPreview(state.preview); });
     qsa("input[name=mode]").forEach(function (radio) { radio.addEventListener("change", schedulePreview); });
 
@@ -1043,6 +1560,32 @@
     $("stepBtn1").addEventListener("click", function () { showStep(1); });
     $("stepBtn2").addEventListener("click", function () { showStep(2); });
     $("stepBtn3").addEventListener("click", function () { showStep(3); schedulePreview(); });
+    $("goPreviewBtn").addEventListener("click", function () { showStep(3); schedulePreview(); });
+
+    // 导出历史
+    $("exportsSelectAll") && $("exportsSelectAll").addEventListener("change", function () {
+      state.selectedExportIds = {};
+      var checked = this.checked;
+      qsa(".export-check").forEach(function (cb) {
+        cb.checked = checked;
+        var card = cb.closest(".export-item");
+        var jobId = card && card.querySelector(".job-id-hidden");
+        var id = jobId ? jobId.value : "";
+        // 从 loadExports 逻辑：我们不存 hidden job_id，改用 data-* 属性
+        var parentCard = cb.closest(".export-item");
+        var head = parentCard && parentCard.querySelector(".export-item-head");
+        if (!head) return;
+        // 从 head 拿 data-jobid
+        var jid = head.getAttribute("data-jobid");
+        if (jid) {
+          if (checked) state.selectedExportIds[jid] = true;
+          else delete state.selectedExportIds[jid];
+        }
+      });
+      $("deleteSelectedExports").disabled = !checked;
+    });
+    $("deleteSelectedExports") && $("deleteSelectedExports").addEventListener("click", deleteSelectedExports);
+    $("refreshExports").addEventListener("click", loadExports);
 
     // 导出按钮
     $("exportBtn").addEventListener("click", openExportModal);
@@ -1058,9 +1601,6 @@
 
     // 结果弹窗
     $("resultClose").addEventListener("click", function () { hide($("resultModal")); });
-
-    // 导出历史
-    $("refreshExports").addEventListener("click", loadExports);
   }
 
   function bindSteps() {
@@ -1074,7 +1614,7 @@
     qsa(".tab").forEach(function (tab) {
       tab.addEventListener("click", function () { switchView(tab.dataset.view); });
     });
-    bindUpload(); bindReview(); bindRestore(); bindLicense();
+    bindUpload(); bindReview(); bindRestore(); bindLicense(); bindStrategyQuick();
     renderStrategies(ALL_CATEGORIES);
     $("analyzeBtn").addEventListener("click", analyze);
     $("smartToggle").addEventListener("change", function () {

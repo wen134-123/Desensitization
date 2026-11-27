@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,8 @@ import threading
 import time
 import uuid
 import webbrowser
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -35,13 +38,20 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import licensing
+import ner_filters
 import redactor
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.5"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-WEB_DIR = BASE_DIR / "web"
+WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
 JOBS_DIR = (licensing.user_data_dir() / "workspace" / "jobs") if FROZEN else (BASE_DIR / "workspace" / "jobs")
+NER_FEEDBACK_DIR = (
+    (licensing.user_data_dir() / "datasets" / "ner" / "raw_feedback") if FROZEN
+    else (BASE_DIR / "datasets" / "ner" / "raw_feedback")
+)
+FEEDBACK_CONFIG_FILE = "feedback_config.json"
+UPDATE_CONFIG_FILE = "update_config.json"
 MAX_UPLOAD = 50 * 1024 * 1024
 JOB_TTL = 24 * 3600
 ALLOWED_DOCS = {".docx", ".txt", ".md", ".markdown"}
@@ -117,6 +127,60 @@ def _safe_stem(name: str) -> str:
     stem = Path(_safe_name(name)).stem
     stem = re.sub(r"[^\w\u4e00-\u9fa5.-]+", "_", stem).strip("._") or "文档"
     return stem[:80]
+
+
+def _feedback_config() -> tuple[dict, Path | None]:
+    """加载可选的复核片段反馈配置；用户目录配置优先于随包配置。"""
+    paths = [
+        licensing.user_data_dir() / FEEDBACK_CONFIG_FILE,
+        BASE_DIR / FEEDBACK_CONFIG_FILE,
+    ]
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            config = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(config, dict):
+                return config, path
+        except (OSError, ValueError):
+            continue
+    return {}, None
+
+
+def _effective_feedback_config(config: dict) -> dict:
+    auth_header = str(config.get("auth_header") or "X-BidRedact-Feedback-Token")
+    token_env = str(config.get("auth_token_env") or "REDACT_FEEDBACK_TOKEN")
+    token = str(config.get("auth_token") or os.environ.get(token_env) or "")
+    return {
+        "upload_url": str(config.get("upload_url") or os.environ.get("REDACT_FEEDBACK_URL") or "").strip(),
+        "auth_header": auth_header,
+        "auth_token": token,
+        "timeout_seconds": max(3, min(30, int(config.get("timeout_seconds") or 12))),
+        "max_records": max(10, min(5000, int(config.get("max_records") or 2000))),
+        "max_payload_bytes": max(65536, min(4 * 1024 * 1024, int(config.get("max_payload_bytes") or 2 * 1024 * 1024))),
+    }
+
+
+def _update_config() -> tuple[dict, Path | None]:
+    paths = [
+        licensing.user_data_dir() / UPDATE_CONFIG_FILE,
+        BASE_DIR / UPDATE_CONFIG_FILE,
+    ]
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            config = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(config, dict):
+                return config, path
+        except (OSError, ValueError):
+            continue
+    return {}, None
+
+
+def _version_tuple(value: str) -> tuple[int, ...]:
+    numbers = re.findall(r"\d+", str(value or ""))
+    return tuple(int(number) for number in numbers) if numbers else (0,)
 
 
 async def _save_upload(upload: UploadFile, dest: Path, allowed: set[str]) -> int:
@@ -212,6 +276,27 @@ class ReanalyzeRequest(BaseModel):
     job_id: str
     use_smart: bool = True
     custom_words: str = Field(default="", max_length=100_000)
+
+
+class NERFeedbackSpan(BaseModel):
+    category: str
+    entity: str
+    decision: str = Field(default="accept")
+    context: str = Field(default="", max_length=500)
+    occurrence_id: str = Field(default="", max_length=200)
+
+
+class NERFeedbackRequest(BaseModel):
+    job_id: str = Field(min_length=32, max_length=32)
+    domain: str = Field(default="bidding_finance")
+    records: list[NERFeedbackSpan] = Field(default_factory=list)
+
+
+class NERFeedbackUploadRequest(BaseModel):
+    domain: str = Field(default="bidding_finance")
+    records: list[NERFeedbackSpan] = Field(default_factory=list)
+    consent: bool = False
+    context_mode: str = Field(default="short")
 
 
 def _validate_license_server(server_url: str) -> None:
@@ -469,6 +554,331 @@ async def redact(req: RedactRequest):
 
 
 # ---------------------------------------------------------------------
+# NER 数据飞轮：本地人工复核反馈
+# ---------------------------------------------------------------------
+FEEDBACK_DOMAINS = {
+    "bidding_finance", "legal", "finance_audit", "trade_cross_border",
+    "medical_health", "hr_organization", "intellectual_property", "government_it",
+}
+FEEDBACK_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+FEEDBACK_DECISIONS = {"accept", "reject"}
+FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
+FEEDBACK_HIGH_RISK_DOMAINS = {
+    "legal", "finance_audit", "trade_cross_border", "medical_health",
+}
+FEEDBACK_SHORT_CONTEXT_RADIUS = 60
+
+
+def _validate_feedback(domain: str, records: list[NERFeedbackSpan], require_records: bool = True) -> None:
+    if domain not in FEEDBACK_DOMAINS:
+        raise HTTPException(400, "无效的领域类型")
+    if require_records and not records:
+        raise HTTPException(400, "暂无可导出的 NER 复核反馈")
+
+
+def _feedback_item(record: NERFeedbackSpan, domain: str, doc_type: str,
+                   doc_hash: str, index: int, timestamp: str) -> dict | None:
+    category = (record.category or "").upper()
+    entity = (record.entity or "").strip()
+    decision = (record.decision or "").lower()
+    context = (record.context or "").strip()
+    if category not in FEEDBACK_CATEGORIES or not entity or decision not in FEEDBACK_DECISIONS:
+        return None
+
+    marker = context.find("⟦")
+    marker_end = context.find("⟧", marker + 1) if marker >= 0 else -1
+    if marker >= 0 and marker_end > marker:
+        span_start = marker
+        span_end = marker_end - 1
+        plain_context = context[:marker] + entity + context[marker_end + 1:]
+    else:
+        span_start = context.find(entity)
+        span_end = span_start + len(entity) if span_start >= 0 else -1
+        plain_context = context
+
+    if span_start < 0 or span_end <= span_start or plain_context[span_start:span_end] != entity:
+        return None
+    return {
+        "id": f"{datetime.now().strftime('%Y%m%d')}-{doc_hash[:8]}-{index:04d}",
+        "version": "v1",
+        "domain": domain,
+        "doc_type": doc_type,
+        "source": "human_review",
+        "review_status": "confirmed",
+        "text": plain_context,
+        "marked_context": context,
+        "context_before": span_start,
+        "context_after": max(0, len(plain_context) - span_end),
+        "spans": [] if decision == "reject" else [{
+            "start": span_start,
+            "end": span_end,
+            "label": category,
+            "entity": entity,
+            "decision": decision,
+            "reason": "人工复核确认",
+        }],
+        "hard_negative_reason": "人工判定为非实体" if decision == "reject" else None,
+        "risk_level": "high" if decision == "reject" else "normal",
+        "model_hit": {"occurrence_id": record.occurrence_id, "status": decision},
+        "created_at": timestamp,
+    }
+
+
+def _feedback_upload_item(record: NERFeedbackSpan, context_mode: str) -> dict | None:
+    """按用户选择的云端隐私粒度构造上传记录；本地导出仍保留完整复核片段。"""
+    category = (record.category or "").upper()
+    entity = (record.entity or "").strip()
+    decision = (record.decision or "").lower()
+    context = (record.context or "").strip()
+    if category not in FEEDBACK_CATEGORIES or not entity or decision not in FEEDBACK_DECISIONS:
+        return None
+
+    if context_mode == "hash":
+        hash_source = f"{category}\0{entity}\0{record.occurrence_id}".encode("utf-8")
+        return {
+            "category": category,
+            "entity": "hash:" + hashlib.sha256(hash_source).hexdigest(),
+            "decision": decision,
+            "context": "",
+            "occurrence_id": record.occurrence_id,
+        }
+
+    marker = context.find("⟦")
+    marker_end = context.find("⟧", marker + 1) if marker >= 0 else -1
+    if marker >= 0 and marker_end > marker:
+        span_start = marker
+        span_end = marker_end - 1
+        plain_context = context[:marker] + entity + context[marker_end + 1:]
+    else:
+        span_start = context.find(entity)
+        span_end = span_start + len(entity) if span_start >= 0 else -1
+        plain_context = context
+
+    if context_mode == "result":
+        return {
+            "category": category,
+            "entity": entity,
+            "decision": decision,
+            "context": "",
+            "occurrence_id": record.occurrence_id,
+        }
+
+    if span_start < 0 or span_end <= span_start or plain_context[span_start:span_end] != entity:
+        return None
+
+    if context_mode == "short":
+        window_start = max(0, span_start - FEEDBACK_SHORT_CONTEXT_RADIUS)
+        window_end = min(len(plain_context), span_end + FEEDBACK_SHORT_CONTEXT_RADIUS)
+        plain_context = plain_context[window_start:window_end]
+
+    marked_context = plain_context
+    marked_start = marked_context.find(entity)
+    if marked_start >= 0:
+        marked_end = marked_start + len(entity)
+        marked_context = (
+            marked_context[:marked_start]
+            + "⟦" + entity + "⟧"
+            + marked_context[marked_end:]
+        )
+    return {
+        "category": category,
+        "entity": entity,
+        "decision": decision,
+        "context": marked_context,
+        "occurrence_id": record.occurrence_id,
+    }
+
+
+@app.get("/api/ner/feedback/config")
+async def feedback_config():
+    config = _effective_feedback_config(_feedback_config()[0])
+    upload_url = config["upload_url"]
+    host = urlsplit(upload_url).hostname if upload_url else ""
+    return {
+        "configured": bool(upload_url),
+        "endpoint_host": host,
+        "max_records": config["max_records"],
+        "context_modes": sorted(FEEDBACK_CONTEXT_MODES),
+    }
+
+
+@app.post("/api/ner/feedback/export")
+async def export_ner_feedback(req: NERFeedbackRequest):
+    """把人工复核结果追加到本地 NER 反馈数据集（JSONL）。"""
+    _require_license()
+    _job_path(req.job_id)
+    _validate_feedback(req.domain, req.records)
+    manifest = _load_manifest(req.job_id)
+    doc_hash = hashlib.sha256(
+        f"{req.job_id}:{manifest.get('filename', '')}".encode("utf-8")).hexdigest()
+    date_dir = NER_FEEDBACK_DIR / datetime.now().strftime("%Y-%m-%d")
+    date_dir.mkdir(parents=True, exist_ok=True)
+    output_path = date_dir / f"feedback-{doc_hash[:16]}.jsonl"
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    items: list[dict] = []
+    skipped = 0
+
+    for index, record in enumerate(req.records, start=1):
+        item = _feedback_item(record, req.domain, manifest.get("kind", "unknown"), doc_hash, index, timestamp)
+        if item is None:
+            skipped += 1
+        else:
+            items.append(item)
+
+    if not items:
+        raise HTTPException(400, "没有有效的 PERSON / COMPANY / ADDRESS 反馈片段")
+    try:
+        with output_path.open("a", encoding="utf-8") as output:
+            for item in items:
+                output.write(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n")
+    except OSError as exc:
+        raise HTTPException(500, f"反馈文件写入失败：{exc}") from exc
+
+    return {
+        "written": len(items),
+        "skipped": skipped,
+        "path": str(output_path),
+        "doc_hash": f"sha256:{doc_hash}",
+    }
+
+
+@app.post("/api/ner/feedback/upload")
+async def upload_ner_feedback(req: NERFeedbackUploadRequest):
+    """上传用户明确授权的复核片段；不包含文档、映射、口令和机器码。"""
+    _require_license()
+    if not req.consent:
+        raise HTTPException(400, "请先勾选复核片段上传授权")
+    _validate_feedback(req.domain, req.records)
+    context_mode = (req.context_mode or "").strip().lower()
+    if context_mode not in FEEDBACK_CONTEXT_MODES:
+        raise HTTPException(400, "无效的反馈上下文粒度")
+
+    raw_config, config_path = _feedback_config()
+    config = _effective_feedback_config(raw_config)
+    upload_url = config["upload_url"]
+    if not upload_url:
+        raise HTTPException(503, "云端反馈服务尚未配置")
+    parsed = urlsplit(upload_url)
+    local_hosts = {"127.0.0.1", "::1", "localhost"}
+    if parsed.scheme != "https" and (parsed.hostname or "").lower() not in local_hosts:
+        raise HTTPException(400, "云端反馈地址必须使用 HTTPS")
+    if len(req.records) > config["max_records"]:
+        raise HTTPException(413, f"单次反馈不能超过 {config['max_records']} 条")
+
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    items = []
+    skipped = 0
+    for record in req.records:
+        item = _feedback_upload_item(record, context_mode)
+        if item is None:
+            skipped += 1
+        else:
+            items.append(item)
+    if not items:
+        raise HTTPException(400, "没有有效的 PERSON / COMPANY / ADDRESS 反馈片段")
+
+    try:
+        model_info = redactor.ner_info()
+    except Exception:
+        model_info = {}
+    payload = {
+        "schema_version": 1,
+        "submission_id": uuid.uuid4().hex,
+        "app_version": APP_VERSION,
+        "model_version": model_info.get("model_version", ""),
+        "filter_version": ner_filters.FILTER_VERSION,
+        "platform": sys.platform,
+        "domain": req.domain,
+        "context_mode": context_mode,
+        "records": items,
+        "submitted_at": timestamp,
+    }
+    payload_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(payload_bytes) > config["max_payload_bytes"]:
+        raise HTTPException(413, "反馈包过大，请分批上传")
+
+    headers = {
+        "Content-Type": "application/json; charset=utf-8",
+        "User-Agent": f"BidRedact/{APP_VERSION}",
+    }
+    if config["auth_header"] and config["auth_token"]:
+        headers[config["auth_header"]] = config["auth_token"]
+
+    try:
+        request = urllib.request.Request(upload_url, data=payload_bytes, headers=headers, method="POST")
+        with urllib.request.urlopen(request, timeout=config["timeout_seconds"]) as response:
+            body = response.read(4096)
+            accepted = bool(response.status < 300)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(300).decode("utf-8", "replace")
+        raise HTTPException(exc.code, f"反馈服务返回错误：{detail or exc.reason}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(502, f"无法连接反馈服务：{exc}") from exc
+
+    if not accepted:
+        raise HTTPException(502, "反馈服务未确认接收")
+    return {
+        "uploaded": len(items),
+        "skipped": skipped,
+        "submission_id": payload["submission_id"],
+        "endpoint_host": parsed.hostname or "",
+        "config_source": str(config_path) if config_path else "",
+    }
+
+
+@app.get("/api/app/update/config")
+async def app_update_config():
+    config, config_path = _update_config()
+    manifest_url = str(config.get("manifest_url") or os.environ.get("REDACT_UPDATE_MANIFEST_URL") or "").strip()
+    parsed = urlsplit(manifest_url)
+    local_hosts = {"127.0.0.1", "::1", "localhost"}
+    valid = bool(manifest_url) and (parsed.scheme == "https" or (parsed.hostname or "").lower() in local_hosts)
+    return {
+        "configured": valid,
+        "endpoint_host": parsed.hostname if valid else "",
+        "current_version": APP_VERSION,
+        "config_source": str(config_path) if valid else "",
+    }
+
+
+@app.get("/api/app/update/check")
+async def app_update_check():
+    raw_config, _ = _update_config()
+    manifest_url = str(raw_config.get("manifest_url") or os.environ.get("REDACT_UPDATE_MANIFEST_URL") or "").strip()
+    parsed = urlsplit(manifest_url)
+    local_hosts = {"127.0.0.1", "::1", "localhost"}
+    if not manifest_url:
+        raise HTTPException(503, "更新服务尚未配置")
+    if parsed.scheme != "https" and (parsed.hostname or "").lower() not in local_hosts:
+        raise HTTPException(400, "更新清单地址必须使用 HTTPS")
+    timeout = max(3, min(30, int(raw_config.get("timeout_seconds") or 10)))
+    try:
+        request = urllib.request.Request(manifest_url, headers={"User-Agent": f"BidRedact/{APP_VERSION}"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            manifest = json.loads(response.read(256 * 1024).decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(exc.code, f"更新服务返回错误：{exc.reason}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(502, f"无法读取更新信息：{exc}") from exc
+
+    latest_version = str(manifest.get("version") or "")
+    download_url = str(manifest.get("url") or manifest.get("download_url") or "")
+    if not latest_version or not download_url:
+        raise HTTPException(502, "更新清单缺少 version 或 url")
+    download_parsed = urlsplit(download_url)
+    if download_parsed.scheme != "https" and (download_parsed.hostname or "").lower() not in local_hosts:
+        raise HTTPException(502, "更新下载地址必须使用 HTTPS")
+    return {
+        "current_version": APP_VERSION,
+        "latest_version": latest_version,
+        "update_available": _version_tuple(latest_version) > _version_tuple(APP_VERSION),
+        "notes": str(manifest.get("notes") or ""),
+        "published_at": str(manifest.get("published_at") or ""),
+        "download_url": download_url,
+    }
+
+
+# ---------------------------------------------------------------------
 # 导出历史
 # ---------------------------------------------------------------------
 EXPORTS_FILE = JOBS_DIR / "export_history.json"
@@ -538,6 +948,11 @@ async def delete_export(job_id: str):
     history = [h for h in history if h.get("job_id") != job_id]
     EXPORTS_FILE.write_text(
         json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 同时清理任务目录（脱敏文档、映射、报告的源文件）
+    try:
+        shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
+    except OSError:
+        pass
     return {"ok": True}
 
 

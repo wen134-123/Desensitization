@@ -1,0 +1,6 @@
+{
+  "version": "1.0.1",
+  "url": "https://updates.example.com/downloads/BidRedact.app.zip",
+  "notes": "修复识别误报并更新 NER 模型。",
+  "published_at": "2026-11-25"
+}

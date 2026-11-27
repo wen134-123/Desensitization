@@ -56,11 +56,18 @@ class DesktopApi:
     def __init__(self) -> None:
         self.port = 0
 
+    def ping(self) -> str:
+        """前端探测桌面壳连通性用。"""
+        return "ok"
+
+    def version(self) -> dict:
+        return {"pywebview": webview.__version__, "port": self.port}
+
     def _pick_path(self, filename: str) -> str | None:
         """弹系统保存对话框，返回用户选定路径或 None（取消）。"""
         try:
             paths = webview.windows[0].create_file_dialog(
-                webview.SAVE_DIALOG,
+                webview.FileDialog.SAVE,
                 save_filename=filename,
             )
         except Exception as exc:
@@ -78,8 +85,7 @@ class DesktopApi:
             Path(path).write_bytes(base64.b64decode(data_b64))
             return path
         except Exception as exc:
-            print(f"[desktop] save_file 写入失败: {exc}", file=sys.stderr)
-            return None
+            raise RuntimeError(f"写入文件失败：{exc}") from exc
 
     def save_file_from_url(self, url: str, filename: str) -> str | None:
         path = self._pick_path(filename)
@@ -91,8 +97,7 @@ class DesktopApi:
             Path(path).write_bytes(data)
             return path
         except Exception as exc:
-            print(f"[desktop] save_file_from_url 失败: {exc}", file=sys.stderr)
-            return None
+            raise RuntimeError(f"下载并保存失败：{exc}") from exc
 
 
 def main() -> None:
@@ -126,6 +131,8 @@ def main() -> None:
 
     api = DesktopApi()
     api.port = port
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
 
     webview.create_window(
         "标书脱敏工作台", url,

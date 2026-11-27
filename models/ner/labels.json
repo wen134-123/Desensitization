@@ -31,5 +31,8 @@
   "S-TEMPERATURE",
   "S-POSTALCODE",
   "S-RATE",
-  "S-WWW"
+  "S-WWW",
+  "B-PERSON",
+  "M-PERSON",
+  "E-PERSON"
 ]

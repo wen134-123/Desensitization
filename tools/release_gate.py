@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""Run the BidRedact NER and structured-field release gate."""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import redactor
+from ner_backend import OnnxNer
+from ner_filters import filter_hits
+
+NER_CATEGORIES = ("PERSON", "COMPANY", "ADDRESS")
+DOMAINS = (
+    "bidding_finance",
+    "legal",
+    "finance_audit",
+    "trade_cross_border",
+    "medical_health",
+    "hr_organization",
+    "intellectual_property",
+    "government_it",
+)
+
+
+def metrics_for(expected: set, predicted: set, category: str) -> dict:
+    category_expected = {item for item in expected if item[2] == category}
+    category_predicted = {item for item in predicted if item[2] == category}
+    tp = len(category_expected & category_predicted)
+    fp = len(category_predicted - category_expected)
+    fn = len(category_expected - category_predicted)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {"precision": precision, "recall": recall, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
+
+
+def build_structured_cases() -> list[dict]:
+    id_body = "11010519491231002"
+    idcard = id_body + redactor.idcard_check_digit(id_body)
+    uscc_body = "91330100MA2ABCDEF"
+    uscc = uscc_body + redactor.uscc_check_digit(uscc_body)
+    bank_prefix = "622202020011234567"
+    bank = bank_prefix + redactor.luhn_check_digit(bank_prefix)
+    text = (
+        f"联系人张伟，电话13812345678，身份证号{idcard}，开户账号{bank}，"
+        "邮箱zhang.wei@example.com，地址北京市海淀区中关村大街27号，"
+        "投标报价8,600,000元，项目编号YDJT-2026-TX-006，"
+        f"统一社会信用代码{uscc}，护照E12345678，年龄42岁。"
+    )
+    expected = []
+    for value, category in (
+        ("张伟", "PERSON"),
+        ("13812345678", "PHONE"),
+        (idcard, "IDCARD"),
+        (bank, "BANK"),
+        ("zhang.wei@example.com", "EMAIL"),
+        ("北京市海淀区中关村大街27号", "ADDRESS"),
+        ("8,600,000元", "AMOUNT"),
+        ("YDJT-2026-TX-006", "CODE"),
+        (uscc, "CREDITCODE"),
+        ("E12345678", "IDENTITY"),
+    ):
+        start = text.find(value)
+        if start < 0:
+            raise RuntimeError(f"structured case value missing: {value}")
+        expected.append({"start": start, "end": start + len(value), "label": category, "entity": value})
+    return [{"domain": "structured_fields", "text": text, "spans": expected}]
+
+
+def evaluate_ner(model_dir: Path, dataset_path: Path) -> dict:
+    rows = [json.loads(line) for line in dataset_path.open(encoding="utf-8") if line.strip()]
+    model = OnnxNer(model_dir)
+    total = {category: defaultdict(int) for category in NER_CATEGORIES}
+    domains = {domain: {category: defaultdict(int) for category in NER_CATEGORIES} for domain in DOMAINS}
+    false_positives: list[dict] = []
+    false_negatives: list[dict] = []
+
+    for row in rows:
+        text = row["text"]
+        domain = row["domain"]
+        gold = {
+            (int(span["start"]), int(span["end"]), span["label"]): span.get("entity", text[int(span["start"]):int(span["end"])])
+            for span in row.get("spans", [])
+            if span.get("label") in NER_CATEGORIES
+        }
+        predicted = {
+            (hit["start"], hit["end"], hit["category"]): hit["text"]
+            for hit in filter_hits(text, model.detect(text))
+            if hit["category"] in NER_CATEGORIES
+        }
+        for category in NER_CATEGORIES:
+            metrics = metrics_for(set(gold), set(predicted), category)
+            for key in ("tp", "fp", "fn"):
+                total[category][key] += metrics[key]
+                domains[domain][category][key] += metrics[key]
+        for key in set(predicted) - set(gold):
+            false_positives.append({"domain": domain, "text": text, "prediction": predicted[key], "category": key[2]})
+        for key in set(gold) - set(predicted):
+            false_negatives.append({"domain": domain, "text": text, "expected": gold[key], "category": key[2]})
+
+    domain_counts = {domain: sum(1 for row in rows if row["domain"] == domain) for domain in DOMAINS}
+    domain_metrics = {
+        domain: {category: metrics_for(
+            {item for item in domains[domain][category].keys() if False} or set(),
+            set(), category
+        ) for category in NER_CATEGORIES} for domain in DOMAINS
+    }
+    # metrics_for above cannot reconstruct counts directly; calculate from stored counters.
+    for domain in DOMAINS:
+        for category in NER_CATEGORIES:
+            counts = domains[domain][category]
+            tp, fp, fn = counts["tp"], counts["fp"], counts["fn"]
+            precision = tp / (tp + fp) if tp + fp else 0.0
+            recall = tp / (tp + fn) if tp + fn else 0.0
+            f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+            domain_metrics[domain][category] = {"precision": precision, "recall": recall, "f1": f1, **counts}
+
+    final_metrics = {category: metrics_for(set(), set(), category) for category in NER_CATEGORIES}
+    for category in NER_CATEGORIES:
+        counts = total[category]
+        tp, fp, fn = counts["tp"], counts["fp"], counts["fn"]
+        precision = tp / (tp + fp) if tp + fp else 0.0
+        recall = tp / (tp + fn) if tp + fn else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        final_metrics[category] = {"precision": precision, "recall": recall, "f1": f1, **counts}
+
+    return {
+        "sample_count": len(rows),
+        "domain_counts": domain_counts,
+        "metrics": final_metrics,
+        "domain_metrics": domain_metrics,
+        "false_positives": false_positives,
+        "false_negatives": false_negatives,
+    }
+
+
+def evaluate_structured() -> dict:
+    rows = build_structured_cases()
+    false_positives: list[dict] = []
+    false_negatives: list[dict] = []
+    for row in rows:
+        text = row["text"]
+        gold = {
+            (int(span["start"]), int(span["end"]), span["label"]): span.get("entity", text[int(span["start"]):int(span["end"])])
+            for span in row["spans"]
+        }
+        predicted = {
+            (hit.start, hit.end, hit.category): hit.text
+            for hit in redactor.detect(text)
+        }
+        for key in set(predicted) - set(gold):
+            false_positives.append({"text": text, "prediction": predicted[key], "category": key[2]})
+        for key in set(gold) - set(predicted):
+            false_negatives.append({"text": text, "expected": gold[key], "category": key[2]})
+    return {"sample_count": len(rows), "false_positives": false_positives, "false_negatives": false_negatives}
+
+
+def run_regression() -> dict:
+    started = time.time()
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "test_ner_filters.py")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    return {
+        "passed": result.returncode == 0,
+        "duration_seconds": round(time.time() - started, 3),
+        "stdout": result.stdout[-4000:],
+        "stderr": result.stderr[-2000:],
+    }
+
+
+def write_markdown(report: dict, output_path: Path) -> None:
+    ner = report["ner"]
+    lines = [
+        "# BidRedact 发布门槛报告",
+        "",
+        f"- 生成时间：{report['generated_at']}",
+        f"- 模型版本：{report['model_version']}",
+        f"- 过滤层版本：{report['filter_version']}",
+        f"- 应用版本：{report['app_version']}",
+        f"- 总体结论：**{'通过' if report['passed'] else '未通过'}**",
+        "",
+        "## NER 保留集",
+        "",
+        f"- 样本数：{ner['sample_count']}",
+        "",
+        "| 类别 | 精确率 | 召回率 | F1 | 误报 | 漏报 |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for category in NER_CATEGORIES:
+        item = ner["metrics"][category]
+        lines.append(
+            f"| {category} | {item['precision']:.3f} | {item['recall']:.3f} | "
+            f"{item['f1']:.3f} | {item['fp']} | {item['fn']} |"
+        )
+    lines.extend([
+        "",
+        "## 领域覆盖",
+        "",
+        "| 领域 | 样本数 | PERSON F1 | COMPANY F1 | ADDRESS F1 |",
+        "|---|---:|---:|---:|---:|",
+    ])
+    for domain, values in ner["domain_metrics"].items():
+        lines.append(
+            f"| {domain} | {ner['domain_counts'][domain]} | "
+            f"{values['PERSON']['f1']:.3f} | {values['COMPANY']['f1']:.3f} | "
+            f"{values['ADDRESS']['f1']:.3f} |"
+        )
+    lines.extend([
+        "",
+        "## 结构化字段",
+        "",
+        f"- 用例数：{report['structured']['sample_count']}",
+        f"- 误报：{len(report['structured']['false_positives'])}",
+        f"- 漏报：{len(report['structured']['false_negatives'])}",
+        "",
+        "## 过滤层回归",
+        "",
+        f"- 结果：{'通过' if report['regression']['passed'] else '未通过'}",
+        f"- 耗时：{report['regression']['duration_seconds']} 秒",
+        "",
+        "## 门槛结果",
+        "",
+    ])
+    for check in report["checks"]:
+        lines.append(f"- {'✅' if check['passed'] else '❌'} {check['name']}: {check['detail']}")
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", type=Path, default=ROOT / "models" / "ner")
+    parser.add_argument("--dataset", type=Path, default=ROOT / "datasets" / "ner" / "release_gate.jsonl")
+    parser.add_argument("--app-version", default="1.0.4")
+    parser.add_argument("--output", type=Path, default=ROOT / "datasets" / "ner" / "release-gate-report.json")
+    parser.add_argument("--markdown", type=Path, default=ROOT / "docs" / "RELEASE_GATE.md")
+    parser.add_argument("--min-total-samples", type=int, default=1000)
+    parser.add_argument("--min-domain-samples", type=int, default=100)
+    parser.add_argument("--min-person-f1", type=float, default=0.88)
+    parser.add_argument("--min-company-f1", type=float, default=0.92)
+    parser.add_argument("--min-address-f1", type=float, default=0.90)
+    args = parser.parse_args()
+
+    try:
+        import webapp
+        app_version = str(webapp.APP_VERSION)
+    except Exception:
+        app_version = args.app_version
+    meta_path = args.model / "model_meta.json"
+    metadata = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    model_version = str(metadata.get("version", "unknown"))
+    import ner_filters
+    filter_version = ner_filters.FILTER_VERSION
+
+    ner = evaluate_ner(args.model, args.dataset)
+    structured = evaluate_structured()
+    regression = run_regression()
+
+    checks = [
+        {
+            "name": "NER 总样本量",
+            "passed": ner["sample_count"] >= args.min_total_samples,
+            "detail": f"{ner['sample_count']} >= {args.min_total_samples}",
+        },
+        {
+            "name": "每个领域样本量",
+            "passed": all(count >= args.min_domain_samples for count in ner["domain_counts"].values()),
+            "detail": f"每领域 >= {args.min_domain_samples}",
+        },
+        {
+            "name": "PERSON F1",
+            "passed": ner["metrics"]["PERSON"]["f1"] >= args.min_person_f1,
+            "detail": f"{ner['metrics']['PERSON']['f1']:.3f} >= {args.min_person_f1:.2f}",
+        },
+        {
+            "name": "COMPANY F1",
+            "passed": ner["metrics"]["COMPANY"]["f1"] >= args.min_company_f1,
+            "detail": f"{ner['metrics']['COMPANY']['f1']:.3f} >= {args.min_company_f1:.2f}",
+        },
+        {
+            "name": "ADDRESS F1",
+            "passed": ner["metrics"]["ADDRESS"]["f1"] >= args.min_address_f1,
+            "detail": f"{ner['metrics']['ADDRESS']['f1']:.3f} >= {args.min_address_f1:.2f}",
+        },
+        {
+            "name": "结构化字段零漏报",
+            "passed": not structured["false_negatives"] and not structured["false_positives"],
+            "detail": f"FP={len(structured['false_positives'])}, FN={len(structured['false_negatives'])}",
+        },
+        {
+            "name": "过滤层回归",
+            "passed": regression["passed"],
+            "detail": "test_ner_filters.py",
+        },
+    ]
+    report = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "app_version": app_version,
+        "model_version": model_version,
+        "filter_version": filter_version,
+        "dataset": str(args.dataset.relative_to(ROOT)),
+        "thresholds": {
+            "min_total_samples": args.min_total_samples,
+            "min_domain_samples": args.min_domain_samples,
+            "min_person_f1": args.min_person_f1,
+            "min_company_f1": args.min_company_f1,
+            "min_address_f1": args.min_address_f1,
+        },
+        "ner": ner,
+        "structured": structured,
+        "regression": regression,
+        "checks": checks,
+        "passed": all(check["passed"] for check in checks),
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_markdown(report, args.markdown)
+    print(json.dumps({"passed": report["passed"], "report": str(args.output), "markdown": str(args.markdown)}, ensure_ascii=False))
+    if not report["passed"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -49,6 +49,8 @@ from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
+from ner_filters import _keep_address, _keep_company, _keep_person
+
 try:
     from cryptography.fernet import Fernet, InvalidToken
     from cryptography.hazmat.primitives.hashes import SHA256
@@ -75,6 +77,14 @@ CATEGORIES = {
     "AMOUNT": "报价/金额",
     "CODE": "项目代号",
     "CREDITCODE": "信用代码",
+    "IDENTITY": "护照/年龄",
+    "CONTACT": "邮编/网址/社交",
+    "ORGCODE": "机构编码",
+    "DOCNO": "文书/业务编号",
+    "FINANCE": "证券/票据",
+    "VEHICLE": "车辆标识",
+    "DATE": "日期",
+    "BRAND": "产品/品牌",
 }
 CAT_CN = CATEGORIES
 CAT_ORDER = list(CATEGORIES)
@@ -89,15 +99,27 @@ ZH2EN = {
     "报价": "AMOUNT", "金额": "AMOUNT", "价格": "AMOUNT", "总价": "AMOUNT",
     "代号": "CODE", "编号": "CODE", "项目代号": "CODE", "项目编号": "CODE",
     "信用代码": "CREDITCODE", "统一社会信用代码": "CREDITCODE",
+    "护照": "IDENTITY", "证件照": "IDENTITY", "年龄": "IDENTITY",
+    "邮编": "CONTACT", "网址": "CONTACT", "社交": "CONTACT", "IP": "CONTACT", "MAC": "CONTACT",
+    "机构代码": "ORGCODE", "邓白氏": "ORGCODE", "DUNS": "ORGCODE",
+    "案号": "DOCNO", "发文字号": "DOCNO", "订单号": "DOCNO", "专利": "DOCNO", "业务编号": "DOCNO",
+    "证券": "FINANCE", "发票": "FINANCE", "不动产": "FINANCE", "股票": "FINANCE",
+    "车牌": "VEHICLE", "车架号": "VEHICLE", "VIN": "VEHICLE",
+    "日期": "DATE", "品牌": "BRAND", "产品": "BRAND",
     "白名单": "WHITELIST", "WHITELIST": "WHITELIST",
 }
 
-STRATEGY_CN = {"fake": "假名替换", "star": "星号遮盖", "delete": "严格删除"}
+STRATEGY_CN = {
+    "none": "不需脱敏", "fake": "假名替换", "star": "星号遮盖",
+    "mask": "涂色遮罩", "delete": "严格删除",
+}
 STRATEGY_ALIAS = {
+    "none": "none", "keep": "none", "不脱敏": "none", "不需脱敏": "none",
     "fake": "fake", "假名": "fake", "占位符": "fake", "拟真": "fake",
     "placeholder": "fake", "realistic": "fake", "replace": "fake",
     "star": "star", "星号": "star", "遮盖": "star",
     "delete": "delete", "删除": "delete", "抹除": "delete", "严格删除": "delete",
+    "mask": "mask", "遮罩": "mask", "涂色": "mask", "涂色遮罩": "mask",
 }
 
 MODE_CN = {"placeholder": "占位符", "realistic": "拟真伪装"}
@@ -324,6 +346,41 @@ ADDRESS_RE = re.compile(
     rf"(?:[{_ADDR_CHAR}]{{0,10}}\d{{1,5}}(?:号|弄))?"
     rf"(?:[{_ADDR_CHAR}]{{0,10}}(?:号楼|栋|单元|层|室))?"
 )
+IDENTITY_RE = re.compile(
+    r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{7,8}(?![A-Za-z0-9])|"
+    r"(?:年满\s*)?\d{1,3}\s*周岁|年满\s*\d{1,3}\s*岁|年龄\s*[:：]\s*\d{1,3}\s*岁"
+)
+CONTACT_RE = re.compile(
+    r"(?:邮编|邮政编码)\s*[:：]?\s*\d{6}|"
+    r"https?://[^\s，。；；、）】]+|www\.[A-Za-z0-9.-]+\.[A-Za-z]{2,}|"
+    r"(?:微信|QQ|qq|钉钉|企业微信|WhatsApp|微博)(?:号|ID)?\s*[:：]?\s*[A-Za-z0-9_-]{5,30}|"
+    r"(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)|(?i:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})"
+)
+ORGCODE_RE = re.compile(
+    r"(?:组织机构代码|专利代理机构代码)\s*[:：]?\s*[0-9A-Z]{8}-[0-9Xx]|"
+    r"(?:邓白氏编码|DUNS)\s*[:：]?\s*\d{2}-\d{3}-\d{4}", re.I
+)
+DOCNO_RE = re.compile(
+    r"[（(]\s*\d{4}\s*[）)][^\s，。；、]{1,24}第?\d{1,8}号|"
+    r"[^\s，。；、]{1,20}[〔\[]\d{4}[〕\]][^\s，。；、]{1,15}号|"
+    r"\b(?:HT|PO|KH|SO)[-A-Z]?\d{6,20}\b|"
+    r"\bZL\d{8,12}\.\d\b|"
+    r"(?:订单号|客户编号|工号|业务/档案编号|著作权登记号|商标注册号|住院号|门诊号)\s*[:：]?\s*[A-Za-z0-9\-_/]{4,30}",
+    re.I,
+)
+FINANCE_RE = re.compile(
+    r"(?:证券账户|资金账号)\s*[:：]?\s*[A-Za-z0-9]{6,20}|"
+    r"\b\d{6}\.(?:SH|SZ|HK|SS)\b|"
+    r"(?:发票号码|不动产证书编号)\s*[:：]?\s*[0-9A-Za-z\-（）()]{6,35}", re.I
+)
+VEHICLE_RE = re.compile(
+    r"(?:车牌号|车牌)\s*[:：]?\s*[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][·•\s]?[A-HJ-NP-Z0-9]{4,6}[A-HJ-NP-Z0-9挂学警港澳]?|"
+    r"(?:车架号|VIN)\s*[:：]?\s*[A-HJ-NPR-Z0-9]{17}", re.I
+)
+DATE_RE = re.compile(
+    r"\d{4}\s*[年月.-]\s*\d{1,2}\s*[月日.-]\s*\d{1,2}\s*日?|\d{4}-\d{1,2}-\d{1,2}"
+)
+BRAND_RE = re.compile(r"(?:产品品牌|品牌名称|产品名称|软件名称)\s*[:：]\s*[^\s，。；、]{2,30}")
 ADDRESS_LABEL_RE = re.compile(
     r"(?:注册地址|办公地址|联系地址|通讯地址|地址|住址|住所|办公地点|所在地)"
     r"\s*[:：]\s*([^\s，。；;：:]{6,60})")
@@ -352,7 +409,7 @@ COMPANY_PREFIX_NOISE = [
     "公司名称", "开户银行", "开户行", "收款单位", "付款单位", "开户单位",
     "本工程", "本项目", "项目", "工程", "单位", "公司",
 ]
-COMPANY_BOUNDARY = set("，。；：、,.;:!?！？（）()《》【】[]{}<>“”\"'‘’ \t\n\r由为是在经与和及向对将的了把被从到给让使以并且或等各本该我贵其")
+COMPANY_BOUNDARY = set("，。；：、,.;:!?！？（）()《》【】[]{}<>“”\"'‘’ \t\n\r由为是在经与和及向对将的了把被从到给让使以并且或等各本该我贵系")
 COMPANY_NAME_CHARS = set("（）()·&-_")
 
 SURNAMES = (
@@ -454,20 +511,13 @@ def _person_ok(name: str, require_surname: bool = False) -> bool:
     if require_surname:
         if not (name.startswith(tuple(COMPOUND_SURNAMES.split("|"))) or name[0] in SURNAMES):
             return False
-    return True
+    return _keep_person(name)
 
 
 def _company_ok(name: str) -> bool:
     if not 4 <= len(name) <= 40:
         return False
-    if name in COMPANY_GENERIC:
-        return False
-    suffix = next((s for s in COMPANY_SUFFIXES if name.endswith(s)), None)
-    if not suffix:
-        return False
-    if suffix in {"中心", "厂", "店"} and len(name) < 6:
-        return False
-    return True
+    return _keep_company({"text": name}) is not None
 
 
 def _trim_noise(value: str, prefixes: Iterable[str]) -> str:
@@ -506,6 +556,10 @@ def find_companies(text: str) -> list[Hit]:
         name = _trim_noise(text[start:end], COMPANY_PREFIX_NOISE)
         if not _company_ok(name):
             continue
+        fixed = _keep_company({"text": name})
+        if not fixed:
+            continue
+        name = fixed["text"]
         # 修剪前缀后重新定位（用 rfind 从原片段左侧兜底）
         adjusted_start = end - len(name)
         if adjusted_start < 0:
@@ -521,12 +575,32 @@ def find_companies(text: str) -> list[Hit]:
     return sorted(chosen, key=lambda h: h.start)
 
 
+def find_extended_entities(text: str) -> list[Hit]:
+    """识别《敏感信息识别与脱敏指南》中的文本可提取实体。"""
+    rules = [
+        ("IDENTITY", IDENTITY_RE), ("CONTACT", CONTACT_RE), ("ORGCODE", ORGCODE_RE),
+        ("DOCNO", DOCNO_RE), ("FINANCE", FINANCE_RE), ("VEHICLE", VEHICLE_RE),
+        ("DATE", DATE_RE), ("BRAND", BRAND_RE),
+    ]
+    hits: list[Hit] = []
+    for category, pattern in rules:
+        for match in pattern.finditer(text):
+            value = match.group().strip()
+            if value and re.fullmatch(r"[^\u4e00-\u9fa5A-Za-z0-9（）()〔〕/·:.@-]", value) is None:
+                hits.append(Hit(match.start(), match.end(), category, value, "规则"))
+    hits.sort(key=lambda h: (h.start, -(h.end - h.start)))
+    chosen: list[Hit] = []
+    for hit in hits:
+        if any(hit.start < c.end and hit.end > c.start for c in chosen):
+            continue
+        chosen.append(hit)
+    return sorted(chosen, key=lambda h: h.start)
+
+
 def _address_ok(value: str) -> bool:
     if not 6 <= len(value) <= 60:
         return False
-    if not any(x in value for x in "省市区县镇乡街路巷弄号栋楼室层"):
-        return False
-    return True
+    return _keep_address(value)
 
 
 def find_addresses(text: str) -> list[Hit]:
@@ -676,6 +750,9 @@ def detect(
             add(m.start(1), m.end(1), "CODE", "规则")
     for m in ALNUM_CODE_RE.finditer(text):
         add(m.start(), m.end(), "CODE", "规则")
+
+    for hit in find_extended_entities(text):
+        add(hit.start, hit.end, hit.category, "规则", hit.text)
 
     for hit in find_addresses(text):
         add(hit.start, hit.end, "ADDRESS", "规则", hit.text)
@@ -944,6 +1021,12 @@ class ReplacementFactory:
         if item is None:
             if strat == "star":
                 repl = star_mask(text, cat)
+                self.counters[cat] = self.counters.get(cat, 0) + 1
+            elif strat == "none":
+                repl = text
+                self.counters[cat] = self.counters.get(cat, 0) + 1
+            elif strat == "mask":
+                repl = "█" * min(max(4, len(text)), 24)
                 self.counters[cat] = self.counters.get(cat, 0) + 1
             elif strat == "delete":
                 # 严格删除：不保留占位文本，也不进入还原映射
@@ -1485,6 +1568,7 @@ def build_preview_document(
                     hit.category, hit.text, entry[2], relative_start)
         hits = [h for h in hits
                 if h.key not in excluded and h.occurrence_key not in excluded]
+        hits = [h for h in hits if factory._strategy(h.category) != "none"]
         meta = {"type": block_type, "level": level, "label": label}
         if block_style:
             meta["style"] = block_style
@@ -1620,7 +1704,7 @@ def leak_scan(
             sanitized = sanitized.replace(w, " ")
     warnings: list[str] = []
     for item in items:
-        if (item["original"] and item["original"] not in excluded_values
+        if (item.get("strategy") != "none" and item["original"] and item["original"] not in excluded_values
                 and item["original"] in text):
             warnings.append(f"已识别原文疑似残留：{_mask_for_report(item['original'], item['category'])}")
     checks = [
@@ -1848,6 +1932,8 @@ def redact_document(
         for para, text, hits in records:
             active = []
             for hit in hits:
+                if factory._strategy(hit.category) == "none":
+                    continue
                 if hit.key in excluded or hit.occurrence_key in excluded:
                     if hit.text not in excluded_values:
                         excluded_values.append(hit.text)
@@ -1883,6 +1969,8 @@ def redact_document(
         for body, hits in records:
             active = []
             for hit in hits:
+                if factory._strategy(hit.category) == "none":
+                    continue
                 if hit.key in excluded or hit.occurrence_key in excluded:
                     if hit.text not in excluded_values:
                         excluded_values.append(hit.text)
@@ -1986,7 +2074,7 @@ def restore_document(
     items = load_mapping_data(Path(mapping_path), password)
     reverse = _build_reverse(items)
     if not reverse:
-        raise ValueError("映射为空，无法还原；请确认映射文件与脱敏文档匹配")
+        raise ValueError("映射为空：本次脱敏没有可还原的假名替换项。星号遮盖和严格删除不可还原，请使用假名替换策略重新生成映射")
     count = 0
     suffix = src.suffix.lower()
     if suffix == ".docx":

@@ -5,7 +5,7 @@
     pyinstaller --noconfirm --clean bidredact.spec
 
 随包资源：
-    web/                  内嵌网页
+    apps/desktop-ui/      内嵌网页
     license_public_key.pem 许可证验签公钥（不含私钥）
     vocab.txt             内置词库
     models/ner/*          ONNX NER 模型（存在才打包，首次启动解压到用户目录）
@@ -18,10 +18,18 @@ from PyInstaller.utils.hooks import collect_data_files
 ROOT = Path(SPECPATH)
 
 datas = [
-    (str(ROOT / "web"), "web"),
+    (str(ROOT / "apps" / "desktop-ui"), "desktop-ui"),
     (str(ROOT / "license_public_key.pem"), "."),
     (str(ROOT / "vocab.txt"), "."),
 ]
+
+feedback_config = ROOT / "feedback_config.json"
+if feedback_config.is_file():
+    datas.append((str(feedback_config), "."))
+
+update_config = ROOT / "update_config.json"
+if update_config.is_file():
+    datas.append((str(update_config), "."))
 
 ner_dir = ROOT / "models" / "ner"
 if ner_dir.is_dir():
@@ -43,6 +51,8 @@ hiddenimports = [
     "cryptography",
     "onnxruntime",
     "tokenizers",
+    "ner_backend",
+    "ner_filters",
     "webview",
     "webview.platforms.cocoa",
 ]
@@ -56,7 +66,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter"],
+    excludes=["tkinter", "torch", "torchvision", "transformers", "datasets", "accelerate", "peft"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -92,8 +102,8 @@ app = BUNDLE(
         "CFBundleName": "BidRedact",
         "CFBundleDisplayName": "标书脱敏工作台",
         "CFBundleIdentifier": "com.bidredact.desktop",
-        "CFBundleShortVersionString": "1.0.0",
-        "CFBundleVersion": "1.0.0",
+        "CFBundleShortVersionString": "1.0.5",
+        "CFBundleVersion": "1.0.5",
         "CFBundleIconFile": "icon.icns",
         "LSMinimumSystemVersion": "11.0",
         "NSHighResolutionCapable": True,

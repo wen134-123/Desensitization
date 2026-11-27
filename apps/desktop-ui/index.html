@@ -7,7 +7,7 @@
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-view="work">
   <div id="licenseOverlay" class="license-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
     <div class="license-card">
       <div class="license-logo" aria-hidden="true">
@@ -44,37 +44,57 @@
   </div>
 
   <header class="topbar">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">
-        <img src="/static/logo.png" alt="">
-      </span>
-      <div>
-        <h1>标书脱敏工作台</h1>
-        <p>Word 标书 · 本地离线 · 可逆还原</p>
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <img src="/static/logo.png" alt="">
+        </span>
+        <div>
+          <h1>标书脱敏工作台</h1>
+          <p>Word 标书 · 本地离线 · 可逆还原</p>
+        </div>
       </div>
-    </div>
-    <div class="top-badges">
-      <span class="badge badge-green">数据不出本机</span>
-      <span id="smartBadge" class="badge">本地智能识别</span>
-      <span id="licenseBadge" class="badge hidden"></span>
+      <div class="top-badges">
+        <span class="badge badge-green">数据不出本机</span>
+        <span id="smartBadge" class="badge">本地智能识别</span>
+        <span id="licenseBadge" class="badge hidden"></span>
+        <button id="updateCheckBtn" class="btn ghost small" type="button">检查更新</button>
+      </div>
     </div>
   </header>
 
   <main class="shell">
-    <nav class="tabs" aria-label="功能切换">
-      <button class="tab active" data-view="work">脱敏工作台</button>
-      <button class="tab" data-view="restore">还原文档</button>
-      <button class="tab" data-view="exports">导出历史</button>
-      <button class="tab" data-view="guide">使用说明</button>
-    </nav>
+    <aside class="sidebar" aria-label="功能切换">
+      <nav class="sidebar-nav">
+        <button class="tab active" data-view="work" title="脱敏工作">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+          <span>脱敏工作</span>
+        </button>
+        <button class="tab" data-view="restore" title="还原文档">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+          <span>还原文档</span>
+        </button>
+        <button class="tab" data-view="exports" title="导出历史">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+          <span>导出历史</span>
+        </button>
+        <button class="tab" data-view="guide" title="使用说明">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2A2.5 2.5 0 0 1 14.5 10c0 1.6-2.5 1.8-2.5 3.5"/><path d="M12 17h.01"/></svg>
+          <span>使用说明</span>
+        </button>
+      </nav>
+    </aside>
 
-    <!-- ========================= 脱敏工作台 ========================= -->
-    <section id="view-work" class="view active">
+    <div class="workspace">
+
       <ol class="steps">
         <li><button id="stepBtn1" class="step-btn active" type="button"><b>1</b><span>上传标书</span></button></li>
         <li><button id="stepBtn2" class="step-btn" type="button" disabled><b>2</b><span>复核识别结果</span></button></li>
         <li><button id="stepBtn3" class="step-btn" type="button" disabled><b>3</b><span>预览与导出</span></button></li>
       </ol>
+
+    <!-- ========================= 脱敏工作台 ========================= -->
+    <section id="view-work" class="view active">
 
       <!-- Step 1: 上传 + 配置 -->
       <div id="uploadCard" class="card">
@@ -102,6 +122,7 @@
               <input type="radio" name="mode" value="realistic">
               <span><b>拟真伪装</b><small>生成格式一致的虚构电话、证件、公司名，同样可逆</small></span>
             </label>
+            <p id="modeHint" class="hint">仅对“假名替换”生效；选择星号遮盖、涂色遮罩或严格删除的类别会忽略此设置，且不可还原。</p>
           </fieldset>
 
           <fieldset class="option-box">
@@ -122,8 +143,17 @@
 
         <div id="strategyCard" class="strategy-config">
           <div class="strategy-config-head">
-            <h3>按类别设置脱敏策略</h3>
-            <p class="hint">星号遮盖和严格删除不可还原；假名替换（占位符/拟真）可逐字还原。白名单词语不参与脱敏。</p>
+            <h3>按类别设置脱敏策略<span class="help-tip" tabindex="0">!<span class="help-pop">星号遮盖、涂色遮罩和严格删除不可还原；假名替换（占位符/拟真）可逐字还原。“不需脱敏”保留原文且不进入映射。白名单词语不参与脱敏。</span></span></h3>
+            <label class="strategy-quick" aria-label="一键选择脱敏策略">
+              <span>一键设置</span>
+              <select id="quickStrategy">
+                <option value="">无</option>
+                <option value="fake">假名替换（可还原）</option>
+                <option value="star">星号遮盖（不可还原）</option>
+                <option value="mask">涂色遮罩（不可还原）</option>
+                <option value="delete">严格删除（不可还原）</option>
+              </select>
+            </label>
           </div>
           <div id="strategiesList" class="strategy-list"></div>
         </div>
@@ -142,7 +172,10 @@
             <h2>识别结果复核</h2>
             <p id="reviewSubtitle" class="hint"></p>
           </div>
-          <button id="rechooseBtn" class="btn ghost">重新选择文件</button>
+          <div class="card-head-right">
+            <button id="rechooseBtn" class="btn ghost">重新选择文件</button>
+            <button id="goPreviewBtn" class="btn primary">下一步：预览与导出</button>
+          </div>
         </div>
 
         <div id="summaryChips" class="chips"></div>
@@ -153,6 +186,21 @@
               <label class="check-inline"><input id="selectAll" type="checkbox" checked> 全选</label>
               <span id="selectionInfo" class="hint"></span>
               <input id="searchBox" class="search" type="search" placeholder="搜索敏感词、类别或上下文">
+              <label class="feedback-export">
+                <span>反馈领域</span>
+                <select id="nerFeedbackDomain">
+                  <option value="bidding_finance">招投标与财税</option>
+                  <option value="legal">法律</option>
+                  <option value="finance_audit">金融与审计</option>
+                  <option value="trade_cross_border">贸易与跨境</option>
+                  <option value="medical_health">医疗与健康</option>
+                  <option value="hr_organization">人事与组织</option>
+                  <option value="intellectual_property">知识产权</option>
+                  <option value="government_it">政务与信创</option>
+                </select>
+              </label>
+              <button id="nerFeedbackHelp" class="help-tip feedback-help" type="button" aria-label="识别质量反馈说明">!<span class="help-pop">用于把复核结果沉淀成识别样本：保持勾选表示要脱敏信息，取消勾选表示误识别。默认只保存到本机；如你额外勾选云端上传，则只发送你逐条确认的复核片段和版本信息，不会发送完整文档、映射文件或口令。</span></button>
+              <button id="nerFeedbackBtn" class="btn ghost small" type="button">反馈识别质量 · 帮助改进模型</button>
             </div>
             <div id="findingsList" class="findings-list"></div>
           </div>
@@ -211,7 +259,7 @@
         <div class="card-head">
           <div>
             <h2>还原文档</h2>
-            <p class="hint">上传脱敏后的文档与映射文件；若映射设置了口令，请输入口令。星号/删除策略不可还原。</p>
+            <p class="hint">上传脱敏后的文档与映射文件；若映射设置了口令，请输入口令。星号遮盖、涂色遮罩与严格删除不可还原。</p>
           </div>
         </div>
 
@@ -250,14 +298,26 @@
             <h2>导出历史</h2>
             <p class="hint">本机已导出的脱敏文档记录，24 小时后源文件会自动清理</p>
           </div>
-          <button id="refreshExports" class="btn ghost small">刷新</button>
+          <div class="card-head-right">
+            <button id="refreshExports" class="btn ghost small">刷新</button>
+            <button id="deleteSelectedExports" class="btn ghost small danger-flip" disabled>删除选中</button>
+          </div>
         </div>
+        <label class="check-inline exports-select-row"><input id="exportsSelectAll" type="checkbox"> 全选</label>
         <div id="exportsList" class="exports-list"></div>
       </div>
     </section>
 
     <!-- ========================= 说明 ========================= -->
     <section id="view-guide" class="view">
+      <div class="card guide-title">
+        <div class="card-head">
+          <div>
+            <h2>使用说明</h2>
+            <p class="hint">了解本机离线能力、识别范围、处理策略与当前版本边界</p>
+          </div>
+        </div>
+      </div>
       <div class="guide-grid">
         <article class="card">
           <h2>本机离线，数据不出电脑</h2>
@@ -265,11 +325,11 @@
         </article>
         <article class="card">
           <h2>识别范围</h2>
-          <p>公司/单位、人名、电话、身份证、银行卡/账号、邮箱、地址、报价/金额、项目代号、统一社会信用代码。支持正文、表格、嵌套表格、页眉页脚与文本框。</p>
+          <p>基础标书实体与指南扩展实体：护照/年龄、邮编/网址/社交、机构编码、文书/业务编号、证券/票据、车辆标识、日期、产品品牌。支持正文、表格、嵌套表格、页眉页脚与文本框；图像类信息仍需人工处理。</p>
         </article>
         <article class="card">
-          <h2>三种处理策略</h2>
-          <p><b>假名替换</b>：生成占位符或拟真假值，写入映射表，可逐字还原。<b>星号遮盖</b>：保留部分字符，便于内部比对，不可还原。<b>严格删除</b>：整段抹除，不可还原。</p>
+          <h2>四种处理策略</h2>
+          <p><b>假名替换</b>：生成占位符或拟真假值，写入映射表，可逐字还原。<b>星号遮盖</b>：保留部分字符，便于内部比对，不可还原。<b>涂色遮罩</b>：文本替换为涂实色块，防止复制原文，不可还原。<b>严格删除</b>：整段抹除，不可还原。</p>
         </article>
         <article class="card">
           <h2>可逆还原</h2>
@@ -285,6 +345,7 @@
         </article>
       </div>
     </section>
+    </div>
   </main>
 
   <!-- 导出弹窗 -->
@@ -310,6 +371,77 @@
     </div>
   </div>
 
+  <!-- 识别质量反馈引导弹窗 -->
+  <div id="feedbackModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+    <div class="modal-card feedback-modal">
+      <h3 id="feedbackModalTitle">反馈识别质量 · 帮助改进模型</h3>
+      <p class="hint">当前是 Beta 版。你的每一次勾选都会变成一条本地识别样本：确认有效的样本能减少漏报，取消误识别的样本能减少误报。反馈是可选操作，不反馈也不影响导出。</p>
+
+      <ol class="feedback-guide">
+        <li><b>保持勾选</b>：确认这是要脱敏的敏感信息，将作为正例样本。</li>
+        <li><b>取消勾选</b>：认为这是误识别，将作为负例样本。</li>
+        <li><b>选择反馈领域</b>：帮助程序区分招投标、法律、金融等语境。</li>
+        <li><b>点击保存</b>：反馈默认只追加写入本机数据集；云端上传完全由你勾选决定。</li>
+      </ol>
+
+      <div id="feedbackSummary" class="feedback-summary"></div>
+
+      <details class="feedback-preview">
+        <summary>逐条预览与选择要上传的片段</summary>
+        <div id="feedbackPreviewList" class="feedback-preview-list"></div>
+      </details>
+
+      <div class="feedback-upload-panel">
+        <label class="check-inline">
+          <input id="feedbackUpload" type="checkbox" disabled>
+          <span>勾选后上传下面勾选的片段（默认不上传）</span>
+        </label>
+        <div id="feedbackModeGroup" class="feedback-mode-group">
+          <label><input type="radio" name="feedbackUploadMode" value="hash"><span>只上传判定与哈希</span></label>
+          <label><input type="radio" name="feedbackUploadMode" value="result"><span>只上传判定与实体</span></label>
+          <label><input type="radio" name="feedbackUploadMode" value="short" checked><span>上传短上下文</span></label>
+          <label><input type="radio" name="feedbackUploadMode" value="full"><span>上传完整片段（≤500字）</span></label>
+        </div>
+        <p id="feedbackUploadStatus" class="hint">正在检查云端上传是否可用…</p>
+      </div>
+
+      <div class="feedback-privacy">
+        <b>隐私说明</b>
+        <p>本机保存：仅保存 <b>人名 / 公司 / 地址</b> 三类命中的短上下文、你的勾选结论和版本信息；不保存完整文档、映射文件和口令。</p>
+        <p>云端上传：默认关闭。只有你勾选上传并点击保存后，才会发送你逐条确认的片段；开发者可以查看这些片段，仅用于识别质量优化。发送前请逐条检查，确保不含你不想提供的业务信息。</p>
+      </div>
+
+      <label class="check-inline feedback-consent">
+        <input id="feedbackConsent" type="checkbox">
+        <span>我已逐条预览这些片段，确认本机保存方式和云端上传粒度。</span>
+      </label>
+
+      <div id="feedbackError" class="alert error hidden"></div>
+      <div class="modal-actions">
+        <button id="feedbackCancel" class="btn ghost">取消</button>
+        <button id="feedbackConfirm" class="btn primary" disabled>保存到本机</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 检查更新弹窗 -->
+  <div id="updateModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="modal-card update-modal">
+      <h3 id="updateModalTitle">检查更新</h3>
+      <div id="updateStatus" class="update-status"></div>
+      <div id="updateDetails" class="update-details hidden"></div>
+      <div class="update-privacy">
+        <b>更新检查说明</b>
+        <p>点击检查更新时只会请求版本清单；不会上传文档、映射、复核片段或机器码。</p>
+      </div>
+      <div id="updateError" class="alert error hidden"></div>
+      <div class="modal-actions">
+        <button id="updateClose" class="btn ghost">关闭</button>
+        <a id="updateDownload" class="btn primary hidden" href="#" target="_blank" rel="noopener noreferrer">打开下载页</a>
+      </div>
+    </div>
+  </div>
+
   <!-- 导出完成弹窗 -->
   <div id="resultModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card result-modal">
@@ -326,17 +458,13 @@
       </div>
       <div id="resultStats" class="chips"></div>
       <div id="resultDownloads" class="download-grid"></div>
+      <div id="resultWarning" class="alert warning hidden"></div>
       <div class="modal-actions">
         <button id="resultClose" class="btn ghost">关闭</button>
         <button id="nextBtn" class="btn primary">处理下一份</button>
       </div>
     </div>
   </div>
-
-  <footer class="footer">
-    <span>标书脱敏工作台 · 本地版</span>
-    <span>仅监听 127.0.0.1 · 不外发文档 · 不收集文档数据</span>
-  </footer>
 
   <div id="toast" class="toast hidden" role="status"></div>
   <script src="/static/app.js"></script>

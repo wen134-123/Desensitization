@@ -1,0 +1,355 @@
+{
+  "sample_count": 84,
+  "models": {
+    "baseline": {
+      "metrics": [
+        {
+          "category": "PERSON",
+          "precision": 0.5555555555555556,
+          "recall": 0.5769230769230769,
+          "f1": 0.5660377358490566,
+          "tp": 15,
+          "fp": 12,
+          "fn": 11
+        },
+        {
+          "category": "COMPANY",
+          "precision": 0.7878787878787878,
+          "recall": 0.9629629629629629,
+          "f1": 0.8666666666666665,
+          "tp": 26,
+          "fp": 7,
+          "fn": 1
+        },
+        {
+          "category": "ADDRESS",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 2
+        }
+      ],
+      "false_positives": [
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，",
+          "prediction": "周振",
+          "category": "PERSON"
+        },
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "符合国家税务总局公告2016年第42号要求",
+          "prediction": "国家税务总局",
+          "category": "COMPANY"
+        },
+        {
+          "text": "款、资产租赁构成主要关联交易。按企业所得税法第四十一条及国家税务总局公告2016年第42号的要求，达到准备门槛的应准备本地文",
+          "prediction": "国家税务总局",
+          "category": "COMPANY"
+        },
+        {
+          "text": "我方按国家税务总局公告2012年第57号的口径，逐单位复核三级及以下分支机",
+          "prediction": "国家税务总局",
+          "category": "COMPANY"
+        },
+        {
+          "text": "我方为某某某某某某某某某评定的某某某某某某某某某某某某，等级证书有效期内，可承接集团型企业全税种合规体系、转让",
+          "prediction": "某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "根据贵某某某某某某某某某某某全税种税务合规管理体系建设及存量税务风险整改专项服务（项",
+          "prediction": "某某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "联系人：某某某；电话：138 0102 7756；邮箱：suwq@zs",
+          "prediction": "苏婉",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某，138 0102 7756",
+          "prediction": "苏婉",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某、某某",
+          "prediction": "某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，职务：税务合伙人，身份证号码",
+          "prediction": "某某某某某某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "项目经理某某某",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某",
+          "prediction": "何嘉",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某",
+          "prediction": "周振",
+          "category": "PERSON"
+        },
+        {
+          "text": "姓名：某某某 性别：男 年龄：58岁 职务：董事长",
+          "prediction": "周振",
+          "category": "PERSON"
+        },
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
+          "prediction": "某某某某某某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "某某某 性别：男 年龄：58岁 职务：董事长、法定代表人",
+          "prediction": "周振",
+          "category": "PERSON"
+        },
+        {
+          "text": "地址：某某某某某某某某某某某某某某某某某某某某某某某某",
+          "prediction": "淀区某某某某某某甲6号某某某某",
+          "category": "ADDRESS"
+        },
+        {
+          "text": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "prediction": "某某某某某某甲6号某某某某",
+          "category": "ADDRESS"
+        },
+        {
+          "text": "某某某 性别：男 年龄：58岁 职务：董事长",
+          "prediction": "周振",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目负责人某某某、项目经理某某某全程参与",
+          "prediction": "苏婉",
+          "category": "PERSON"
+        }
+      ],
+      "false_negatives": [
+        {
+          "text": "同汇出账户，某某某某某某某某某某某某某 0200 0061 0920 0137",
+          "expected": "中国工商银行",
+          "category": "COMPANY"
+        },
+        {
+          "text": "联系人：某某某；电话：138 0102 7756；邮箱：suwq@zs",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某，138 0102 7756",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目经理某某某",
+          "expected": "苏婉",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "姓名：某某某 性别：男 年龄：58岁 职务：董事长",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "值税管理有两个特殊之处：一是资本性支出集中，留抵规模大、周期长；二是业务形态多，发电、输电服务、检修、售电、供热并存，",
+          "expected": "周期长",
+          "category": "PERSON"
+        },
+        {
+          "text": "地址：某某某某某某某某某某某某某某某某某某某某某某某某",
+          "expected": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "category": "ADDRESS"
+        },
+        {
+          "text": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "expected": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "category": "ADDRESS"
+        },
+        {
+          "text": "某某某 性别：男 年龄：58岁 职务：董事长",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目负责人某某某、项目经理某某某全程参与",
+          "expected": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目负责人某某某、项目经理某某某全程参与",
+          "expected": "某某某",
+          "category": "PERSON"
+        }
+      ]
+    },
+    "candidate": {
+      "metrics": [
+        {
+          "category": "PERSON",
+          "precision": 0.7,
+          "recall": 0.8076923076923077,
+          "f1": 0.75,
+          "tp": 21,
+          "fp": 9,
+          "fn": 5
+        },
+        {
+          "category": "COMPANY",
+          "precision": 0.84375,
+          "recall": 1.0,
+          "f1": 0.9152542372881356,
+          "tp": 27,
+          "fp": 5,
+          "fn": 0
+        },
+        {
+          "category": "ADDRESS",
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 1,
+          "fn": 1
+        }
+      ],
+      "false_positives": [
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "我方按国家税务总局公告2012年第57号的口径，逐单位复核三级及以下分支机",
+          "prediction": "国家税务总局",
+          "category": "COMPANY"
+        },
+        {
+          "text": "我方为某某某某某某某某某评定的某某某某某某某某某某某某，等级证书有效期内，可承接集团型企业全税种合规体系、转让",
+          "prediction": "某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "根据贵某某某某某某某某某某某全税种税务合规管理体系建设及存量税务风险整改专项服务（项",
+          "prediction": "某某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "某某某、某某",
+          "prediction": "某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，职务：税务合伙人，身份证号码",
+          "prediction": "某某某某某某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，职务：税务合伙人，身份证号码",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目经理某某某",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目负责人某某某、项目经理某某某全程参与，不更换；其他成员更换需书面报批并保证资质不低",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目负责人某某某、项目经理某某某全程参与，不更换；其他成员更换需书面报批并保证资质不低",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
+          "prediction": "某某某某某某某某某某某某某某",
+          "category": "COMPANY"
+        },
+        {
+          "text": "某某某 性别：男 年龄：58岁 职务：董事长、法定代表人",
+          "prediction": "某某某",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "prediction": "北京市海淀区某某某某某某甲6号某某某某",
+          "category": "ADDRESS"
+        }
+      ],
+      "false_negatives": [
+        {
+          "text": "，系某某某某某某某某某某某某某某的法定代表人，现授权委托某某某（性别：女，年龄：41岁，职务：税务合伙人，身份证号码",
+          "expected": "苏婉",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目经理某某某",
+          "expected": "苏婉",
+          "category": "PERSON"
+        },
+        {
+          "text": "项目负责人某某某、项目经理某某某全程参与，不更换；其他成员更换需书面报批并保证资质不低",
+          "expected": "苏婉",
+          "category": "PERSON"
+        },
+        {
+          "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
+          "expected": "周振",
+          "category": "PERSON"
+        },
+        {
+          "text": "值税管理有两个特殊之处：一是资本性支出集中，留抵规模大、周期长；二是业务形态多，发电、输电服务、检修、售电、供热并存，",
+          "expected": "周期长",
+          "category": "PERSON"
+        },
+        {
+          "text": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "expected": "某某某某某某某某某某某某某某某某某某某某某某某某",
+          "category": "ADDRESS"
+        }
+      ]
+    }
+  }
+}

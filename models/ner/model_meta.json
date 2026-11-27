@@ -1,0 +1,16 @@
+{
+  "version": "v4",
+  "created_at": "2026-11-26",
+  "tagging_scheme": "BMESO-compatible",
+  "labels": [
+    "PERSON",
+    "COMPANY",
+    "ADDRESS"
+  ],
+  "source": "seed core + reviewed feedback + synthetic + targeted synthetic",
+  "training_samples": 10463,
+  "best_dev_f1": 0.9992,
+  "evaluation_report": "datasets/ner/evaluation-v4-release.json",
+  "notes": "v4 uses expanded person/company/domain synthetic data. COMPANY false positives improved from 5 to 4 on the fixed release evaluation; PERSON and ADDRESS did not regress.",
+  "app_version": "1.0.5"
+}

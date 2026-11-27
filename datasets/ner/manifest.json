@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "dataset_version": "v4-person-company",
+  "created_at": "2026-11-26",
+  "purpose": "bidredact-domain-ner",
+  "labels": ["PERSON", "COMPANY", "ADDRESS"],
+  "training_files": [
+    "seed_core.jsonl",
+    "synthetic.jsonl",
+    "targeted.jsonl",
+    "v4-training.jsonl"
+  ],
+  "tagging_scheme": "BMESO-compatible",
+  "domains": [
+    "bidding_finance",
+    "legal",
+    "finance_audit",
+    "trade_cross_border",
+    "medical_health",
+    "hr_organization",
+    "intellectual_property",
+    "government_it"
+  ],
+  "review_status_allowed": ["confirmed"],
+  "privacy_policy": {
+    "upload_allowed": false,
+    "store_full_document": false,
+    "synthetic_entities_only": true
+  }
+}

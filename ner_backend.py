@@ -22,13 +22,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 from typing import Optional
 
+import ner_filters  # 误报过滤层：模型输出后做规则校验，挡"周末→人名"类误报
+
 MODEL_SUBDIR = Path("models") / "ner"
-MODEL_FILES = ("model.onnx", "tokenizer.json", "labels.json")
+MODEL_META_FILE = "model_meta.json"
+MODEL_FILES = ("model.onnx", "tokenizer.json", "labels.json", MODEL_META_FILE)
 MAX_TOKENS = 510
 CHUNK_CHARS = 320
 LOGGER = logging.getLogger(__name__)
@@ -58,7 +62,7 @@ def _user_model_dir() -> Path:
     try:
         from licensing import user_data_dir
 
-        return user_data_dir() / MODEL_SUBDIR
+        return _select_user_model_dir(user_data_dir() / MODEL_SUBDIR)
     except Exception:
         if sys.platform == "darwin":
             base = Path.home() / "Library" / "Application Support" / "BidRedact"
@@ -66,23 +70,58 @@ def _user_model_dir() -> Path:
             base = Path(os.environ.get("APPDATA", Path.home())) / "BidRedact"
         else:
             base = Path.home() / ".local" / "share" / "bidredact"
-        return base / MODEL_SUBDIR
+        return _select_user_model_dir(base / MODEL_SUBDIR)
+
+
+def _select_user_model_dir(model_dir: Path) -> Path:
+    candidates = [model_dir] + list(model_dir.glob("v*"))
+    valid = [path for path in candidates if _has_model(path)]
+    return max(valid, key=_model_version) if valid else model_dir
 
 
 def _has_model(path: Path) -> bool:
     return path.is_dir() and all((path / name).is_file() for name in MODEL_FILES)
 
 
+def _model_version(path: Path) -> tuple[int, ...]:
+    """返回模型版本号；缺少或损坏 meta 的旧模型视为 0。"""
+    try:
+        meta = json.loads((path / MODEL_META_FILE).read_text(encoding="utf-8"))
+        numbers = re.findall(r"\d+", str(meta.get("version", "")))
+        return tuple(int(value) for value in numbers) if numbers else (0,)
+    except (OSError, ValueError, AttributeError):
+        return (0,)
+
+
+def _model_version_name(path: Path) -> str:
+    try:
+        meta = json.loads((path / MODEL_META_FILE).read_text(encoding="utf-8"))
+        name = str(meta.get("version", "")).strip()
+        name = re.sub(r"^v", "", name, flags=re.IGNORECASE)
+        return name if name else "0"
+    except (OSError, ValueError):
+        return "0"
+
+
 def ensure_model() -> Optional[Path]:
-    """返回可用的模型目录；内置模型首次使用时复制到用户目录，之后永久离线。"""
+    """返回可用模型目录；模型更新时写入独立版本目录，避免破坏旧模型。"""
     user_dir = _user_model_dir()
-    if _has_model(user_dir):
-        return user_dir
     bundled = _bundled_model_dir()
+    if _has_model(user_dir) and not _has_model(bundled):
+        return user_dir
+    if _has_model(user_dir) and _has_model(bundled) and _model_version(bundled) <= _model_version(user_dir):
+        return user_dir
     if not _has_model(bundled):
         return None
+    version_root = user_dir if user_dir.name == MODEL_SUBDIR.name else user_dir.parent
+    target_dir = version_root / f"v{_model_version_name(bundled)}"
+    if _has_model(target_dir):
+        return target_dir
     try:
         user_dir.parent.mkdir(parents=True, exist_ok=True)
+        if target_dir != user_dir:
+            shutil.copytree(bundled, target_dir)
+            return target_dir
         if user_dir.exists():
             shutil.rmtree(user_dir, ignore_errors=True)
         shutil.copytree(bundled, user_dir)
@@ -330,10 +369,18 @@ def info() -> dict:
     if JiebaNer.available():
         backends.append("jieba")
     model_dir = ensure_model()
+    model_version = ""
+    if model_dir:
+        try:
+            model_version = str(json.loads(
+                (model_dir / MODEL_META_FILE).read_text(encoding="utf-8")).get("version", ""))
+        except (OSError, ValueError):
+            model_version = ""
     return {
         "active": active_name(),
         "available": backends,
         "model": str(model_dir) if model_dir else "",
+        "model_version": model_version,
     }
 
 
@@ -342,7 +389,13 @@ def detect(text: str) -> list[dict]:
     if backend.name == "none" or not text:
         return []
     try:
-        return backend.detect(text)
+        hits = backend.detect(text)
     except Exception:
         LOGGER.exception("本地智能识别失败，本次已降级为仅规则结果")
         return []
+    # 过滤层独立 try：过滤逻辑出错时放行未过滤结果，绝不吞掉真实命中
+    try:
+        return ner_filters.filter_hits(text, hits)
+    except Exception:
+        LOGGER.exception("NER 过滤层异常，本次按未过滤结果放行")
+        return hits
