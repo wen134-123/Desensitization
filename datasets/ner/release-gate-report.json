@@ -1,15 +1,20 @@
 {
-  "generated_at": "2026-11-26T10:25:07",
-  "app_version": "1.0.4",
+  "generated_at": "2026-11-27T15:12:29",
+  "app_version": "1.0.5",
   "model_version": "v4",
   "filter_version": "v2",
   "dataset": "datasets/ner/release_gate.jsonl",
+  "golden_dataset": "datasets/ner/eval/golden_real.jsonl",
   "thresholds": {
     "min_total_samples": 1000,
     "min_domain_samples": 100,
     "min_person_f1": 0.88,
     "min_company_f1": 0.92,
-    "min_address_f1": 0.9
+    "min_address_f1": 0.9,
+    "min_golden_samples": 10,
+    "min_golden_person_f1": 0.85,
+    "min_golden_company_f1": 0.9,
+    "min_golden_address_f1": 0.85
   },
   "ner": {
     "sample_count": 2347,
@@ -25,55 +30,55 @@
     },
     "metrics": {
       "PERSON": {
-        "precision": 0.9981114258734656,
-        "recall": 0.999054820415879,
-        "f1": 0.9985829003306566,
-        "tp": 1057,
-        "fp": 2,
-        "fn": 1
+        "precision": 0.9990512333965844,
+        "recall": 0.995274102079395,
+        "f1": 0.9971590909090909,
+        "tp": 1053,
+        "fp": 1,
+        "fn": 5
       },
       "COMPANY": {
-        "precision": 0.9990645463049579,
-        "recall": 1.0,
-        "f1": 0.9995320542817033,
-        "tp": 1068,
-        "fp": 1,
-        "fn": 0
+        "precision": 0.9818875119161106,
+        "recall": 0.9644194756554307,
+        "f1": 0.9730751062824753,
+        "tp": 1030,
+        "fp": 19,
+        "fn": 38
       },
       "ADDRESS": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
-        "tp": 367,
-        "fp": 0,
-        "fn": 0
+        "precision": 0.9544235924932976,
+        "recall": 0.9700272479564033,
+        "f1": 0.9621621621621621,
+        "tp": 356,
+        "fp": 17,
+        "fn": 11
       }
     },
     "domain_metrics": {
       "bidding_finance": {
         "PERSON": {
-          "precision": 0.986013986013986,
-          "recall": 0.9929577464788732,
-          "f1": 0.9894736842105264,
-          "tp": 141,
-          "fp": 2,
-          "fn": 1
+          "precision": 1.0,
+          "recall": 0.971830985915493,
+          "f1": 0.9857142857142858,
+          "tp": 138,
+          "fp": 0,
+          "fn": 4
         },
         "COMPANY": {
-          "precision": 0.9929577464788732,
-          "recall": 1.0,
-          "f1": 0.9964664310954063,
-          "tp": 141,
-          "fp": 1,
-          "fn": 0
+          "precision": 1.0,
+          "recall": 0.9716312056737588,
+          "f1": 0.9856115107913669,
+          "tp": 137,
+          "fp": 0,
+          "fn": 4
         },
         "ADDRESS": {
           "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 47,
+          "recall": 0.9787234042553191,
+          "f1": 0.989247311827957,
+          "tp": 46,
           "fp": 0,
-          "fn": 0
+          "fn": 1
         }
       },
       "legal": {
@@ -86,20 +91,20 @@
           "fn": 0
         },
         "COMPANY": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 118,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9658119658119658,
+          "recall": 0.9576271186440678,
+          "f1": 0.9617021276595744,
+          "tp": 113,
+          "fp": 4,
+          "fn": 5
         },
         "ADDRESS": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 41,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9523809523809523,
+          "recall": 0.975609756097561,
+          "f1": 0.963855421686747,
+          "tp": 40,
+          "fp": 2,
+          "fn": 1
         }
       },
       "finance_audit": {
@@ -113,19 +118,19 @@
         },
         "COMPANY": {
           "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 146,
+          "recall": 0.9931506849315068,
+          "f1": 0.9965635738831615,
+          "tp": 145,
           "fp": 0,
-          "fn": 0
+          "fn": 1
         },
         "ADDRESS": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 55,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9298245614035088,
+          "recall": 0.9636363636363636,
+          "f1": 0.9464285714285715,
+          "tp": 53,
+          "fp": 4,
+          "fn": 2
         }
       },
       "trade_cross_border": {
@@ -138,46 +143,46 @@
           "fn": 0
         },
         "COMPANY": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 133,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9848484848484849,
+          "recall": 0.9774436090225563,
+          "f1": 0.981132075471698,
+          "tp": 130,
+          "fp": 2,
+          "fn": 3
         },
         "ADDRESS": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 42,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9761904761904762,
+          "recall": 0.9761904761904762,
+          "f1": 0.9761904761904762,
+          "tp": 41,
+          "fp": 1,
+          "fn": 1
         }
       },
       "medical_health": {
         "PERSON": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 144,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9930555555555556,
+          "recall": 0.9930555555555556,
+          "f1": 0.9930555555555556,
+          "tp": 143,
+          "fp": 1,
+          "fn": 1
         },
         "COMPANY": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 149,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.952054794520548,
+          "recall": 0.9328859060402684,
+          "f1": 0.9423728813559323,
+          "tp": 139,
+          "fp": 7,
+          "fn": 10
         },
         "ADDRESS": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 44,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.8913043478260869,
+          "recall": 0.9318181818181818,
+          "f1": 0.9111111111111111,
+          "tp": 41,
+          "fp": 5,
+          "fn": 3
         }
       },
       "hr_organization": {
@@ -190,12 +195,12 @@
           "fn": 0
         },
         "COMPANY": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 124,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.983739837398374,
+          "recall": 0.9758064516129032,
+          "f1": 0.979757085020243,
+          "tp": 121,
+          "fp": 2,
+          "fn": 3
         },
         "ADDRESS": {
           "precision": 1.0,
@@ -216,20 +221,20 @@
           "fn": 0
         },
         "COMPANY": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 125,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9745762711864406,
+          "recall": 0.92,
+          "f1": 0.9465020576131686,
+          "tp": 115,
+          "fp": 3,
+          "fn": 10
         },
         "ADDRESS": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 44,
-          "fp": 0,
-          "fn": 0
+          "precision": 0.9555555555555556,
+          "recall": 0.9772727272727273,
+          "f1": 0.9662921348314608,
+          "tp": 43,
+          "fp": 2,
+          "fn": 1
         }
       },
       "government_it": {
@@ -242,18 +247,817 @@
           "fn": 0
         },
         "COMPANY": {
+          "precision": 0.9923664122137404,
+          "recall": 0.9848484848484849,
+          "f1": 0.9885931558935361,
+          "tp": 130,
+          "fp": 1,
+          "fn": 2
+        },
+        "ADDRESS": {
+          "precision": 0.9423076923076923,
+          "recall": 0.9607843137254902,
+          "f1": 0.9514563106796117,
+          "tp": 49,
+          "fp": 3,
+          "fn": 2
+        }
+      }
+    },
+    "false_positives": [
+      {
+        "domain": "legal",
+        "text": "招标人：某某投资有限责任公司。，需进一步核实。",
+        "prediction": "投资有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "会议纪要显示，某某设计股份有限公司位于武汉市西湖区小寨西路629号科技园研发楼B座12层。，不作为评分依据。",
+        "prediction": "设计股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "发包人：东岳能源银行；承包人：某某网络设计院。，材料已归档。",
+        "prediction": "网络设计院",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "合同附件载明，晨光税务律师事务所位于合肥市市南区珠江新城华夏路623号某某某某西楼601室。",
+        "prediction": "合肥市市南区珠江新城华夏路623号",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "legal",
+        "text": "合同附件载明，晨光税务律师事务所位于合肥市市南区珠江新城华夏路623号某某某某西楼601室。",
+        "prediction": "某某西楼601室",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "legal",
+        "text": "恒泰文化中心、某某环保集团有限公司组成联合体参与本项目。，需进一步核实。",
+        "prediction": "环保集团",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "根据材料，智汇电力中心上海分公司位于苏州市西湖区建设大道936号某某某某1208室。",
+        "prediction": "苏州市西湖区建设大道936号",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "根据材料，智汇电力中心上海分公司位于苏州市西湖区建设大道936号某某某某1208室。",
+        "prediction": "某某某1208室",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "根据材料，永昌生物律师事务所由宋若曦负责，注册地址为成都市岳麓区人民路914号某某某某南楼3层。，需进一步核实。",
+        "prediction": "成都市岳麓区人民路914号",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "根据材料，永昌生物律师事务所由宋若曦负责，注册地址为成都市岳麓区人民路914号某某某某南楼3层。，需进一步核实。",
+        "prediction": "某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "致远环保税务师事务所由傅娟负责，注册地址为北京市江汉区某某某某某某694号金融中心南楼3层。，材料已归档。",
+        "prediction": "某某某某某694号金融中心南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "发包人：某某电力有限责任公司；承包人：正弘环保事务所分所。，需进一步核实。",
+        "prediction": "电力有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "服务单位：某某建设分公司。，需进一步核实。",
+        "prediction": "建设分公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "东岳文化股份有限公司由刘霞负责，注册地址为重庆市市南区常青街128号某某某某南楼3层。，应按制度执行。",
+        "prediction": "南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "medical_health",
+        "text": "东岳文化股份有限公司由刘霞负责，注册地址为重庆市市南区常青街128号某某某某南楼3层。，应按制度执行。",
+        "prediction": "重庆市市南区常青街128号",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "medical_health",
+        "text": "经复核，项目负责人东方舒窈、项目经理某某某全程参与。，不作为评分依据。",
+        "prediction": "某某",
+        "category": "PERSON"
+      },
+      {
+        "domain": "medical_health",
+        "text": "投标人：某某软件事务所（盖章）。",
+        "prediction": "软件事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "成交供应商：某某税务会计师事务所。，需进一步核实。",
+        "prediction": "税务会计师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "发包人：某某教育税务师事务所；承包人：晨光软件事务所分所。，需进一步核实。",
+        "prediction": "教育税务师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "成交供应商：某某法律股份有限公司。",
+        "prediction": "法律股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "代理机构：某某投资律师事务所。，需进一步核实。",
+        "prediction": "投资律师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "代理机构：某某电力银行。，本项目暂不涉及。",
+        "prediction": "电力银行",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "中曜法律事务所由上官叔平负责，注册地址为北京市金水区云谷路112号某某某某南楼3层。，需进一步核实。",
+        "prediction": "北京市金水区云谷路112号某",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "medical_health",
+        "text": "中曜法律事务所由上官叔平负责，注册地址为北京市金水区云谷路112号某某某某南楼3层。，需进一步核实。",
+        "prediction": "某某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "medical_health",
+        "text": "合同附件载明，某某服务有限责任公司的徐宇轩与冯敏共同签署文件。，应按制度执行。",
+        "prediction": "某服务有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "经复核，兴华物流研究所由薛伯衡负责，注册地址为郑州市西湖区某某某某某某245号金融中心南楼3层。，不作为评分依据。",
+        "prediction": "某某某某某245号金融中心南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "根据材料，中曜物流律师事务所与某某税务股份有限公司组成联合体参与本项目。，材料已归档。",
+        "prediction": "税务股份",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "经复核，某某管理会计师事务所的傅梓涵与孙平共同签署文件。，材料已归档。",
+        "prediction": "管理会计师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "中标候选人：某某能源支行。，不作为评分依据。",
+        "prediction": "能源支行",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "评审过程中，博远电力分公司与某某能源律师事务所组成联合体参与本项目。，本项目暂不涉及。",
+        "prediction": "能源律师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "项目资料显示，西岭软件事务所位于苏州市海淀区人民路544号某某某某南楼3层。",
+        "prediction": "苏州市海淀区人民路544号",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "项目资料显示，西岭软件事务所位于苏州市海淀区人民路544号某某某某南楼3层。",
+        "prediction": "某某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "某某投资有限公司、中曜法律事务所分所组成联合体参与本项目。，本项目暂不涉及。",
+        "prediction": "投资有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "会议纪要显示，永昌管理支行上海分公司位于深圳市朝阳区幸福路704号某某某某601室。，不作为评分依据。",
+        "prediction": "某某601室",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "government_it",
+        "text": "会议纪要显示，永昌管理支行上海分公司位于深圳市朝阳区幸福路704号某某某某601室。，不作为评分依据。",
+        "prediction": "深圳市朝阳区幸福路704号某",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "government_it",
+        "text": "评审过程中，明诚教育律师事务所由马言蹊负责，注册地址为重庆市朝阳区某某某某某某443号某某某某B座12层。",
+        "prediction": "某某某某某443号某某某某B座12层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "government_it",
+        "text": "某某建设股份有限公司与川江数据事务所组成联合体参与本项目。，需进一步核实。",
+        "prediction": "建设股份有限公司",
+        "category": "COMPANY"
+      }
+    ],
+    "false_negatives": [
+      {
+        "domain": "bidding_finance",
+        "text": "投标人名称：某某某某某某某某某某某某某某",
+        "expected": "某某某某某某某某某某某某某某",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "致：某某某某某某某某某某（招标人）",
+        "expected": "某某某某某某某某某某",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "某某某某某某某某某某",
+        "expected": "某某某某某某某某某某",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "某某某",
+        "expected": "某某某",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "某某某",
+        "expected": "某某某",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "某某",
+        "expected": "某某",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
+        "expected": "周振",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "地址：某某某某某某某某某某某某某某某某某某某某某某某某",
+        "expected": "某某某某某某某某某某某某某某某某某某某某某某某某",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "会议纪要显示，某某税务税务师事务所的周鸿飞负责本项工作。，需进一步核实。",
+        "expected": "某某税务税务师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "招标人：某某投资有限责任公司。，需进一步核实。",
+        "expected": "某某投资有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "评审过程中，某某检测设计院上海分公司位于深圳市金水区珠江新城华夏路762号科技园研发楼1208室。",
+        "expected": "某某检测设计院",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "会议纪要显示，某某设计股份有限公司位于武汉市西湖区小寨西路629号科技园研发楼B座12层。，不作为评分依据。",
+        "expected": "某某设计股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "发包人：东岳能源银行；承包人：某某网络设计院。，材料已归档。",
+        "expected": "某某网络设计院",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "合同附件载明，晨光税务律师事务所位于合肥市市南区珠江新城华夏路623号某某某某西楼601室。",
+        "expected": "合肥市市南区珠江新城华夏路623号某某某某西楼601室",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "legal",
+        "text": "恒泰文化中心、某某环保集团有限公司组成联合体参与本项目。，需进一步核实。",
+        "expected": "某某环保集团有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "项目资料显示，某某软件事务所位于重庆市南山区金融街402号国际中心南楼3层。，不作为评分依据。",
+        "expected": "某某软件事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "根据材料，智汇电力中心上海分公司位于苏州市西湖区建设大道936号某某某某1208室。",
+        "expected": "苏州市西湖区建设大道936号某某某某1208室",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "根据材料，永昌生物律师事务所由宋若曦负责，注册地址为成都市岳麓区人民路914号某某某某南楼3层。，需进一步核实。",
+        "expected": "成都市岳麓区人民路914号某某某某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "致远环保税务师事务所由傅娟负责，注册地址为北京市江汉区某某某某某某694号金融中心南楼3层。，材料已归档。",
+        "expected": "北京市江汉区某某某某某某694号金融中心南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "发包人：某某电力有限责任公司；承包人：正弘环保事务所分所。，需进一步核实。",
+        "expected": "某某电力有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "评审过程中，服务单位：某某医疗分公司。，应按制度执行。",
+        "expected": "某某医疗分公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "服务单位：某某建设分公司。，需进一步核实。",
+        "expected": "某某建设分公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "东岳文化股份有限公司由刘霞负责，注册地址为重庆市市南区常青街128号某某某某南楼3层。，应按制度执行。",
+        "expected": "重庆市市南区常青街128号某某某某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "medical_health",
+        "text": "某某网络有限责任公司的司马叔平与黄朗宁共同签署文件。",
+        "expected": "某某网络有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "经复核，项目负责人东方舒窈、项目经理某某某全程参与。，不作为评分依据。",
+        "expected": "某某某",
+        "category": "PERSON"
+      },
+      {
+        "domain": "medical_health",
+        "text": "投标人：某某软件事务所（盖章）。",
+        "expected": "某某软件事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "成交供应商：某某税务会计师事务所。，需进一步核实。",
+        "expected": "某某税务会计师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "发包人：某某教育税务师事务所；承包人：晨光软件事务所分所。，需进一步核实。",
+        "expected": "某某教育税务师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "根据材料，某某咨询事务所北京分公司由刘军负责。，本项目暂不涉及。",
+        "expected": "某某咨询事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "成交供应商：某某法律股份有限公司。",
+        "expected": "某某法律股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "代理机构：某某投资律师事务所。，需进一步核实。",
+        "expected": "某某投资律师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "代理机构：某某电力银行。，本项目暂不涉及。",
+        "expected": "某某电力银行",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "中曜法律事务所由上官叔平负责，注册地址为北京市金水区云谷路112号某某某某南楼3层。，需进一步核实。",
+        "expected": "北京市金水区云谷路112号某某某某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "medical_health",
+        "text": "合同附件载明，某某服务有限责任公司的徐宇轩与冯敏共同签署文件。，应按制度执行。",
+        "expected": "某某服务有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "某某咨询会计师事务所由郭清和负责，注册地址为广州市金水区致远路838号商务大厦601室。",
+        "expected": "某某咨询会计师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "经复核，兴华物流研究所由薛伯衡负责，注册地址为郑州市西湖区某某某某某某245号金融中心南楼3层。，不作为评分依据。",
+        "expected": "郑州市西湖区某某某某某某245号金融中心南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "根据材料，中曜物流律师事务所与某某税务股份有限公司组成联合体参与本项目。，材料已归档。",
+        "expected": "某某税务股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "经复核，某某科技分公司由蒋振国负责，注册地址为深圳市南山区同和街654号商务大厦1208室。",
+        "expected": "某某科技分公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "经复核，某某管理会计师事务所的傅梓涵与孙平共同签署文件。，材料已归档。",
+        "expected": "某某管理会计师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "经复核，某某检测银行与南风能源集团有限公司组成联合体参与本项目。，应按制度执行。",
+        "expected": "某某检测银行",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "根据材料，投标人：某某法律分公司（盖章）。",
+        "expected": "某某法律分公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "尽职调查发现，某某科技研究院的何浩然负责本项工作。，应按制度执行。",
+        "expected": "某某科技研究院",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "中标候选人：某某能源支行。，不作为评分依据。",
+        "expected": "某某能源支行",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "评审过程中，博远电力分公司与某某能源律师事务所组成联合体参与本项目。，本项目暂不涉及。",
+        "expected": "某某能源律师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "项目资料显示，西岭软件事务所位于苏州市海淀区人民路544号某某某某南楼3层。",
+        "expected": "苏州市海淀区人民路544号某某某某南楼3层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "项目资料显示，某某咨询中心上海分公司位于广州市岳麓区人民路624号商务大厦南楼3层。",
+        "expected": "某某咨询中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "根据材料，云杉软件有限责任公司与某某咨询股份有限公司组成联合体参与本项目。",
+        "expected": "某某咨询股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "某某投资股份有限公司同意提供近三年业绩证明。",
+        "expected": "某某投资股份有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "某某投资有限公司、中曜法律事务所分所组成联合体参与本项目。，本项目暂不涉及。",
+        "expected": "某某投资有限公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "某某贸易税务师事务所北京分公司由黄伯衡负责。，需进一步核实。",
+        "expected": "某某贸易税务师事务所",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "某某电力有限责任公司的吕晓棠与宋亦然共同签署文件。，需进一步核实。",
+        "expected": "某某电力有限责任公司",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "会议纪要显示，永昌管理支行上海分公司位于深圳市朝阳区幸福路704号某某某某601室。，不作为评分依据。",
+        "expected": "深圳市朝阳区幸福路704号某某某某601室",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "government_it",
+        "text": "评审过程中，明诚教育律师事务所由马言蹊负责，注册地址为重庆市朝阳区某某某某某某443号某某某某B座12层。",
+        "expected": "重庆市朝阳区某某某某某某443号某某某某B座12层",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "government_it",
+        "text": "某某建设股份有限公司与川江数据事务所组成联合体参与本项目。，需进一步核实。",
+        "expected": "某某建设股份有限公司",
+        "category": "COMPANY"
+      }
+    ]
+  },
+  "golden_ner": {
+    "sample_count": 14,
+    "domain_counts": {
+      "bidding_finance": 14,
+      "legal": 0,
+      "finance_audit": 0,
+      "trade_cross_border": 0,
+      "medical_health": 0,
+      "hr_organization": 0,
+      "intellectual_property": 0,
+      "government_it": 0
+    },
+    "metrics": {
+      "PERSON": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 11,
+        "fp": 0,
+        "fn": 0
+      },
+      "COMPANY": {
+        "precision": 0.8333333333333334,
+        "recall": 0.7692307692307693,
+        "f1": 0.8,
+        "tp": 10,
+        "fp": 2,
+        "fn": 3
+      },
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "tp": 4,
+        "fp": 0,
+        "fn": 2
+      }
+    },
+    "domain_metrics": {
+      "bidding_finance": {
+        "PERSON": {
           "precision": 1.0,
           "recall": 1.0,
           "f1": 1.0,
-          "tp": 132,
+          "tp": 11,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.8333333333333334,
+          "recall": 0.7692307692307693,
+          "f1": 0.8,
+          "tp": 10,
+          "fp": 2,
+          "fn": 3
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 0.6666666666666666,
+          "f1": 0.8,
+          "tp": 4,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "legal": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
           "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "tp": 51,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "finance_audit": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "trade_cross_border": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "medical_health": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "hr_organization": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "intellectual_property": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "government_it": {
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
           "fp": 0,
           "fn": 0
         }
@@ -262,29 +1066,47 @@
     "false_positives": [
       {
         "domain": "bidding_finance",
-        "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
-        "prediction": "某某某某某某某某某某某某某某",
+        "text": "重庆市巴南区人民医院的采购结果已在公示平台发布，重庆爱采招标代理有限公司担任代理机构，联系人王雪梅。",
+        "prediction": "巴南区人民医院",
         "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
-        "prediction": "某某某",
-        "category": "PERSON"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "某某某 性别：男 年龄：58岁 职务：董事长、法定代表人",
-        "prediction": "某某某",
-        "category": "PERSON"
+        "text": "丰宁满族自治县农业农村局本级采购的设备由承德嘉远制冷设备有限公司供货，河北领锐工程管理有限公司承担监理。",
+        "prediction": "丰宁满族自治县农业农村局",
+        "category": "COMPANY"
       }
     ],
     "false_negatives": [
       {
         "domain": "bidding_finance",
-        "text": "本授权委托书声明：本人某某某，系某某某某某某某某某某某某某某的法定代表人，现授权委",
-        "expected": "周振",
-        "category": "PERSON"
+        "text": "重庆市巴南区人民医院的采购结果已在公示平台发布，重庆爱采招标代理有限公司担任代理机构，联系人王雪梅。",
+        "expected": "重庆市巴南区人民医院",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "供应商送达地址为北京市海淀区复兴路四十九号，代理机构办公地址为北京市东城区东四十条甲22号南新仓商务大厦B座922，联系人徐梓瑶。",
+        "expected": "北京市海淀区复兴路四十九号",
+        "category": "ADDRESS"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "采购人信息显示为北京市公安局本级行政，供应商联系人包红月，评审组织方为北京国际工程咨询有限公司。",
+        "expected": "北京市公安局本级行政",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "丰宁满族自治县农业农村局本级采购的设备由承德嘉远制冷设备有限公司供货，河北领锐工程管理有限公司承担监理。",
+        "expected": "丰宁满族自治县农业农村局本级",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "供应商经营地址为河北省石家庄市新华区合作路街道和平西路448号五矿大厦0901、0903室，联系人马志慧。",
+        "expected": "河北省石家庄市新华区合作路街道和平西路448号五矿大厦0901、0903室",
+        "category": "ADDRESS"
       }
     ]
   },
@@ -294,9 +1116,9 @@
     "false_negatives": []
   },
   "regression": {
-    "passed": true,
-    "duration_seconds": 0.044,
-    "stdout": "=== 第一轮基准（9 例误报，全过滤）===\n[PASS] R1-1: [PERSON]「周末」 预期过滤\n[PASS] R1-2: [PERSON]「印花税」 预期过滤\n[PASS] R1-3: [PERSON]「万元」 预期过滤\n[PASS] R1-4: [COMPANY]「纳入集团」 预期过滤\n[PASS] R1-5: [COMPANY]「电力集团」 预期过滤\n[PASS] R1-6: [COMPANY]「电力能源类集团」 预期过滤\n[PASS] R1-7: [ADDRESS]「处理路」 预期过滤\n[PASS] R1-8: [ADDRESS]「应对思路」 预期过滤\n[PASS] R1-9: [ADDRESS]「并在方案中给出合规的处理路」 预期过滤\n=== 第二轮基准一：人名误报（8 例，全过滤）===\n[PASS] R2-P1: [PERSON]「计取」 预期过滤\n[PASS] R2-P2: [PERSON]「万元」 预期过滤\n[PASS] R2-P3: [PERSON]「印花税」 预期过滤\n[PASS] R2-P4: [PERSON]「封面」 预期过滤\n[PASS] R2-P5: [PERSON]「解除」 预期过滤\n[PASS] R2-P6: [PERSON]「路径一」 预期过滤\n[PASS] R2-P7: [PERSON]「路径二」 预期过滤\n[PASS] R2-P8: [PERSON]「顾问」 预期过滤\n=== 第二轮基准二：公司误报（16 例，过滤或裁边）===\n[PASS] R2-C1: [COMPANY]「全资子公司」 预期过滤\n[PASS] R2-C2: [COMPANY]「关联公司」 预期过滤\n[PASS] R2-C3: [COMPANY]「同一控制下全资子公司」 预期过滤\n[PASS] R2-C4: [COMPANY]「两家公司」 预期过滤\n[PASS] R2-C5: [COMPANY]「两家同属招商中铁 100% 直接控制的全资子公司」 预期过滤\n[PASS] R2-C6: [COMPANY]「基于两公司」 预期过滤\n[PASS] R2-C7: 「完成后神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C8: 「完成神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C9: [COMPANY]「已於二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R2-C10: [COMPANY]「截图须显示事务所」 预期过滤\n[PASS] R2-C11: [COMPANY]「承接公司」 预期过滤\n[PASS] R2-C12: [COMPANY]「至少完成过 11 个公司」 预期过滤\n[PASS] R2-C13: 「需要榆林公司」→ 裁边保留「榆林公司」\n[PASS] R2-C14: 「参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C15: 「即时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C16: 「尚未准备至神佳米公司」→ 裁边保留「神佳米公司」\n=== 第二轮基准三：地址误报（18 例，全过滤）===\n[PASS] R2-A1: [ADDRESS]「准确把握项目思路」 预期过滤\n[PASS] R2-A2: [ADDRESS]「把握与特殊性税务处理两条路」 预期过滤\n[PASS] R2-A3: [ADDRESS]「同处陕西高速公路」 预期过滤\n[PASS] R2-A4: [ADDRESS]「吸收合并思路」 预期过滤\n[PASS] R2-A5: [ADDRESS]「吸收合并背景」 预期过滤\n[PASS] R2-A6: [ADDRESS]「对本项目的思路」 预期过滤\n[PASS] R2-A7: [ADDRESS]「并非简单具备高速路口径」 预期过滤\n[PASS] R2-A8: [ADDRESS]「并单换具备高速公路」 预期过滤\n[PASS] R2-A9: [ADDRESS]「序号 8 为高速公路」 预期过滤\n[PASS] R2-A10: [ADDRESS]「我方未被纳入招商局公路」 预期过滤\n[PASS] R2-A11: [ADDRESS]「方案设计中可形成两种企业所得税」 预期过滤\n[PASS] R2-A12: [ADDRESS]「晋冀高速路、晋冀高速有限责任公司吸收合并晋路」 预期过滤\n[PASS] R2-A13: [ADDRESS]「晋冀高速吸收合并路」 预期过滤\n[PASS] R2-A14: [ADDRESS]「正是判断税务处理思路」 预期过滤\n[PASS] R2-A15: [ADDRESS]「涉及高速公路」 预期过滤\n[PASS] R2-A16: [ADDRESS]「免费高速专项」 预期过滤\n[PASS] R2-A17: [ADDRESS]「里程与关键路径」 预期过滤\n[PASS] R2-A18: [ADDRESS]「陕西榆神高速公路（采购已书面告知）」 预期过滤\n=== 第三轮基准（2026-11-23 新增误报，全过滤）===\n[PASS] R3-C17: [COMPANY]「此处粘贴团队成员公司」 预期过滤\n[PASS] R3-C18: [COMPANY]「曹有限公司」 预期过滤\n[PASS] R3-C19: [COMPANY]「下属公司」 预期过滤\n[PASS] R3-C20: [COMPANY]「已于二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R3-A19: [ADDRESS]「先与主管税务机关就适用路径」 预期过滤\n[PASS] R3-A20: [ADDRESS]「本项目在企业所得税上存在两条可选路」 预期过滤\n[PASS] R3-A21: [ADDRESS]「与企业所得税处理思路」 预期过滤\n[PASS] R3-A22: [ADDRESS]「涉及高速公路论证」 预期过滤\n=== 第四轮基准（规则层同步误报，过滤或裁边）===\n[PASS] R4-P1: [PERSON]「金额页」 预期过滤\n[PASS] R4-C1: [COMPANY]「主持公司」 预期过滤\n[PASS] R4-C2: 「合同签订日至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C3: [COMPANY]「有限责任公司」 预期过滤\n[PASS] R4-C4: [COMPANY]「下属公司」 预期过滤\n[PASS] R4-C5: [COMPANY]「税务师事务所」 预期过滤\n[PASS] R4-C6: 「人陈立恒系某某某某某某某某某某某某某某」→ 裁边保留「某某某某某某某某某某某某某某」\n[PASS] R4-C7: 「列入招商局公路网络科技控股有限公司」→ 裁边保留「招商局公路网络科技控股有限公司」\n[PASS] R4-C8: 「前准备至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C9: 「即同时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-C10: 「名义参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-A1: [ADDRESS]「先与主管区县税务机关就适用路」 预期过滤\n[PASS] R4-A2: [ADDRESS]「负责神木至佳县路」 预期过滤\n=== 正例基准（10 例真实体，全保留）===\n[PASS] OK-1: [PERSON]「张伟」 预期保留\n[PASS] OK-2: [PERSON]「欧阳文山」 预期保留\n[PASS] OK-3: [PERSON]「阿依古丽·买买提」 预期保留\n[PASS] OK-4: [COMPANY]「华信科技有限公司」 预期保留\n[PASS] OK-5: [COMPANY]「中建三局集团有限公司」 预期保留\n[PASS] OK-6: [COMPANY]「晋冀高速有限责任公司」 预期保留\n[PASS] OK-7: [COMPANY]「招商局集团」 预期保留\n[PASS] OK-8: [ADDRESS]「北京市海淀区中关村大街27号」 预期保留\n[PASS] OK-9: [ADDRESS]「杭州市西湖区文三路」 预期保留\n[PASS] OK-10: [ADDRESS]「西安市雁塔区小寨西路7号」 预期保留\n=== 接线测试：ner_backend.detect() 是否经过过滤层 ===\n[PASS] detect() 输出=['华信科技']（周末被滤掉、华信科技保留）\n========================================\n结果：全部通过 ✅\n",
+    "passed": false,
+    "duration_seconds": 0.067,
+    "stdout": "=== 第一轮基准（9 例误报，全过滤）===\n[PASS] R1-1: [PERSON]「周末」 预期过滤\n[PASS] R1-2: [PERSON]「印花税」 预期过滤\n[PASS] R1-3: [PERSON]「万元」 预期过滤\n[PASS] R1-4: [COMPANY]「纳入集团」 预期过滤\n[PASS] R1-5: [COMPANY]「电力集团」 预期过滤\n[PASS] R1-6: [COMPANY]「电力能源类集团」 预期过滤\n[PASS] R1-7: [ADDRESS]「处理路」 预期过滤\n[PASS] R1-8: [ADDRESS]「应对思路」 预期过滤\n[PASS] R1-9: [ADDRESS]「并在方案中给出合规的处理路」 预期过滤\n=== 第二轮基准一：人名误报（8 例，全过滤）===\n[PASS] R2-P1: [PERSON]「计取」 预期过滤\n[PASS] R2-P2: [PERSON]「万元」 预期过滤\n[PASS] R2-P3: [PERSON]「印花税」 预期过滤\n[PASS] R2-P4: [PERSON]「封面」 预期过滤\n[PASS] R2-P5: [PERSON]「解除」 预期过滤\n[PASS] R2-P6: [PERSON]「路径一」 预期过滤\n[PASS] R2-P7: [PERSON]「路径二」 预期过滤\n[PASS] R2-P8: [PERSON]「顾问」 预期过滤\n=== 第二轮基准二：公司误报（16 例，过滤或裁边）===\n[PASS] R2-C1: [COMPANY]「全资子公司」 预期过滤\n[PASS] R2-C2: [COMPANY]「关联公司」 预期过滤\n[PASS] R2-C3: [COMPANY]「同一控制下全资子公司」 预期过滤\n[PASS] R2-C4: [COMPANY]「两家公司」 预期过滤\n[PASS] R2-C5: [COMPANY]「两家同属招商中铁 100% 直接控制的全资子公司」 预期过滤\n[PASS] R2-C6: [COMPANY]「基于两公司」 预期过滤\n[PASS] R2-C7: 「完成后神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C8: 「完成神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C9: [COMPANY]「已於二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R2-C10: [COMPANY]「截图须显示事务所」 预期过滤\n[PASS] R2-C11: [COMPANY]「承接公司」 预期过滤\n[PASS] R2-C12: [COMPANY]「至少完成过 11 个公司」 预期过滤\n[PASS] R2-C13: 「需要榆林公司」→ 裁边保留「榆林公司」\n[PASS] R2-C14: 「参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C15: 「即时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C16: 「尚未准备至神佳米公司」→ 裁边保留「神佳米公司」\n=== 第二轮基准三：地址误报（18 例，全过滤）===\n[PASS] R2-A1: [ADDRESS]「准确把握项目思路」 预期过滤\n[PASS] R2-A2: [ADDRESS]「把握与特殊性税务处理两条路」 预期过滤\n[PASS] R2-A3: [ADDRESS]「同处陕西高速公路」 预期过滤\n[PASS] R2-A4: [ADDRESS]「吸收合并思路」 预期过滤\n[PASS] R2-A5: [ADDRESS]「吸收合并背景」 预期过滤\n[PASS] R2-A6: [ADDRESS]「对本项目的思路」 预期过滤\n[PASS] R2-A7: [ADDRESS]「并非简单具备高速路口径」 预期过滤\n[PASS] R2-A8: [ADDRESS]「并单换具备高速公路」 预期过滤\n[PASS] R2-A9: [ADDRESS]「序号 8 为高速公路」 预期过滤\n[PASS] R2-A10: [ADDRESS]「我方未被纳入招商局公路」 预期过滤\n[PASS] R2-A11: [ADDRESS]「方案设计中可形成两种企业所得税」 预期过滤\n[PASS] R2-A12: [ADDRESS]「晋冀高速路、晋冀高速有限责任公司吸收合并晋路」 预期过滤\n[PASS] R2-A13: [ADDRESS]「晋冀高速吸收合并路」 预期过滤\n[PASS] R2-A14: [ADDRESS]「正是判断税务处理思路」 预期过滤\n[PASS] R2-A15: [ADDRESS]「涉及高速公路」 预期过滤\n[PASS] R2-A16: [ADDRESS]「免费高速专项」 预期过滤\n[PASS] R2-A17: [ADDRESS]「里程与关键路径」 预期过滤\n[PASS] R2-A18: [ADDRESS]「陕西榆神高速公路（采购已书面告知）」 预期过滤\n=== 第三轮基准（2026-11-23 新增误报，全过滤）===\n[PASS] R3-C17: [COMPANY]「此处粘贴团队成员公司」 预期过滤\n[PASS] R3-C18: [COMPANY]「曹有限公司」 预期过滤\n[PASS] R3-C19: [COMPANY]「下属公司」 预期过滤\n[PASS] R3-C20: [COMPANY]「已于二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R3-A19: [ADDRESS]「先与主管税务机关就适用路径」 预期过滤\n[PASS] R3-A20: [ADDRESS]「本项目在企业所得税上存在两条可选路」 预期过滤\n[PASS] R3-A21: [ADDRESS]「与企业所得税处理思路」 预期过滤\n[PASS] R3-A22: [ADDRESS]「涉及高速公路论证」 预期过滤\n=== 第四轮基准（规则层同步误报，过滤或裁边）===\n[PASS] R4-P1: [PERSON]「金额页」 预期过滤\n[PASS] R4-C1: [COMPANY]「主持公司」 预期过滤\n[PASS] R4-C2: 「合同签订日至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C3: [COMPANY]「有限责任公司」 预期过滤\n[PASS] R4-C4: [COMPANY]「下属公司」 预期过滤\n[PASS] R4-C5: [COMPANY]「税务师事务所」 预期过滤\n[FAIL] R4-C6: 「人陈立恒系某某某某某某某某某某某某某某」→ []\n[PASS] R4-C7: 「列入招商局公路网络科技控股有限公司」→ 裁边保留「招商局公路网络科技控股有限公司」\n[PASS] R4-C8: 「前准备至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C9: 「即同时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-C10: 「名义参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-A1: [ADDRESS]「先与主管区县税务机关就适用路」 预期过滤\n[PASS] R4-A2: [ADDRESS]「负责神木至佳县路」 预期过滤\n=== 正例基准（10 例真实体，全保留）===\n[PASS] OK-1: [PERSON]「张伟」 预期保留\n[PASS] OK-2: [PERSON]「欧阳文山」 预期保留\n[PASS] OK-3: [PERSON]「阿依古丽·买买提」 预期保留\n[PASS] OK-4: [COMPANY]「华信科技有限公司」 预期保留\n[PASS] OK-5: [COMPANY]「中建三局集团有限公司」 预期保留\n[PASS] OK-6: [COMPANY]「晋冀高速有限责任公司」 预期保留\n[PASS] OK-7: [COMPANY]「招商局集团」 预期保留\n[PASS] OK-8: [ADDRESS]「北京市海淀区中关村大街27号」 预期保留\n[PASS] OK-9: [ADDRESS]「杭州市西湖区文三路」 预期保留\n[PASS] OK-10: [ADDRESS]「西安市雁塔区小寨西路7号」 预期保留\n=== 接线测试：ner_backend.detect() 是否经过过滤层 ===\n[PASS] detect() 输出=['华信科技']（周末被滤掉、华信科技保留）\n========================================\n结果：1 例失败 → ['R4-C6']\n",
     "stderr": ""
   },
   "checks": [
@@ -313,17 +1135,37 @@
     {
       "name": "PERSON F1",
       "passed": true,
-      "detail": "0.999 >= 0.88"
+      "detail": "0.997 >= 0.88"
     },
     {
       "name": "COMPANY F1",
       "passed": true,
-      "detail": "1.000 >= 0.92"
+      "detail": "0.973 >= 0.92"
     },
     {
       "name": "ADDRESS F1",
       "passed": true,
-      "detail": "1.000 >= 0.90"
+      "detail": "0.962 >= 0.90"
+    },
+    {
+      "name": "真实公开黄金集样本量",
+      "passed": true,
+      "detail": "14 >= 10"
+    },
+    {
+      "name": "真实公开黄金集 PERSON F1",
+      "passed": true,
+      "detail": "1.000 >= 0.85"
+    },
+    {
+      "name": "真实公开黄金集 COMPANY F1",
+      "passed": false,
+      "detail": "0.800 >= 0.90"
+    },
+    {
+      "name": "真实公开黄金集 ADDRESS F1",
+      "passed": false,
+      "detail": "0.800 >= 0.85"
     },
     {
       "name": "结构化字段零漏报",
@@ -332,9 +1174,9 @@
     },
     {
       "name": "过滤层回归",
-      "passed": true,
+      "passed": false,
       "detail": "test_ner_filters.py"
     }
   ],
-  "passed": true
+  "passed": false
 }

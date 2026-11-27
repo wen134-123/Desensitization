@@ -83,6 +83,7 @@ datasets/
       core_regression.jsonl       # 每次规则/模型改动必跑
       domain_smoke.jsonl          # 八个领域的最小覆盖
       release_gate.jsonl          # 发布前人工确认过的最终集
+      golden_real.jsonl           # 公开真实文本黄金集，防止同源数据自我打分
     exports/
       labels_v1.json
       metrics_v1.json
@@ -430,10 +431,14 @@ hard_negative_context: 1.8
 
 1. `test_ner_filters.py` 全部通过；
 2. `eval/core_regression.jsonl` 全部通过；
-3. 八个领域 smoke test 至少各 20 条通过；
-4. 误报率下降，漏报率不上升；
-5. ONNX 在当前 CPU 上冷加载和推理符合 PRD 性能预算；
-6. 模型文件大小不超过当前安装包可接受上限。
+3. `datasets/ner/release_gate.jsonl` 通过保留集门槛；
+4. `datasets/ner/eval/golden_real.jsonl` 通过真实公开黄金集门槛；
+5. 八个领域 smoke test 至少各 20 条通过；
+6. 误报率下降，漏报率不上升；
+7. ONNX 在当前 CPU 上冷加载和推理符合 PRD 性能预算；
+8. 模型文件大小不超过当前安装包可接受上限。
+
+真实公开黄金集来自公开招标/中标公示的片段，只保留公开公司、代理机构、联系人和地址，不收录证件号、银行卡号、电话或完整原始文档。当前初始集为 14 条、11 个正例片段和 3 个高频硬负例片段，门槛为样本数 ≥ 10；PERSON F1 ≥ 0.85；COMPANY F1 ≥ 0.90；ADDRESS F1 ≥ 0.85。该集必须与保留集同时通过才允许发布。
 
 ## 9. 灰度替换流程
 
@@ -518,7 +523,7 @@ PY
 
 ### 2026-11-26 发布门槛（v4 + 过滤层 v2）
 
-发布前使用训练阶段的保留集 `datasets/ner/release_gate.jsonl` 复测，避免用训练集自我打分。过滤层补充 `设计院 / 支行 / 分所 / 分公司 / 营业部` 等真实机构后缀后，公司召回从 0.827 提升到 1.000。
+发布前使用训练阶段的保留集 `datasets/ner/release_gate.jsonl` 复测，避免用训练集自我打分。从 2026-11-27 起，新增公开真实文本黄金集 `datasets/ner/eval/golden_real.jsonl` 作为第二道发布门槛；两份考卷必须同时通过，只有保留集通过不能发布。过滤层补充 `设计院 / 支行 / 分所 / 分公司 / 营业部` 等真实机构后缀后，公司召回从 0.827 提升到 1.000。
 
 | 类别 | 精确率 | 召回率 | F1 | 误报 | 漏报 |
 |---|---:|---:|---:|---:|---:|
@@ -526,7 +531,7 @@ PY
 | COMPANY | 0.999 | 1.000 | 1.000 | 1 | 0 |
 | ADDRESS | 1.000 | 1.000 | 1.000 | 0 | 0 |
 
-固定门槛：总样本 ≥ 1,000；每领域 ≥ 100；PERSON F1 ≥ 0.88；COMPANY F1 ≥ 0.92；ADDRESS F1 ≥ 0.90；结构化字段零误报零漏报；过滤层回归全部通过。报告保存在 `docs/RELEASE_GATE.md`。
+固定门槛：保留集总样本 ≥ 1,000；每领域 ≥ 100；PERSON F1 ≥ 0.88；COMPANY F1 ≥ 0.92；ADDRESS F1 ≥ 0.90；真实公开黄金集样本 ≥ 10，PERSON F1 ≥ 0.85，COMPANY F1 ≥ 0.90，ADDRESS F1 ≥ 0.85；结构化字段零误报零漏报；过滤层回归全部通过。报告保存在 `docs/RELEASE_GATE.md`。
 
 复测命令：
 

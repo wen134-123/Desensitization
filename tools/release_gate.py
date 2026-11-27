@@ -208,6 +208,22 @@ def write_markdown(report: dict, output_path: Path) -> None:
         )
     lines.extend([
         "",
+        "## NER 真实公开黄金集",
+        "",
+        f"- 数据集：{report['golden_dataset']}",
+        f"- 样本数：{report['golden_ner']['sample_count']}",
+        "",
+        "| 类别 | 精确率 | 召回率 | F1 | 误报 | 漏报 |",
+        "|---|---:|---:|---:|---:|---:|",
+    ])
+    for category in NER_CATEGORIES:
+        item = report["golden_ner"]["metrics"][category]
+        lines.append(
+            f"| {category} | {item['precision']:.3f} | {item['recall']:.3f} | "
+            f"{item['f1']:.3f} | {item['fp']} | {item['fn']} |"
+        )
+    lines.extend([
+        "",
         "## 领域覆盖",
         "",
         "| 领域 | 样本数 | PERSON F1 | COMPANY F1 | ADDRESS F1 |",
@@ -244,6 +260,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=Path, default=ROOT / "models" / "ner")
     parser.add_argument("--dataset", type=Path, default=ROOT / "datasets" / "ner" / "release_gate.jsonl")
+    parser.add_argument("--golden-dataset", type=Path, default=ROOT / "datasets" / "ner" / "eval" / "golden_real.jsonl")
     parser.add_argument("--app-version", default="1.0.4")
     parser.add_argument("--output", type=Path, default=ROOT / "datasets" / "ner" / "release-gate-report.json")
     parser.add_argument("--markdown", type=Path, default=ROOT / "docs" / "RELEASE_GATE.md")
@@ -252,6 +269,10 @@ def main() -> None:
     parser.add_argument("--min-person-f1", type=float, default=0.88)
     parser.add_argument("--min-company-f1", type=float, default=0.92)
     parser.add_argument("--min-address-f1", type=float, default=0.90)
+    parser.add_argument("--min-golden-samples", type=int, default=10)
+    parser.add_argument("--min-golden-person-f1", type=float, default=0.85)
+    parser.add_argument("--min-golden-company-f1", type=float, default=0.90)
+    parser.add_argument("--min-golden-address-f1", type=float, default=0.85)
     args = parser.parse_args()
 
     try:
@@ -266,6 +287,14 @@ def main() -> None:
     filter_version = ner_filters.FILTER_VERSION
 
     ner = evaluate_ner(args.model, args.dataset)
+    golden = evaluate_ner(args.model, args.golden_dataset) if args.golden_dataset.exists() else {
+        "sample_count": 0,
+        "domain_counts": {domain: 0 for domain in DOMAINS},
+        "metrics": {category: metrics_for(set(), set(), category) for category in NER_CATEGORIES},
+        "domain_metrics": {},
+        "false_positives": [],
+        "false_negatives": [],
+    }
     structured = evaluate_structured()
     regression = run_regression()
 
@@ -296,6 +325,26 @@ def main() -> None:
             "detail": f"{ner['metrics']['ADDRESS']['f1']:.3f} >= {args.min_address_f1:.2f}",
         },
         {
+            "name": "真实公开黄金集样本量",
+            "passed": golden["sample_count"] >= args.min_golden_samples,
+            "detail": f"{golden['sample_count']} >= {args.min_golden_samples}",
+        },
+        {
+            "name": "真实公开黄金集 PERSON F1",
+            "passed": golden["metrics"]["PERSON"]["f1"] >= args.min_golden_person_f1,
+            "detail": f"{golden['metrics']['PERSON']['f1']:.3f} >= {args.min_golden_person_f1:.2f}",
+        },
+        {
+            "name": "真实公开黄金集 COMPANY F1",
+            "passed": golden["metrics"]["COMPANY"]["f1"] >= args.min_golden_company_f1,
+            "detail": f"{golden['metrics']['COMPANY']['f1']:.3f} >= {args.min_golden_company_f1:.2f}",
+        },
+        {
+            "name": "真实公开黄金集 ADDRESS F1",
+            "passed": golden["metrics"]["ADDRESS"]["f1"] >= args.min_golden_address_f1,
+            "detail": f"{golden['metrics']['ADDRESS']['f1']:.3f} >= {args.min_golden_address_f1:.2f}",
+        },
+        {
             "name": "结构化字段零漏报",
             "passed": not structured["false_negatives"] and not structured["false_positives"],
             "detail": f"FP={len(structured['false_positives'])}, FN={len(structured['false_negatives'])}",
@@ -312,14 +361,20 @@ def main() -> None:
         "model_version": model_version,
         "filter_version": filter_version,
         "dataset": str(args.dataset.relative_to(ROOT)),
+        "golden_dataset": str(args.golden_dataset.relative_to(ROOT)) if args.golden_dataset.exists() else str(args.golden_dataset),
         "thresholds": {
             "min_total_samples": args.min_total_samples,
             "min_domain_samples": args.min_domain_samples,
             "min_person_f1": args.min_person_f1,
             "min_company_f1": args.min_company_f1,
             "min_address_f1": args.min_address_f1,
+            "min_golden_samples": args.min_golden_samples,
+            "min_golden_person_f1": args.min_golden_person_f1,
+            "min_golden_company_f1": args.min_golden_company_f1,
+            "min_golden_address_f1": args.min_golden_address_f1,
         },
         "ner": ner,
+        "golden_ner": golden,
         "structured": structured,
         "regression": regression,
         "checks": checks,

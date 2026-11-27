@@ -17,3 +17,6 @@ license_server/keys/private_key.pem
 
 # 原始反馈数据含真实标书人名/公司名/地址，禁止入库
 datasets/ner/raw_feedback/**/*.jsonl
+
+# 候选模型训练产物：含真实实体且体积大（onnx/pt），不入库
+models/ner-candidate/
