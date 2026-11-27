@@ -63,7 +63,7 @@ def summarize(bucket: dict) -> list[dict]:
     return rows
 
 
-def evaluate(model: OnnxNer, samples: list[dict]) -> dict:
+def evaluate(model: OnnxNer, samples: list[dict], mode: str = "filtered") -> dict:
     bucket: dict = {category: defaultdict(int) for category in CATEGORIES}
     false_positives = []
     false_negatives = []
@@ -73,9 +73,12 @@ def evaluate(model: OnnxNer, samples: list[dict]) -> dict:
             (int(span["start"]), int(span["end"]), span["label"]): span.get("entity", text[span["start"]:span["end"]])
             for span in sample.get("spans", [])
         }
-        predicted = {}
-        for hit in filter_hits(text, model.detect(text)):
-            predicted[(hit["start"], hit["end"], hit["category"])] = hit["text"]
+        raw_hits = model.detect(text)
+        hits = filter_hits(text, raw_hits) if mode == "filtered" else raw_hits
+        predicted = {
+            (hit["start"], hit["end"], hit["category"]): hit["text"]
+            for hit in hits
+        }
         for category in CATEGORIES:
             add_metrics(bucket, set(gold), set(predicted), category)
         for key, value in predicted.items():
@@ -92,20 +95,31 @@ def main() -> None:
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, default=ROOT / "models" / "ner")
     parser.add_argument("--cases", type=Path, default=ROOT / "datasets" / "ner" / "regression_cases.jsonl")
+    parser.add_argument("--dataset", type=Path, help="Release gate JSONL; for example datasets/ner/release_gate.jsonl")
+    parser.add_argument("--include-feedback", action="store_true", help="Also evaluate reviewed feedback snippets")
+    parser.add_argument("--mode", choices=("filtered", "raw"), default="filtered", help="filtered=完整管道；raw=模型裸输出")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--output", type=Path, help="Write the JSON report here")
     args = parser.parse_args()
 
-    samples = load_feedback() + load_cases(args.cases)
+    samples: list[dict] = []
+    if args.include_feedback:
+        samples.extend(load_feedback())
+    if args.dataset:
+        samples.extend(load_cases(args.dataset))
+    samples.extend(load_cases(args.cases))
     seen = {(sample["domain"], sample["text"]): sample for sample in samples}
     unique_samples = list(seen.values())
     if args.limit:
         unique_samples = unique_samples[: args.limit]
 
-    report = {"sample_count": len(unique_samples), "models": {}}
+    if not unique_samples:
+        raise SystemExit("No evaluation samples found; pass --dataset or --cases")
+
+    report = {"sample_count": len(unique_samples), "mode": args.mode, "models": {}}
     for name, model_dir in (("baseline", args.baseline), ("candidate", args.candidate)):
         model = OnnxNer(model_dir)
-        report["models"][name] = evaluate(model, unique_samples)
+        report["models"][name] = evaluate(model, unique_samples, args.mode)
 
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

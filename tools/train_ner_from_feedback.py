@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import random
 import shutil
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -18,6 +18,11 @@ from onnx import TensorProto, helper
 from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.ner_training_data import build_training_samples, load_jsonl, load_local_feedback
+
 LABEL_TO_TAG = {"PERSON": "PERSON", "COMPANY": "ORGANIZATION", "ADDRESS": "LOCATION"}
 
 
@@ -41,53 +46,23 @@ class OnnxNerWrapper(torch.nn.Module):
 
 
 def load_samples(user_feedback: bool) -> list[dict]:
-    roots = [ROOT / "datasets" / "ner" / "raw_feedback"]
-    if user_feedback:
-        roots.append(Path.home() / "Library" / "Application Support" / "BidRedact" / "datasets" / "ner" / "raw_feedback")
-    seen: dict[tuple[str, str], dict] = {}
-    for path in sorted(roots):
-        for file in sorted(path.glob("*/*.jsonl")):
-            for line in file.open(encoding="utf-8"):
-                if not line.strip():
-                    continue
-                sample = json.loads(line)
-                if sample.get("review_status") != "confirmed":
-                    continue
-                key = (sample["domain"], sample["text"])
-                if key not in seen:
-                    seen[key] = sample
+    feedback = load_local_feedback() if user_feedback else []
     seed_file = ROOT / "datasets" / "ner" / "seed_core.jsonl"
-    for line in seed_file.open(encoding="utf-8"):
-        if not line.strip():
-            continue
-        sample = json.loads(line)
-        key = (sample["domain"], sample["text"])
-        seen.setdefault(key, sample)
+    seed = load_jsonl(seed_file) if seed_file.exists() else []
     synthetic_file = ROOT / "datasets" / "ner" / "synthetic.jsonl"
-    if synthetic_file.exists():
-        for line in synthetic_file.open(encoding="utf-8"):
-            if not line.strip():
-                continue
-            sample = json.loads(line)
-            key = (sample["domain"], sample["text"])
-            seen.setdefault(key, sample)
+    synthetic = load_jsonl(synthetic_file)
+    hard_negatives_file = ROOT / "datasets" / "ner" / "hard_negatives.jsonl"
+    hard_negatives = load_jsonl(hard_negatives_file)
     targeted_file = ROOT / "datasets" / "ner" / "targeted.jsonl"
-    if targeted_file.exists():
-        for line in targeted_file.open(encoding="utf-8"):
-            if not line.strip():
-                continue
-            sample = json.loads(line)
-            key = (sample["domain"], sample["text"])
-            seen.setdefault(key, sample)
+    targeted = load_jsonl(targeted_file)
     regression_file = ROOT / "datasets" / "ner" / "regression_cases.jsonl"
-    if regression_file.exists():
-        for line in regression_file.open(encoding="utf-8"):
-            if not line.strip():
-                continue
-            sample = json.loads(line)
-            key = (sample["domain"], sample["text"])
-            seen.setdefault(key, sample)
-    return list(seen.values())
+    regression = load_jsonl(regression_file)
+
+    samples = build_training_samples(
+        feedback + seed + synthetic + targeted + regression,
+        hard_negatives,
+    )
+    return samples
 
 
 def tags_for(text: str, spans: list[dict]) -> list[str]:

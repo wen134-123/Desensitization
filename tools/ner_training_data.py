@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Normalize BidRedact review feedback into positive and negative NER samples."""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Iterable
+
+ROOT = Path(__file__).resolve().parents[1]
+CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+FEEDBACK_STATUSES = {"confirmed", "removed", "edited"}
+NEGATIVE_DECISIONS = {"reject", "removed", "rejected"}
+
+
+def load_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    rows: list[dict] = []
+    for line in path.open(encoding="utf-8"):
+        if line.strip():
+            value = json.loads(line)
+            if isinstance(value, dict):
+                rows.append(value)
+    return rows
+
+
+def _valid_span(span: dict, text_length: int) -> bool:
+    try:
+        start = int(span.get("start", -1))
+        end = int(span.get("end", -1))
+    except (TypeError, ValueError):
+        return False
+    return 0 <= start < end <= text_length and span.get("label") in CATEGORIES
+
+
+def _marked_span(marked_context: str, text: str) -> dict | None:
+    start_marker = marked_context.find("⟦")
+    if start_marker < 0:
+        return None
+    end_marker = marked_context.find("⟧", start_marker + 1)
+    if end_marker < start_marker + 1:
+        return None
+    entity = marked_context[start_marker + 1:end_marker]
+    start = text.find(entity)
+    if start < 0:
+        return None
+    return {"start": start, "end": start + len(entity), "entity": entity}
+
+
+def normalize_feedback_sample(sample: dict) -> dict | None:
+    """Turn one review row into an unambiguous positive/boundary/negative record.
+
+    Older exports use ``review_status=confirmed`` for both accepted and rejected
+    rows. Rejected rows keep the hit in ``marked_context`` but leave ``spans``
+    empty, so the rejected span must be recovered from the markers.
+    """
+    text = str(sample.get("text") or "")
+    if not text:
+        return None
+    status = str(sample.get("review_status") or "").strip().lower()
+    if status not in FEEDBACK_STATUSES:
+        return None
+
+    normalized = copy.deepcopy(sample)
+    normalized["text"] = text
+    explicit_spans = [span for span in sample.get("spans") or [] if _valid_span(span, len(text))]
+    positive_spans: list[dict] = []
+    negative_spans: list[dict] = []
+
+    for span in explicit_spans:
+        decision = str(span.get("decision") or "").lower()
+        if decision in NEGATIVE_DECISIONS:
+            negative_spans.append(span)
+        else:
+            positive_spans.append(span)
+
+    removed = status == "removed" or str(sample.get("decision") or "").lower() in NEGATIVE_DECISIONS
+    rejected_hit = str((sample.get("model_hit") or {}).get("status") or "").lower() == "reject"
+    marked = _marked_span(str(sample.get("marked_context") or ""), text)
+    if not explicit_spans and (removed or rejected_hit or marked or sample.get("hard_negative_reason")):
+        if marked:
+            negative_spans.append(marked)
+
+    if status == "edited" and not positive_spans and not negative_spans:
+        return None
+    if status == "removed" and marked and not negative_spans:
+        negative_spans.append(marked)
+
+    normalized["spans"] = positive_spans
+    normalized["negative_spans"] = negative_spans
+    if negative_spans and not normalized.get("hard_negative_reason"):
+        normalized["hard_negative_reason"] = "人工复核判定为误识别"
+    return normalized
+
+
+def _negative_window(sample: dict, span: dict, radius: int) -> dict | None:
+    text = str(sample.get("text") or "")
+    try:
+        start = max(0, int(span["start"]))
+        end = min(len(text), int(span["end"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if start >= end:
+        return None
+    window_start = max(0, start - max(0, radius))
+    window_end = min(len(text), end + max(0, radius))
+    entity_start = start - window_start
+    entity_end = end - window_start
+    window_text = text[window_start:window_end]
+    return {
+        "domain": sample.get("domain", "bidding_finance"),
+        "text": window_text,
+        "review_status": "confirmed",
+        "source": sample.get("source", "human_review") + "_hard_negative_window",
+        "spans": [],
+        "negative_spans": [{
+            "start": entity_start,
+            "end": entity_end,
+            "label": span.get("label"),
+            "entity": window_text[entity_start:entity_end],
+        }],
+        "hard_negative_reason": sample.get("hard_negative_reason") or "人工复核判定为误识别",
+    }
+
+
+def _dedupe(samples: Iterable[dict]) -> list[dict]:
+    result: dict[tuple[str, str], dict] = {}
+    for sample in samples:
+        key = (str(sample.get("domain") or ""), str(sample.get("text") or ""))
+        previous = result.get(key)
+        if previous is None:
+            result[key] = sample
+            continue
+        previous_positive = bool(previous.get("spans"))
+        current_positive = bool(sample.get("spans"))
+        if current_positive and not previous_positive:
+            result[key] = sample
+    return list(result.values())
+
+
+def build_training_samples(
+    feedback_samples: Iterable[dict],
+    hard_negatives: Iterable[dict],
+    negative_window_radius: int = 20,
+) -> list[dict]:
+    """Create positive records plus narrow hard-negative windows.
+
+    Narrow windows reduce the chance that an unannotated correct entity in a
+    longer rejected context is accidentally taught as ``O``.
+    """
+    normalized_feedback: list[dict] = []
+    for sample in feedback_samples:
+        normalized = normalize_feedback_sample(sample)
+        if normalized:
+            normalized_feedback.append(normalized)
+
+    normalized_hard_negatives: list[dict] = []
+    for sample in hard_negatives:
+        text = str(sample.get("text") or "")
+        if not text:
+            continue
+        normalized = copy.deepcopy(sample)
+        normalized["spans"] = [span for span in sample.get("spans") or [] if _valid_span(span, len(text))]
+        normalized["negative_spans"] = [
+            span for span in sample.get("negative_spans") or [] if _valid_span(span, len(text))
+        ]
+        if normalized["spans"] or normalized["negative_spans"]:
+            normalized_hard_negatives.append(normalized)
+
+    training: list[dict] = []
+    for sample in normalized_feedback:
+        if sample.get("spans"):
+            training.append(sample)
+        elif sample.get("negative_spans"):
+            for span in sample["negative_spans"]:
+                window = _negative_window(sample, span, negative_window_radius)
+                if window:
+                    training.append(window)
+        elif sample.get("hard_negative_reason"):
+            training.append(sample)
+
+    for sample in normalized_hard_negatives:
+        if sample.get("spans"):
+            training.append(sample)
+        elif sample.get("negative_spans"):
+            training.append(sample)
+
+    return _dedupe(training)
+
+
+def load_local_feedback() -> list[dict]:
+    roots = [ROOT / "datasets" / "ner" / "raw_feedback"]
+    user_root = Path.home() / "Library" / "Application Support" / "BidRedact" / "datasets" / "ner" / "raw_feedback"
+    samples: list[dict] = []
+    for root in roots:
+        for path in sorted(root.glob("*/*.jsonl")):
+            samples.extend(load_jsonl(path))
+    if user_root.exists():
+        for path in sorted(user_root.glob("*/*.jsonl")):
+            samples.extend(load_jsonl(path))
+    return samples
+
