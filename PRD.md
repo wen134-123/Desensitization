@@ -188,6 +188,7 @@ WHITELIST|词     # 白名单：绝不脱敏，优先级最高
 | PHONE | 手机 `1[3-9]\d{9}`；座机 `0\d{2,3}-\d{7,8}` |
 | BANK | 13-19 位数字（Luhn 校验过滤误报） |
 | AMOUNT | `￥/¥/人民币` 前缀 或 `数字(万)元` 后缀 |
+| CONTRACT | 业绩表「合同额/合同金额」列数值；保留表头“（万元）”单位口径 |
 | IDENTITY | 护照号、周岁/年龄；人脸仅登记为人工处理项 |
 | CONTACT | 邮编、URL、社交账号、IPv4/IPv6、MAC 地址 |
 | ORGCODE | 组织机构代码、专利代理机构代码、DUNS |
@@ -245,7 +246,7 @@ class NerBackend(Protocol):
 | 联系方式与网络标识 | ADDRESS / PHONE / EMAIL / CONTACT | 地址、电话、邮箱、邮编、网址、社交账号、IP、MAC |
 | 组织与主体标识 | COMPANY / CREDITCODE / ORGCODE | 单位名称、统一社会信用代码、组织机构代码、DUNS、代理机构代码 |
 | 文书与业务编号 | CODE / DOCNO | 项目代号、案号、发文字号、订单/客户/专利/著作权/病历/档案编号 |
-| 金融财产票据 | BANK / AMOUNT / FINANCE | 卡号、金额、证券账户、股票代码、发票号、不动产证号、日期 |
+| 金融财产票据 | BANK / AMOUNT / CONTRACT / FINANCE | 卡号、金额、合同额、证券账户、股票代码、发票号、不动产证号、日期 |
 | 车辆标识 | VEHICLE | 车牌号、车架号（VIN） |
 
 #### 5.7.2 当前不可自动处理项

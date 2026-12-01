@@ -22,8 +22,8 @@
 
   var CATEGORY_ORDER = [
     "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK",
-    "EMAIL", "ADDRESS", "AMOUNT", "CODE", "CREDITCODE",
-    "IDENTITY", "CONTACT", "ORGCODE", "DOCNO", "FINANCE",
+    "EMAIL", "ADDRESS", "AMOUNT", "CONTRACT", "CODE", "CREDITCODE",
+    "IDENTITY", "CONTACT", "ORGCODE", "DOCNO", "FINANCE", "CERT", "PROJECTNAME",
     "VEHICLE", "DATE", "BRAND"
   ];
 
@@ -36,6 +36,7 @@
     { key: "EMAIL", cn: "邮箱" },
     { key: "ADDRESS", cn: "地址" },
     { key: "AMOUNT", cn: "报价/金额" },
+    { key: "CONTRACT", cn: "合同额" },
     { key: "CODE", cn: "项目代号" },
     { key: "CREDITCODE", cn: "信用代码" },
     { key: "IDENTITY", cn: "护照/年龄" },
@@ -43,6 +44,8 @@
     { key: "ORGCODE", cn: "机构编码" },
     { key: "DOCNO", cn: "文书/业务编号" },
     { key: "FINANCE", cn: "证券/票据" },
+    { key: "CERT", cn: "证照编号" },
+    { key: "PROJECTNAME", cn: "项目名称" },
     { key: "VEHICLE", cn: "车辆标识" },
     { key: "DATE", cn: "日期" },
     { key: "BRAND", cn: "产品/品牌" }
@@ -462,9 +465,10 @@
     var category = $("manualCategory").value;
     var categoryNames = {
       COMPANY: "公司", PERSON: "人名", PHONE: "电话", IDCARD: "身份证",
-      BANK: "银行卡", EMAIL: "邮箱", ADDRESS: "地址", AMOUNT: "报价",
+      BANK: "银行卡", EMAIL: "邮箱", ADDRESS: "地址", AMOUNT: "报价", CONTRACT: "合同额",
       CODE: "代号", CREDITCODE: "信用代码", IDENTITY: "护照",
       CONTACT: "邮编", ORGCODE: "机构代码", DOCNO: "案号", FINANCE: "证券",
+      CERT: "证照编号", PROJECTNAME: "项目名称",
       VEHICLE: "车牌", DATE: "日期", BRAND: "品牌", WHITELIST: "白名单"
     };
     var spec = (categoryNames[category] || "公司") + "|" + word;
@@ -679,14 +683,29 @@
   function activeAnalysis() {
     var analysis = state.analysis;
     if (!analysis) return null;
+    var visible = (analysis.findings || []).filter(function (finding) {
+      return !isCategoryDisabled(finding.category);
+    });
     return {
-      entities: (analysis.findings || []).filter(function (finding) {
-        return !isCategoryDisabled(finding.category);
-      }).length,
-      occurrences: (analysis.findings || []).filter(function (finding) {
-        return !isCategoryDisabled(finding.category);
-      }).reduce(function (sum, finding) { return sum + finding.count; }, 0)
+      entities: visible.length,
+      occurrences: visible.reduce(function (sum, finding) { return sum + finding.count; }, 0),
+      highOccurrences: visible.filter(function (finding) { return finding.confidence === "high"; })
+        .reduce(function (sum, finding) { return sum + finding.count; }, 0),
+      mediumOccurrences: visible.filter(function (finding) { return finding.confidence !== "high"; })
+        .reduce(function (sum, finding) { return sum + finding.count; }, 0)
     };
+  }
+
+  function categoryOrderForFindings() {
+    var categories = (state.analysis && state.analysis.categories) || [];
+    var order = {};
+    categories.forEach(function (cat, index) {
+      order[cat.key] = index;
+    });
+    CATEGORY_ORDER.forEach(function (key, index) {
+      if (order[key] === undefined) order[key] = categories.length + index;
+    });
+    return order;
   }
 
   function renderReviewSummary() {
@@ -695,7 +714,9 @@
     var counts = activeAnalysis() || { entities: 0, occurrences: 0 };
     $("reviewSubtitle").textContent =
       analysis.file.name + " · " + formatSize(analysis.file.size) + " · 需复核 " +
-      counts.entities + " 个实体、" + counts.occurrences + " 处出现。请取消勾选误标项，右侧可实时预览脱敏效果。";
+      counts.entities + " 个实体、" + counts.occurrences + " 处出现（高置信 " +
+      (counts.highOccurrences || 0) + " 处，中置信 " + (counts.mediumOccurrences || 0) +
+      " 处）。请取消勾选误标项，右侧可实时预览脱敏效果。";
 
     var chips = $("summaryChips");
     chips.innerHTML = "";
@@ -708,7 +729,9 @@
       chip.tabIndex = 0;
       chip.setAttribute("role", "button");
       chip.title = "点击定位到该类别";
-      chip.innerHTML = "<span>" + cat.cn + "</span><b>" + cat.entities + "</b><span>个 · " + cat.occurrences + " 处</span>";
+      var mediumText = cat.medium_confidence ? " · 中置信 " + cat.medium_confidence + " 处" : "";
+      chip.innerHTML = "<span>" + cat.cn + "</span><b>" + cat.entities + "</b><span>个 · " + cat.occurrences +
+        " 处 · 高置信 " + (cat.high_confidence || 0) + " 处" + mediumText + "</span>";
       chips.appendChild(chip);
     });
   }
@@ -740,6 +763,13 @@
     findings = findings.filter(function (finding) {
       return !isCategoryDisabled(finding.category);
     });
+    var categoryOrder = categoryOrderForFindings();
+    findings = findings.slice().sort(function (left, right) {
+      var leftOrder = categoryOrder[left.category] || 0;
+      var rightOrder = categoryOrder[right.category] || 0;
+      if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+      return (right.count || 0) - (left.count || 0);
+    });
     if (!findings.length) {
       var empty = document.createElement("div"); empty.className = "empty";
       empty.textContent = (state.analysis && (state.analysis.findings || []).length)
@@ -747,11 +777,12 @@
         : "未识别到敏感信息。可在「智能识别与补充词」中按 类别|词 手动添加后重新识别。";
       list.appendChild(empty); return;
     }
-    findings.forEach(function (finding) {
+    function createFindingRow(finding) {
       var row = document.createElement("div");
-      row.className = "finding";
+      row.className = "finding " + (finding.confidence === "high" ? "confidence-high" : "confidence-medium");
       row.dataset.key = finding.key;
       row.dataset.category = finding.category;
+      row.dataset.confidence = finding.confidence === "high" ? "high" : "medium";
       var contexts = (finding.contexts || []).concat((finding.occurrences || []).map(function (o) { return o.context; })).join(" ");
       row.dataset.search = (finding.text + " " + finding.category_cn + " " + finding.category + " " + contexts)
         .replace(/[⟦⟧]/g, "").toLowerCase();
@@ -780,12 +811,66 @@
         occurrenceBox.type = "checkbox"; occurrenceBox.checked = true;
         occurrenceBox.className = "finding-occurrence-check"; occurrenceBox.dataset.key = occurrence.id;
         var occurrenceText = document.createElement("span"); occurrenceText.className = "occurrence-text";
-        occurrenceText.textContent = "第 " + (index + 1) + " 处：" + occurrence.context.replace(/[⟦⟧]/g, "");
+        occurrenceText.textContent = "第 " + (index + 1) + " 处：";
+        var contextParts = String(occurrence.context || "").split(/(⟦.*?⟧)/);
+        var leftTruncated = occurrence.context_left_truncated === true;
+        var rightTruncated = occurrence.context_right_truncated === true;
+        if (leftTruncated) {
+          occurrenceText.appendChild(document.createTextNode("……"));
+        }
+        contextParts.forEach(function (part, partIndex) {
+          if (!part) return;
+          if (part.length > 2 && part.startsWith("⟦") && part.endsWith("⟧")) {
+            if (leftTruncated) {
+              occurrenceText.appendChild(document.createTextNode("……"));
+            }
+            var hit = document.createElement("mark");
+            hit.className = "context-hit";
+            hit.textContent = part.slice(1, -1);
+            occurrenceText.appendChild(hit);
+          } else {
+            occurrenceText.appendChild(document.createTextNode(part));
+          }
+        });
+        if (rightTruncated) {
+          occurrenceText.appendChild(document.createTextNode("……"));
+        }
+        var fullContext = String(occurrence.context || "").replace(/[⟦⟧]/g, "").trim();
+        var tooltipContext = fullContext || "该命中片段附近没有其他文字";
+        occurrenceLabel.dataset.fullContext = tooltipContext;
+        occurrenceText.setAttribute("aria-label", "第 " + (index + 1) + " 处：" + tooltipContext);
         occurrenceLabel.appendChild(occurrenceBox); occurrenceLabel.appendChild(occurrenceText);
         occurrenceWrap.appendChild(occurrenceLabel);
       });
-      row.appendChild(occurrenceWrap); list.appendChild(row);
-    });
+      row.appendChild(occurrenceWrap);
+      return row;
+    }
+
+    function createSectionHead(title, count, confidence) {
+      var head = document.createElement("div");
+      head.className = "finding-section-head " + confidence;
+      head.dataset.confidence = confidence;
+      var label = document.createElement("span");
+      label.textContent = title;
+      var badge = document.createElement("b");
+      badge.textContent = count + " 处";
+      head.appendChild(label); head.appendChild(badge);
+      return head;
+    }
+
+    var highFindings = findings.filter(function (finding) { return finding.confidence === "high"; });
+    var mediumFindings = findings.filter(function (finding) { return finding.confidence !== "high"; });
+    var highCount = highFindings.reduce(function (sum, finding) { return sum + finding.count; }, 0);
+    var mediumCount = mediumFindings.reduce(function (sum, finding) { return sum + finding.count; }, 0);
+
+    if (highFindings.length) {
+      list.appendChild(createSectionHead("高置信命中", highCount, "high"));
+      highFindings.forEach(function (finding) { list.appendChild(createFindingRow(finding)); });
+    }
+    if (mediumFindings.length) {
+      list.appendChild(createSectionHead("中置信命中 · 建议复核", mediumCount, "medium"));
+      mediumFindings.forEach(function (finding) { list.appendChild(createFindingRow(finding)); });
+    }
   }
 
   function renderStrategies(categories) {
@@ -1513,6 +1598,7 @@
       updateSelectionInfo(); updateReviewHint(); schedulePreview();
     });
     $("findingsList").addEventListener("scroll", function () {
+      if (state.chipNavigation) return;
       var card = $("reviewCard");
       var previous = parseFloat(this.dataset.lastScrollTop || "0");
       if (this.scrollTop <= 4 || this.scrollTop < previous - 2) {
@@ -1526,7 +1612,14 @@
       var chip = event.target.closest(".chip");
       if (!chip || !chip.dataset.category) return;
       var row = $("findingsList").querySelector('.finding[data-category="' + chip.dataset.category + '"]');
-      if (row) row.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!row) return;
+      var list = $("findingsList");
+      var target = row.querySelector(".cat-badge") || row;
+      var offset = target.getBoundingClientRect().top - list.getBoundingClientRect().top - 44;
+      state.chipNavigation = true;
+      $("reviewCard").classList.remove("scrolled");
+      list.scrollTo({ top: Math.max(0, list.scrollTop + offset), behavior: "smooth" });
+      setTimeout(function () { state.chipNavigation = false; }, 700);
     });
     $("onlyChanged").addEventListener("change", function () { state.previewPage = 0; if (state.preview) renderPreview(state.preview); });
     qsa("input[name=mode]").forEach(function (radio) { radio.addEventListener("change", schedulePreview); });

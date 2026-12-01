@@ -248,12 +248,53 @@ def write_markdown(report: dict, output_path: Path) -> None:
         f"- 结果：{'通过' if report['regression']['passed'] else '未通过'}",
         f"- 耗时：{report['regression']['duration_seconds']} 秒",
         "",
+        "## 召回探针",
+        "",
+        f"- 结果：{'通过' if report['recall_gate']['passed'] else '未通过'}",
+        f"- 覆盖文档：{len(report['recall_gate']['documents'])}",
+        f"- 缺失必抓项：{len(report['recall_gate']['missing'])}",
+        "",
         "## 门槛结果",
         "",
     ])
     for check in report["checks"]:
         lines.append(f"- {'✅' if check['passed'] else '❌'} {check['name']}: {check['detail']}")
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def evaluate_recall_gate() -> dict:
+    manifest_path = ROOT / "datasets" / "ner" / "recall_gate.jsonl"
+    if not manifest_path.exists():
+        return {"enabled": False, "passed": True, "documents": [], "missing": []}
+    from tools.recall_probe import scan_document
+
+    documents: list[dict] = []
+    missing: list[dict] = []
+    for number, line in enumerate(manifest_path.open(encoding="utf-8"), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{manifest_path}:{number} JSON 解析失败") from exc
+        path = ROOT / row["file"]
+        expected = {(item["category"], item["value"]) for item in row.get("expected", [])}
+        candidates = scan_document(path)
+        found = {
+            (category, item["value"])
+            for category, items in candidates.items()
+            for item in items
+        }
+        missing_here = [
+            {"category": category, "value": value}
+            for category, value in sorted(expected - found)
+        ]
+        documents.append({
+            "doc_id": row.get("doc_id", path.name),
+            "probe_candidates": sum(len(items) for items in candidates.values()),
+        })
+        missing.extend({"doc_id": row.get("doc_id", path.name), **item} for item in missing_here)
+    return {"enabled": True, "passed": not missing, "documents": documents, "missing": missing}
 
 
 def main() -> None:
@@ -297,6 +338,7 @@ def main() -> None:
     }
     structured = evaluate_structured()
     regression = run_regression()
+    recall_gate = evaluate_recall_gate()
 
     checks = [
         {
@@ -354,6 +396,11 @@ def main() -> None:
             "passed": regression["passed"],
             "detail": "test_ner_filters.py",
         },
+        {
+            "name": "召回探针必抓项",
+            "passed": recall_gate["passed"],
+            "detail": "未配置" if not recall_gate["enabled"] else f"缺失 {len(recall_gate['missing'])} 项",
+        },
     ]
     report = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -377,6 +424,7 @@ def main() -> None:
         "golden_ner": golden,
         "structured": structured,
         "regression": regression,
+        "recall_gate": recall_gate,
         "checks": checks,
         "passed": all(check["passed"] for check in checks),
     }

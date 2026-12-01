@@ -228,9 +228,15 @@ def _analysis_payload(job_id: str, manifest: dict, analysis: redactor.Analysis) 
             "cn": finding["category_cn"],
             "entities": 0,
             "occurrences": 0,
+            "high_confidence": 0,
+            "medium_confidence": 0,
         })
         item["entities"] += 1
         item["occurrences"] += finding["count"]
+        if finding.get("confidence") == "high":
+            item["high_confidence"] += finding["count"]
+        else:
+            item["medium_confidence"] += finding["count"]
     return {
         "job_id": job_id,
         "file": {

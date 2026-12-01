@@ -75,13 +75,16 @@ CATEGORIES = {
     "EMAIL": "邮箱",
     "ADDRESS": "地址",
     "AMOUNT": "报价/金额",
+    "CONTRACT": "合同额",
     "CODE": "项目代号",
     "CREDITCODE": "信用代码",
     "IDENTITY": "护照/年龄",
     "CONTACT": "邮编/网址/社交",
     "ORGCODE": "机构编码",
     "DOCNO": "文书/业务编号",
+    "PROJECTNAME": "项目名称",
     "FINANCE": "证券/票据",
+    "CERT": "证照编号",
     "VEHICLE": "车辆标识",
     "DATE": "日期",
     "BRAND": "产品/品牌",
@@ -97,13 +100,16 @@ ZH2EN = {
     "邮箱": "EMAIL", "邮件": "EMAIL", "电子邮件": "EMAIL",
     "地址": "ADDRESS", "住址": "ADDRESS", "住所": "ADDRESS",
     "报价": "AMOUNT", "金额": "AMOUNT", "价格": "AMOUNT", "总价": "AMOUNT",
+    "合同额": "CONTRACT", "合同金额": "CONTRACT",
     "代号": "CODE", "编号": "CODE", "项目代号": "CODE", "项目编号": "CODE",
+    "项目名称": "PROJECTNAME", "工程名称": "PROJECTNAME",
     "信用代码": "CREDITCODE", "统一社会信用代码": "CREDITCODE",
     "护照": "IDENTITY", "证件照": "IDENTITY", "年龄": "IDENTITY",
     "邮编": "CONTACT", "网址": "CONTACT", "社交": "CONTACT", "IP": "CONTACT", "MAC": "CONTACT",
     "机构代码": "ORGCODE", "邓白氏": "ORGCODE", "DUNS": "ORGCODE",
     "案号": "DOCNO", "发文字号": "DOCNO", "订单号": "DOCNO", "专利": "DOCNO", "业务编号": "DOCNO",
     "证券": "FINANCE", "发票": "FINANCE", "不动产": "FINANCE", "股票": "FINANCE",
+    "证照": "CERT", "资质": "CERT", "许可": "CERT", "证书": "CERT",
     "车牌": "VEHICLE", "车架号": "VEHICLE", "VIN": "VEHICLE",
     "日期": "DATE", "品牌": "BRAND", "产品": "BRAND",
     "白名单": "WHITELIST", "WHITELIST": "WHITELIST",
@@ -236,6 +242,64 @@ def _docx_occurrence_indices(doc) -> dict[str, int]:
     return indices
 
 
+def _table_person_candidates(doc) -> dict[str, list[tuple[int, int, str]]]:
+    """从表头含「姓名/人员/负责人」的表格列提取确定性人名候选。"""
+    candidates: dict[str, list[tuple[int, int, str]]] = {}
+    headers = ("姓名", "人员", "负责人")
+    for tbl_element in doc.element.body.iter(qn("w:tbl")):
+        table = Table(tbl_element, doc)
+        rows = table.rows
+        if not rows:
+            continue
+        header_index = -1
+        person_column = -1
+        for row_index, row in enumerate(rows[:3]):
+            for column_index, cell in enumerate(row.cells):
+                text = paragraph_text(cell.paragraphs[0]) if cell.paragraphs else cell.text
+                if text.strip() in headers or "姓名" in text:
+                    header_index = row_index
+                    person_column = column_index
+                    break
+            if person_column >= 0:
+                break
+        if header_index < 0 or person_column < 0:
+            continue
+        for row in rows[header_index + 1:]:
+            cells = row.cells
+            if person_column >= len(cells):
+                continue
+            value = paragraph_text(cells[person_column].paragraphs[0]) if cells[person_column].paragraphs else ""
+            value = value.strip(" \t\r\n，。；：、,.;:!?！？（）()《》【】[]{}")
+            if not 2 <= len(value) <= 4 or not _person_ok(value, require_surname=True):
+                continue
+            for para in cells[person_column].paragraphs:
+                text = paragraph_text(para)
+                start = text.find(value)
+                if start < 0:
+                    continue
+                key = _paragraph_location_key(para)
+                span = (start, start + len(value), value)
+                spans = candidates.setdefault(key, [])
+                if span not in spans:
+                    spans.append(span)
+    return candidates
+
+
+def _merge_person_table_hits(
+    hits: list[Hit], text: str, table_spans: list[tuple[int, int, str]] | None
+) -> list[Hit]:
+    for start, end, value in table_spans or []:
+        if start < 0 or end > len(text) or text[start:end] != value:
+            continue
+        overlapping = [hit for hit in hits if hit.start < end and hit.end > start]
+        for hit in overlapping:
+            if hit.category == "PERSON":
+                hits.remove(hit)
+        if not any(hit.start < end and hit.end > start for hit in hits):
+            hits.append(Hit(start, end, "PERSON", value, "表格", "high"))
+    return sorted(hits, key=lambda hit: hit.start)
+
+
 def _assign_occurrence_keys(hits: list[Hit], text: str, record_index: int) -> list[Hit]:
     for hit in hits:
         hit.occurrence_key = _occurrence_key(
@@ -293,6 +357,7 @@ class Hit:
     category: str
     text: str
     source: str = "规则"
+    confidence: str = "high"
     occurrence_key: str = ""
 
     @property
@@ -304,13 +369,15 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 IDCARD_RE = re.compile(r"(?<!\d)(\d{17}[\dXx]|\d{15})(?!\d)")
 MOBILE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 LANDLINE_RE = re.compile(
-    r"(?<!\d)(?:0\d{2,3}[-－—]?\d{7,8}(?:[-－—]\d{1,6})?"
+    r"(?<!\d)(?:0\d{2}\d{7,8}(?:[-－—]\d{1,6})?"
+    r"|0\d{2,3}[-－—]\d{7,8}(?:[-－—]\d{1,6})?"
+    r"|0\d{2,3}[-－—]\d{3,4}\s?\d{4}"
     r"|400[-－—]?\d{3}[-－—]?\d{4}|800[-－—]?\d{3}[-－—]?\d{4})(?!\d)")
 BANK_CARD_RE = re.compile(r"(?<![\d])(?:\d[ -]?){13,19}(?![\d])")
 BANK_LABEL_RE = re.compile(
     r"(?:银行账号|银行帐号|开户账号|开户帐号|银行账户|银行帐户|账号|帐号|卡号|账户|帐户)"
     r"[ \t]*[:：]?[ \t]*([0-9][0-9 \t\-－]{8,26})")
-USCC_RE = re.compile(r"(?<![0-9A-Z])[0-9A-HJ-NPQRTUWXY]{18}(?![0-9A-Z])")
+USCC_RE = re.compile(r"(?<![0-9A-Z])[0-9A-HJKMNPQRTUWXY]{18}(?![0-9A-Z])")
 CURRENCY_AMOUNT_RE = re.compile(
     r"(?:[￥¥]|(?:人民币|RMB))\s?(?:\d{1,3}(?:[,，]\d{3})+|\d+)"
     r"(?:\.\d{1,2})?[ \t]*(?:万元|万|元)?")
@@ -318,6 +385,32 @@ AMOUNT_LABEL_RE = re.compile(
     r"(?:投标报价|报价|总报价|合同价|合同总价|中标价|成交价|总价|金额|保证金|预算|控制价|限价|单价)"
     r"[^\d\n]{0,12}(\d{1,3}(?:[,，]\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
     r"[ \t]*(万元|万|元)?")
+FORMATTED_AMOUNT_RE = re.compile(
+    r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3}){2,})(?:\.\d{1,2})?(?![\d.,，])")
+AMOUNT_UNIT_RE = re.compile(
+    r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3})+|\d+(?:\.\d{1,2})?)\s*(?:亿元|万元|元)(?![/%])")
+AMOUNT_COMMA_RE = re.compile(
+    r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3})+)(?:\.\d{1,2})?(?![\d.,，/%])")
+AMOUNT_NONCURRENCY_UNIT_RE = re.compile(
+    r"\s*(?:[约至≥≤±]?[0-9.]*[×xX*]?\s*)?"
+    r"(?:人次|平方米|㎡|m²|kW|MW|kWh|芯|机架|床位|张|人|名|个|条目|条|套|台|件|批|次|点|格|路|间|层|项|QPS)"
+    r"(?![元万元亿])", re.I)
+AMOUNT_FINANCE_PAT = re.compile(
+    r"金额|费用|单价|总价|合计|成本|利润|税[费率额]|注册资本|营业收入|净利润|"
+    r"经营现金流|现金流|服务费|含税|报价|控制价|下浮率|占比|比例|折扣")
+AMOUNT_NONFINANCE_PAT = re.compile(
+    r"面积|床位|规模|数量|容量|点数|人次|芯数|定员|机架|考核目标|SLA|"
+    r"编制依据|评分|应急|质控|业绩|服务内容|履约状态")
+PERCENT_AMOUNT_RE = re.compile(
+    r"(?<![0-9.%％])(?:[≥≤]?)(?:\d{1,3}(?:\.\d{1,2})?)(?:%|％)(?![0-9%])")
+PERCENT_SENSITIVE_RE = re.compile(
+    r"下浮率|占控制价|报价占|控制价|成本占比|研发投入占比|资产负债率|毛利率|利润率")
+PERCENT_EXEMPT_RE = re.compile(
+    r"增值税|税率|误差|精度|偏差|阈值|超过|上调|低于|不超过|＜|履约保证金")
+PERCENT_TECHNICAL_RATE_RE = re.compile(r"[\u4e01-\u9fa5]{0,5}率\s*(?:约|为|不)?\s*[≥≤]?")
+PERCENT_NARRATIVE_RE = re.compile(r"FAQ|第\s*\d+\s*章|^\s*问：|^\s*答：", re.I)
+AMOUNT_TECH_METRIC_LEFT_RE = re.compile(
+    r"(?:峰值|QPS|并发|上限|余量|响应)\s*[:：]?\s*$", re.I)
 CN_NUM = "零壹贰叁肆伍陆柒捌玖拾佰仟万亿"
 CN_AMOUNT_RE = re.compile(rf"(?:人民币)?[{CN_NUM}]{{2,}}(?:元|圆)[{CN_NUM}角分]*整?")
 CODE_LABEL_RE = re.compile(
@@ -325,6 +418,15 @@ CODE_LABEL_RE = re.compile(
     r"\s*[:：]?\s*([\u4e00-\u9fa5A-Za-z0-9][\u4e00-\u9fa5A-Za-z0-9\-_/—－.（）()]{2,30})")
 ALNUM_CODE_RE = re.compile(
     r"(?<![A-Za-z0-9])(?:[A-Z]{2,12}[-_/]?\d{2,10}(?:[-_/]\d{1,10})?|[A-Z]{2,8}\d{2,10})(?![A-Za-z0-9])")
+NUMERIC_GROUP_RE = re.compile(
+    r"(?<![0-9])[0-9](?:[0-9 \t\-－—]*[0-9])+(?![0-9])")
+CERT_RE = re.compile(
+    r"(?:[（(][^\s，。；、）)]{1,8}[）)])?[\u4e01-\u9fa5A-Za-z]{0,14}"
+    r"(?:安许证字|安全生产许可证|资质证书|建造师证书|注册证书|证书编号|证书号|注册号)"
+    r"[ \t]*[:：]?\s*[0-9A-Za-z〔〕\[\]（）()]{4,28}|"
+    r"(?<![0-9A-Za-z])[0-9]{4,6}[QES][0-9]{4,6}R[0-9][Mm](?![0-9A-Za-z])|"
+    r"(?<![0-9A-Za-z])[\u4e01-\u9fa5]{1,3}[0-9]{10,15}(?![0-9A-Za-z])|"
+    r"(?<![0-9A-Za-z])D[0-9]{8,12}(?![0-9A-Za-z])")
 PROJECT_NAME_RE = re.compile(
     r"(?:项目名称|工程名称|标段名称|项目全称)\s*[:：]\s*([^\s，。；;：:]{2,40})")
 PROJECT_GENERIC = {
@@ -390,10 +492,12 @@ COMPANY_SUFFIXES = [
     "股份有限公司", "有限责任公司", "集团有限公司", "有限公司", "集团公司",
     "分公司", "子公司", "集团", "公司", "工程局", "建设局", "管理局",
     "研究院", "设计院", "事务所", "银行", "分行", "支行", "营业部",
-    "信用社", "合作社", "大学", "学院", "医院", "中心", "厂", "店",
+    "信用社", "合作社", "大学", "学院", "医院", "妇幼保健院", "卫生院",
+    "急救中心", "血站", "养老院", "厂", "店",
 ]
 COMPANY_SUFFIX_RE = re.compile("|".join(
     sorted((re.escape(s) for s in COMPANY_SUFFIXES), key=len, reverse=True)))
+COMPANY_TRUNCATED_RIGHT_RE = re.compile(r"(?:厂家|厂商|厂区)$")
 COMPANY_GENERIC = {
     "本公司", "我公司", "贵公司", "该公司", "公司", "分公司", "子公司",
     "有限公司", "有限责任公司", "股份有限公司", "集团有限公司", "集团公司",
@@ -409,7 +513,7 @@ COMPANY_PREFIX_NOISE = [
     "公司名称", "开户银行", "开户行", "收款单位", "付款单位", "开户单位",
     "本工程", "本项目", "项目", "工程", "单位", "公司",
 ]
-COMPANY_BOUNDARY = set("，。；：、,.;:!?！？（）()《》【】[]{}<>“”\"'‘’ \t\n\r由为是在经与和及向对将的了把被从到给让使以并且或等各本该我贵系")
+COMPANY_BOUNDARY = set("，。；：、,.;:!?！？（）()《》【】[]{}<>“”\"'‘’ \t\n\r由为是在经与及向对将的了把被从到给让使以并且或等各本该我贵系按")
 COMPANY_NAME_CHARS = set("（）()·&-_")
 
 SURNAMES = (
@@ -421,7 +525,7 @@ SURNAMES = (
     "陆荣翁荀羊於惠甄曲家封芮羿储靳汲邴糜松井段富巫乌焦巴弓牧隗山谷车侯宓蓬全郗班仰"
     "秋仲伊宫宁仇栾暴甘斜厉戎祖武符刘景詹束龙叶幸司韶郜黎蓟薄印宿白怀蒲邰从鄂索咸籍"
     "赖卓蔺屠蒙池乔阴胥能苍双闻莘党翟谭贡劳逄姬申扶堵冉宰郦雍卻璩桑桂濮牛寿通边扈燕"
-    "冀郏浦尚农温别庄晏柴瞿阎充慕连茹习宦艾鱼容向古易慎戈廖庾终暨居衡步都耿满弘匡国"
+    "茆冀郏浦尚农温别庄晏柴瞿阎充慕连茹习宦艾鱼容向古易慎戈廖庾终暨居衡步都耿满弘匡国"
     "文寇广禄阙东欧殳沃利蔚越夔隆师巩厍聂晁勾敖融冷訾辛阚那简饶空曾毋沙乜养鞠须丰巢"
     "关蒯相查后荆红游竺权逯盖益桓公"
 )
@@ -432,6 +536,19 @@ PERSON_ROLE_RE = re.compile(
     r"施工员|资料员|预算员|造价员|经办人|编制人|审核人|批准人|签字人|代理人|"
     r"姓名|法人)"
     r"\s*[:：]\s*([\u4e00-\u9fa5·]{2,4})")
+PERSON_ROLE_LABELS = (
+    "法定代表人", "法人代表", "项目经理", "项目负责人", "技术负责人",
+    "安全负责人", "质量负责人", "总工程师", "项目总监", "授权代表",
+    "委托代理人", "投标人代表", "联系人", "负责人", "安全员", "质量员",
+    "施工员", "资料员", "预算员", "造价员", "经办人", "编制人", "审核人",
+    "批准人", "签字人", "代理人", "姓名", "法人",
+)
+PERSON_ROLE_LABEL_PATTERN = re.compile(
+    r"(?:法定代表人|法人代表|项目经理|项目负责人|技术负责人|安全负责人|质量负责人|"
+    r"总工程师|项目总监|授权代表|委托代理人|投标人代表|联系人|负责人|安全员|质量员|"
+    r"施工员|资料员|预算员|造价员|经办人|编制人|审核人|批准人|签字人|代理人|姓名|法人)"
+    r"\s*[:：]?"
+)
 NAME_STANDALONE_RE = re.compile(
     rf"(?<![\u4e00-\u9fa5])((?:{COMPOUND_SURNAMES}|[{SURNAMES}])[\u4e00-\u9fa5]{{1,2}})"
     r"(?=\s*(?:[/／、,，;；|]|$))")
@@ -441,10 +558,32 @@ PERSON_STOP = {
     "监理人", "代理人", "委托人", "甲方", "乙方", "本单位", "公司", "单位",
     "本工程", "项目部经理", "项目经理", "技术负责人", "法定代表人", "法人代表",
     "总工程师", "工程师", "主任", "经理", "先生", "女士", "同志", "中标",
+    "马歇尔", "成孔", "满足", "梁承台",
 }
 PERSON_BAD_SUFFIX = (
     "公司", "集团", "经理", "主任", "工程", "项目", "单位", "部门", "中心",
     "负责", "管理", "技术", "施工", "安全", "质量", "先生", "女士", "同志", "工", "总",
+)
+
+STANDALONE_PERSON_STOP = {
+    "满足", "全体", "养护", "安装", "应用", "成因", "扶手", "时机", "时限",
+    "步距", "管根", "全数", "全过程", "全部", "单元数", "周次", "夏季",
+    "季节", "封样", "成分", "成品", "成型", "方尺", "暴雨", "权重",
+    "满意度", "秋季", "连接", "通病", "通行", "雷电", "项目级", "高温",
+    "应急", "质控", "业绩", "配合", "用工",
+}
+
+STANDALONE_PERSON_BAD_SUFFIX = (
+    "度", "件", "门", "仪", "机", "板", "网", "层", "管", "率", "期",
+    "路", "道", "梁", "栋", "厚", "角", "灯", "图", "会", "物", "项",
+    "员", "前", "后", "上", "下", "左", "右", "中", "内", "外", "里",
+    "边", "面", "体", "材", "料", "油", "漆", "带", "绳", "帽", "鞋",
+    "锁", "罩", "壳", "框", "线", "缆", "具", "械", "表", "计", "套",
+    "片", "张", "条", "根", "支", "只", "台", "部", "处", "位", "组",
+    "班", "队", "师", "法", "式", "型", "点", "轨", "槽", "坑", "池",
+    "库", "房", "室", "场", "区", "站", "口", "孔", "装", "护", "用",
+    "限", "距", "数", "次", "季", "尺", "段", "雨", "重", "接", "病",
+    "行", "电", "级", "温",
 )
 
 
@@ -461,6 +600,31 @@ def smart_available() -> bool:
     return _smart_available()
 
 
+def _domain_stopwords(texts: list[str], threshold: int = 3) -> set[str]:
+    """文档级高频普通词冷启动，过滤新领域词被误判为人名/公司。"""
+    try:
+        import jieba
+    except Exception:
+        return set()
+    from collections import Counter
+    joined = "\n".join(texts)
+    counter: Counter[str] = Counter()
+    for text in texts:
+        counter.update(token for token in jieba.lcut(text) if 2 <= len(token) <= 5)
+    role_pattern = "|".join(re.escape(label) for label in PERSON_ROLE_LABELS)
+    stopwords: set[str] = set()
+    for token, count in counter.items():
+        if count < threshold or not re.fullmatch(r"[\u4e00-\u9fa5]{2,5}", token):
+            continue
+        role_backed = any(
+            re.search(rf"(?:{role_pattern})\s*[:：]?\s*$", joined[max(0, match.start() - 18):match.start()])
+            for match in re.finditer(re.escape(token), joined)
+        )
+        if not role_backed:
+            stopwords.add(token)
+    return stopwords
+
+
 def ner_info() -> dict:
     """当前 NER 后端信息：onnx（内置模型）/ jieba（兜底）/ none"""
     try:
@@ -470,18 +634,14 @@ def ner_info() -> dict:
         return {"active": "none", "available": [], "model": ""}
 
 
-def ner_hits(text: str, tok=None, ner=None) -> list[Hit]:
+def ner_hits(text: str, tok=None, ner=None, raw_hits: list[dict] | None = None) -> list[Hit]:
     """可插拔 NER 接口。
 
     tok / ner 参数仅为兼容旧版 HanLP 调用方式，当前由 ner_backend 自动选择后端：
     内置 ONNX 模型优先，缺失时自动降级 jieba 词性标注。
     """
     _ = (tok, ner)
-    try:
-        import ner_backend
-        raw = ner_backend.detect(text)
-    except Exception:
-        raw = []
+    raw = raw_hits if raw_hits is not None else _raw_ner_hits(text)
     hits: list[Hit] = []
     for item in raw:
         category = str(item.get("category") or item.get("label") or "")
@@ -500,6 +660,14 @@ def ner_hits(text: str, tok=None, ner=None) -> list[Hit]:
     return hits
 
 
+def _raw_ner_hits(text: str) -> list[dict]:
+    try:
+        import ner_backend
+        return ner_backend.detect(text)
+    except Exception:
+        return []
+
+
 def _person_ok(name: str, require_surname: bool = False) -> bool:
     name = name.strip("·")
     if not 2 <= len(name) <= 4 or not re.fullmatch(r"[\u4e00-\u9fa5·]+", name):
@@ -512,6 +680,15 @@ def _person_ok(name: str, require_surname: bool = False) -> bool:
         if not (name.startswith(tuple(COMPOUND_SURNAMES.split("|"))) or name[0] in SURNAMES):
             return False
     return _keep_person(name)
+
+
+def _standalone_person_ok(name: str) -> bool:
+    name = name.strip()
+    if name in STANDALONE_PERSON_STOP:
+        return False
+    if any(name.endswith(suffix) for suffix in STANDALONE_PERSON_BAD_SUFFIX):
+        return False
+    return _person_ok(name, require_surname=True)
 
 
 def _company_ok(name: str) -> bool:
@@ -553,6 +730,8 @@ def find_companies(text: str) -> list[Hit]:
     for m in COMPANY_SUFFIX_RE.finditer(text):
         start = _expand_company_left(text, m.start())
         end = m.end()
+        if text[start:end].endswith("厂") and COMPANY_TRUNCATED_RIGHT_RE.match(text[end:end + 2]):
+            continue
         name = _trim_noise(text[start:end], COMPANY_PREFIX_NOISE)
         if not _company_ok(name):
             continue
@@ -564,6 +743,11 @@ def find_companies(text: str) -> list[Hit]:
         adjusted_start = end - len(name)
         if adjusted_start < 0:
             adjusted_start = start
+        while adjusted_start > 0 and name and (
+            text[adjusted_start - 1] + name[0] in {"我方", "我司", "我公司", "贵司", "贵公司", "本公司", "该公司"}
+        ):
+            name = name[1:]
+            adjusted_start += 1
         candidates[(adjusted_start, end)] = Hit(adjusted_start, end, "COMPANY", name, "规则")
     # 长候选优先：避免「北京城建集团」把「北京城建集团有限责任公司」截断
     hits = sorted(candidates.values(), key=lambda h: h.end - h.start, reverse=True)
@@ -654,15 +838,116 @@ def _near_label(text: str, pos: int, labels: tuple[str, ...], width: int = 10) -
     return any(lbl in left for lbl in labels)
 
 
+def _grouped_number_hits(text: str) -> list[Hit]:
+    """识别被排版空格/连字符拆开的强形态数字，并映射回原文区间。"""
+    hits: list[Hit] = []
+    for match in NUMERIC_GROUP_RE.finditer(text):
+        chars: list[str] = []
+        positions: list[int] = []
+        for pos in range(match.start(), match.end()):
+            char = text[pos]
+            if char not in " \t":
+                chars.append("0" if char in "-－—" else char)
+                positions.append(pos)
+        normalized = "".join(chars)
+        digits = re.sub(r"[^0-9Xx]", "", normalized)
+        if not 10 <= len(digits) <= 20 or " " not in text[match.start():match.end()]:
+            continue
+        category = ""
+        confidence = "high"
+        if len(digits) == 18 and re.fullmatch(r"\d{17}[\dXx]", digits) and (
+            idcard_ok(digits) or _near_label(
+                text, match.start(), ("身份证", "证件号", "证件号码"), width=18)
+        ):
+            category = "IDCARD"
+        elif len(digits) == 15 and re.fullmatch(r"\d{15}", digits) and idcard_ok(digits):
+            category = "IDCARD"
+        elif len(digits) == 11 and digits.startswith("1") and MOBILE_RE.fullmatch(digits):
+            category = "PHONE"
+        elif 13 <= len(digits) <= 20:
+            category = "BANK"
+            confidence = "high" if luhn_ok(digits) else "medium"
+        if category:
+            hits.append(Hit(match.start(), match.end(), category, match.group(), "规则", confidence))
+    return hits
+
+
+def _amount_confidence(text: str, start: int, end: int, value: str, unit: str) -> str:
+    if unit or ("," in value or "." in value) and len(re.sub(r"[^\d]", "", value)) >= 5:
+        return "high"
+    left = text[max(0, start - 16):start].strip()
+    right = text[end:end + 8].strip()
+    if re.search(r"[%％]", right):
+        return ""
+    if re.search(r"(?:公里|千米|米|天|日|月|年|人|个|项|页|章|条|次|份|台|套)$", right):
+        return ""
+    if re.search(r"(?:汇总|目录|第|章|节|页)$", left):
+        return ""
+    return ""
+
+
+def _amount_followed_by_noncurrency_unit(text: str, end: int) -> bool:
+    return bool(AMOUNT_NONCURRENCY_UNIT_RE.match(text, end))
+
+
+def _amount_is_technical_metric(text: str, start: int) -> bool:
+    return bool(AMOUNT_TECH_METRIC_LEFT_RE.search(text[max(0, start - 12):start]))
+
+
+def _business_ratio(text: str, start: int, end: int) -> bool:
+    left = text[max(0, start - 15):start]
+    right = text[end:min(len(text), end + 15)]
+    line_end = text.find("\n", end)
+    if line_end < 0:
+        line_end = len(text)
+    line = text[max(0, text.rfind("\n", 0, start) + 1):line_end]
+    if PERCENT_SENSITIVE_RE.search(left + right):
+        return True
+    if PERCENT_EXEMPT_RE.search(left + right):
+        return False
+    technical_match = PERCENT_TECHNICAL_RATE_RE.search(text[max(0, start - 8):start])
+    if technical_match:
+        technical_word = technical_match.group()
+        if not any(word in technical_word for word in (
+            "下浮率", "资产负债率", "研发投入占比", "毛利率", "利润率"
+        )):
+            return False
+    value = text[start:end].rstrip("%％")
+    if value == "100" and re.search(r"合计|占比|比例", line):
+        return False
+    if (re.search(r"FAQ|第\s*\d+\s*章|^\s*问：|^\s*答：", line, re.I)
+            and not re.search(r"元|万元|亿元|￥|¥", line)):
+        return False
+    return bool(re.search(r"报价|控制价|限价|下浮|占比|比例|折扣|成本", left + right, re.I))
+
+
+def _trim_code_value(value: str) -> str:
+    match = re.match(r"[A-Za-z0-9][A-Za-z0-9\-_/—－.]{1,29}", value)
+    return match.group().rstrip("-_/—－.") if match else ""
+
+
+def _code_material_or_model(text: str, start: int, end: int) -> bool:
+    context = text[max(0, start - 24):min(len(text), end + 24)]
+    return bool(re.search(
+        r"沥青混凝土|混凝土|水泥|砂浆|钢筋|钢材|给水|排水|管道|管材|"
+        r"型号|规格|品牌|设备|机械|摊铺机|压路机|挖掘机|戴纳派克|徐工|三一|"
+        r"双钢轮|平地机|装载机|铣刨机|推土机|自卸车|洒水车|雾炮机|发电机|"
+        r"切割机|草坪机|割灌机|水泵|风机|BIM|LOD|HRB|DN\d{2,4}|AC-\d{2}",
+        context, re.I,
+    ))
+
+
 def detect(
     text: str,
     vocab: list[tuple[str, str]] | None = None,
     whitelist: list[str] | None = None,
     use_smart: bool = True,
+    domain_stopwords: set[str] | None = None,
 ) -> list[Hit]:
     vocab = vocab or []
     whitelist = whitelist or []
     hits: list[Hit] = []
+    standalone_person: list[tuple[int, int, str]] = []
     used: list[tuple[int, int]] = []
     wl_spans = _whitelist_spans(text, whitelist)
     company_hits = find_companies(text)
@@ -675,15 +960,37 @@ def detect(
     def overlaps(spans: list[tuple[int, int]], s: int, e: int) -> bool:
         return any(s < ue and e > us for us, ue in spans)
 
-    def add(s: int, e: int, cat: str, src: str, value: Optional[str] = None) -> bool:
+    def add(
+        s: int,
+        e: int,
+        cat: str,
+        src: str,
+        value: Optional[str] = None,
+        confidence: str = "high",
+    ) -> bool:
         if s < 0 or e > len(text) or s >= e:
             return False
         if overlaps(wl_spans, s, e) or overlaps(used, s, e):
             return False
         value = text[s:e] if value is None else value
-        hits.append(Hit(s, e, cat, value, src))
+        hits.append(Hit(s, e, cat, value, src, confidence))
         used.append((s, e))
         return True
+
+    def domain_stop_ok(value: str, category: str, start: int) -> bool:
+        if not domain_stopwords or value not in domain_stopwords:
+            return True
+        if category == "PERSON" and (
+            _near_label(text, start, PERSON_ROLE_LABELS, width=14)
+            or re.search(PERSON_ROLE_LABEL_PATTERN, text[start:start + 20])
+        ):
+            return True
+        if category == "COMPANY" and value.endswith(("有限公司", "集团有限公司", "股份有限公司")):
+            return True
+        return False
+
+    def followed_by_model(end: int) -> bool:
+        return bool(re.match(r"\s*[A-Za-z]{1,6}[-/]?\d{2,8}(?:[-/]\d{1,5})?(?![A-Za-z0-9])", text[end:end + 16]))
 
     # 1) 词库 / 补充敏感词（最高优先级）
     for word, cat in vocab:
@@ -706,13 +1013,20 @@ def detect(
 
     for m in IDCARD_RE.finditer(text):
         value = m.group(1)
-        if idcard_ok(value) or _near_label(text, m.start(1), ("身份证", "证件号", "证件号码")):
+        cert_label = _near_label(text, m.start(1), ("证书编号", "证书号", "注册号"))
+        if (idcard_ok(value) and not cert_label) or _near_label(
+            text, m.start(1), ("身份证", "证件号", "证件号码")
+        ):
             add(m.start(1), m.end(1), "IDCARD", "规则")
+        elif cert_label:
+            continue
 
     for m in MOBILE_RE.finditer(text):
         add(m.start(), m.end(), "PHONE", "规则")
     for m in LANDLINE_RE.finditer(text):
         add(m.start(), m.end(), "PHONE", "规则")
+    for hit in _grouped_number_hits(text):
+        add(hit.start, hit.end, hit.category, "规则", hit.text, hit.confidence)
 
     for m in BANK_CARD_RE.finditer(text):
         digits = re.sub(r"\D", "", m.group())
@@ -727,8 +1041,13 @@ def detect(
             add(m.start(1), end, "BANK", "规则")
 
     for m in USCC_RE.finditer(text):
-        if uscc_ok(m.group()):
-            add(m.start(), m.end(), "CREDITCODE", "规则")
+        add(m.start(), m.end(), "CREDITCODE", "规则", m.group(),
+            "high" if uscc_ok(m.group()) else "medium")
+
+    for m in CERT_RE.finditer(text):
+        value = m.group().strip()
+        if value and re.search(r"[0-9A-Za-z]{4,}", value):
+            add(m.start(), m.end(), "CERT", "规则", value, "medium")
 
     for m in CN_AMOUNT_RE.finditer(text):
         add(m.start(), m.end(), "AMOUNT", "规则")
@@ -738,18 +1057,47 @@ def detect(
 
     for m in AMOUNT_LABEL_RE.finditer(text):
         end = m.end(2) if m.group(2) else m.end(1)
-        add(m.start(1), end, "AMOUNT", "规则")
+        confidence = _amount_confidence(
+            text, m.start(1), end, m.group(1), m.group(2) or "")
+        if confidence:
+            value = m.group(1) + (m.group(2) or "")
+            add(m.start(1), end, "AMOUNT", "规则", value, confidence)
+    for m in FORMATTED_AMOUNT_RE.finditer(text):
+        if not _amount_followed_by_noncurrency_unit(text, m.end()) and not _amount_is_technical_metric(text, m.start()):
+            add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
+    for m in AMOUNT_UNIT_RE.finditer(text):
+        add(m.start(), m.end(), "AMOUNT", "规则", m.group().strip(), "high")
+    for m in AMOUNT_COMMA_RE.finditer(text):
+        if not _amount_followed_by_noncurrency_unit(text, m.end()) and not _amount_is_technical_metric(text, m.start()):
+            add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
+    for m in PERCENT_AMOUNT_RE.finditer(text):
+        if _business_ratio(text, m.start(), m.end()):
+            add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
 
     for m in CODE_LABEL_RE.finditer(text):
-        value = m.group(1)
-        if value not in PROJECT_GENERIC:
-            add(m.start(1), m.end(1), "CODE", "规则")
+        value = _trim_code_value(m.group(1))
+        if not value or not re.search(r"\d", value):
+            continue
+        value_start = m.start(1) + m.group(1).find(value)
+        add(value_start, value_start + len(value), "CODE", "规则", value, "high")
     for m in PROJECT_NAME_RE.finditer(text):
         value = m.group(1)
         if value not in PROJECT_GENERIC and len(value) >= 4:
-            add(m.start(1), m.end(1), "CODE", "规则")
+            add(m.start(1), m.end(1), "PROJECTNAME", "规则", value, "high")
     for m in ALNUM_CODE_RE.finditer(text):
-        add(m.start(), m.end(), "CODE", "规则")
+        value = m.group()
+        if re.fullmatch(r"ISO\d{4,8}", value, re.I) or re.fullmatch(r"YJ-\d{2}", value, re.I):
+            continue
+        letters = sum(char.isalpha() for char in value)
+        numbers = sum(char.isdigit() for char in value)
+        if _code_material_or_model(text, m.start(), m.end()):
+            continue
+        has_label = _near_label(text, m.start(), ("编号", "代号", "标号", "项目号"), width=14)
+        structured_code = bool(re.search(r"[-_/]\d{4}(?:[-_/]|$)", value))
+        if letters >= 2 and numbers >= 3 and (has_label or structured_code):
+            add(m.start(), m.end(), "CODE", "规则", value, "high")
+        elif letters >= 2 and numbers >= 1:
+            add(m.start(), m.end(), "CODE", "规则", value, "medium")
 
     for hit in find_extended_entities(text):
         add(hit.start, hit.end, hit.category, "规则", hit.text)
@@ -767,12 +1115,26 @@ def detect(
     for m in NAME_STANDALONE_RE.finditer(text):
         name = m.group(1)
         if _person_ok(name, require_surname=True):
-            add(m.start(1), m.end(1), "PERSON", "规则")
+            standalone_person.append((m.start(1), m.end(1), name))
 
     # 3) 本地智能：可插拔 NER（内置 ONNX 优先，jieba 兜底）
     if use_smart:
-        for hit in ner_hits(text):
-            add(hit.start, hit.end, hit.category, "智能", hit.text)
+        raw_ner_hits = _raw_ner_hits(text)
+        for hit in ner_hits(text, raw_hits=raw_ner_hits):
+            if hit.category == "PERSON" and followed_by_model(hit.end) and not _near_label(
+                text, hit.start, PERSON_ROLE_LABELS, width=14
+            ):
+                continue
+            if domain_stop_ok(hit.text, hit.category, hit.start):
+                add(hit.start, hit.end, hit.category, "智能", hit.text, "medium")
+        for start, end, name in standalone_person:
+            if domain_stop_ok(name, "PERSON", start) and any(
+                item.get("category") == "PERSON"
+                and int(item.get("start", -1)) < end
+                and int(item.get("end", -1)) > start
+                for item in raw_ner_hits
+            ):
+                add(start, end, "PERSON", "规则", name)
 
     hits.sort(key=lambda h: h.start)
     return hits
@@ -919,6 +1281,8 @@ def star_mask(text: str, cat: str) -> str:
         return text.partition("@")[0][:2] + "****"
     if cat == "AMOUNT":
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
+    if cat == "CONTRACT":
+        return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     return text[:2] + "****"
 
 
@@ -1008,13 +1372,17 @@ class ReplacementFactory:
             if any(c in text for c in "零壹贰叁肆伍陆柒捌玖"):
                 return "".join(CN_DIGIT_MAP.get(c, c) for c in text)
             return _permute_digits(text, seed)
+        if cat == "CONTRACT":
+            if any(c in text for c in "零壹贰叁肆伍陆柒捌玖"):
+                return "".join(CN_DIGIT_MAP.get(c, c) for c in text)
+            return _permute_digits(text, seed)
         if cat == "CODE":
             if re.search(r"[\u4e00-\u9fa5]", text):
                 return self._placeholder(cat)
             return _permute_code(text, seed)
         return f"【{CAT_CN.get(cat, '敏感')}{tag_letter(n - 1)}】"
 
-    def get(self, cat: str, text: str) -> str:
+    def get(self, cat: str, text: str, confidence: str = "high") -> str:
         strat = self._strategy(cat)
         key = (cat, text, strat)
         item = self._item_index.get(key)
@@ -1042,6 +1410,7 @@ class ReplacementFactory:
                 "strategy": strat,
                 "strategy_cn": STRATEGY_CN.get(strat, strat),
                 "reversible": strat == "fake",
+                "confidence": confidence,
                 "count": 0,
             }
             self.items.append(item)
@@ -1088,10 +1457,138 @@ def _context(text: str, start: int, end: int, width: int = 28) -> str:
     return re.sub(r"\s+", " ", snippet).strip()
 
 
-def _aggregate(records: list[tuple[str, list[Hit]]]) -> Analysis:
+def _table_contexts(doc) -> dict[str, str]:
+    """为表格段落生成行/列标题上下文，避免独立单元格金额无法判断含义。"""
+    contexts: dict[str, str] = {}
+    for tbl_element in doc.element.body.iter(qn("w:tbl")):
+        table = Table(tbl_element, doc)
+        rows = table.rows
+        if not rows:
+            continue
+        headers = [paragraph_text(cell.paragraphs[0]).strip() if cell.paragraphs else cell.text.strip()
+                   for cell in rows[0].cells]
+        for row_index, row in enumerate(rows):
+            if row_index == 0:
+                continue
+            cell_texts = [paragraph_text(cell.paragraphs[0]).strip() if cell.paragraphs else cell.text.strip()
+                          for cell in row.cells]
+            row_label = next((text for text in cell_texts if text), "")
+            for column_index, cell in enumerate(row.cells):
+                parts: list[str] = []
+                if row_label and row_label not in {cell_texts[column_index], "合计", "小计"}:
+                    parts.append(row_label)
+                if column_index < len(headers) and headers[column_index] and headers[column_index] != cell_texts[column_index]:
+                    parts.append(headers[column_index])
+                if not parts:
+                    continue
+                prefix = "表格｜" + "｜".join(parts) + "："
+                for para in cell.paragraphs:
+                    contexts[_paragraph_location_key(para)] = prefix
+    return contexts
+
+
+def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int, str]]]]:
+    """按表格列语义分类金额，并从业绩列提取项目名称。"""
+    amount_modes: dict[str, str] = {}
+    project_spans: dict[str, list[tuple[int, int, str]]] = {}
+    for tbl_element in doc.element.body.iter(qn("w:tbl")):
+        table = Table(tbl_element, doc)
+        rows = table.rows
+        if not rows:
+            continue
+        headers = [paragraph_text(cell.paragraphs[0]).strip() if cell.paragraphs else cell.text.strip()
+                   for cell in rows[0].cells]
+        project_columns = [
+            index for index, header in enumerate(headers)
+            if any(keyword in header for keyword in ("业绩", "项目名称", "服务项目", "同类项目"))
+        ]
+        for row_index, row in enumerate(rows):
+            if row_index == 0:
+                continue
+            cell_texts = [paragraph_text(cell.paragraphs[0]).strip() if cell.paragraphs else cell.text.strip()
+                          for cell in row.cells]
+            row_label = next((text for text in cell_texts if text), "")
+            table_text = "｜".join(headers + [row_label])
+            if AMOUNT_FINANCE_PAT.search(table_text) and not AMOUNT_NONFINANCE_PAT.search(table_text):
+                mode = "include"
+            elif AMOUNT_NONFINANCE_PAT.search(table_text):
+                mode = "exclude"
+            else:
+                mode = "default"
+            for column_index, cell in enumerate(row.cells):
+                if 0 <= column_index < len(headers):
+                    header = headers[column_index]
+                    if re.search(r"合同(?:额|金额)", header):
+                        mode = "contract"
+                    elif AMOUNT_NONFINANCE_PAT.search(header):
+                        mode = "exclude"
+                    elif AMOUNT_FINANCE_PAT.search(header):
+                        mode = "include"
+                for para in cell.paragraphs:
+                    amount_modes[_paragraph_location_key(para)] = mode
+                for column_index in project_columns:
+                    if column_index >= len(row.cells):
+                        continue
+                    value = cell_texts[column_index] if column_index < len(cell_texts) else ""
+                    if not 4 <= len(value) <= 60 or value in PROJECT_GENERIC:
+                        continue
+                    if any(keyword in value for keyword in ("【材料粘贴处】", "复印件", "示例")):
+                        continue
+                    for para in row.cells[column_index].paragraphs:
+                        text = paragraph_text(para)
+                        start = text.find(value)
+                        if start < 0:
+                            continue
+                        key = _paragraph_location_key(para)
+                        span = (start, start + len(value), value)
+                        spans = project_spans.setdefault(key, [])
+                        if span not in spans:
+                            spans.append(span)
+    return amount_modes, project_spans
+
+
+def _apply_table_semantics(
+    hits: list[Hit],
+    text: str,
+    amount_mode: str | None = None,
+    project_spans: list[tuple[int, int, str]] | None = None,
+) -> list[Hit]:
+    hits = list(hits)
+    if amount_mode == "exclude":
+        hits = [hit for hit in hits if hit.category not in {"AMOUNT", "CONTRACT"}]
+    elif amount_mode == "contract":
+        hits = [
+            Hit(hit.start, hit.end, "CONTRACT", hit.text, hit.source, hit.confidence)
+            if hit.category == "AMOUNT" else hit
+            for hit in hits
+        ]
+
+    for start, end, value in project_spans or []:
+        if start < 0 or end > len(text) or text[start:end] != value:
+            continue
+        hits = [hit for hit in hits if not (hit.start < end and hit.end > start)]
+        hits.append(Hit(start, end, "PROJECTNAME", value, "表格", "medium"))
+
+    if amount_mode == "include":
+        covered = [(hit.start, hit.end) for hit in hits]
+        for match in PERCENT_AMOUNT_RE.finditer(text):
+            if any(match.start() < e and match.end() > s for s, e in covered):
+                continue
+            if not _business_ratio(text, match.start(), match.end()):
+                continue
+            hits.append(Hit(match.start(), match.end(), "AMOUNT", match.group(), "表格", "medium"))
+    return sorted(hits, key=lambda hit: hit.start)
+
+
+def _context_with_prefix(text: str, start: int, end: int, prefix: str = "", width: int = 28) -> str:
+    base = _context(text, start, end, width)
+    return (prefix + base).strip() if prefix else base
+
+
+def _aggregate(records: list[tuple[str, list[Hit], str]]) -> Analysis:
     bucket: dict[str, dict] = {}
     total = 0
-    for text, hits in records:
+    for text, hits, context_prefix in records:
         for hit in hits:
             total += 1
             key = hit.key
@@ -1106,20 +1603,25 @@ def _aggregate(records: list[tuple[str, list[Hit]]]) -> Analysis:
                     "contexts": [],
                     "occurrences": [],
                     "sources": [],
+                    "confidences": [],
                 }
                 bucket[key] = item
             item["count"] += 1
             if hit.source not in item["sources"]:
                 item["sources"].append(hit.source)
+            if hit.confidence not in item["confidences"]:
+                item["confidences"].append(hit.confidence)
             occurrence_id = getattr(hit, "occurrence_key", "")
             if occurrence_id:
                 occurrence = {
                     "id": occurrence_id,
-                    "context": _context(text, hit.start, hit.end),
+                    "context": _context_with_prefix(text, hit.start, hit.end, context_prefix),
+                    "context_left_truncated": hit.start > 28,
+                    "context_right_truncated": hit.end + 28 < len(text),
                 }
                 item["occurrences"].append(occurrence)
             if len(item["contexts"]) < 3:
-                ctx = _context(text, hit.start, hit.end)
+                ctx = _context_with_prefix(text, hit.start, hit.end, context_prefix)
                 if ctx and ctx not in item["contexts"]:
                     item["contexts"].append(ctx)
     findings = list(bucket.values())
@@ -1127,40 +1629,62 @@ def _aggregate(records: list[tuple[str, list[Hit]]]) -> Analysis:
                                  -f["count"], f["text"]))
     for f in findings:
         f["source"] = "+".join(f.pop("sources")) or "规则"
+        f["confidence"] = "high" if "high" in f.pop("confidences") else "medium"
     return Analysis(findings=findings, occurrences=total)
 
 
 def _collect_docx(doc, vocab, whitelist, use_smart) -> tuple[list[tuple[Paragraph, str, list[Hit]]], Analysis]:
     records: list[tuple[Paragraph, str, list[Hit]]] = []
-    agg: list[tuple[str, list[Hit]]] = []
+    agg: list[tuple[str, list[Hit], str]] = []
+    stopword_texts = [paragraph_text(para) for para in iter_paragraphs(doc)]
+    domain_stopwords = _domain_stopwords(stopword_texts)
+    person_table_spans = _table_person_candidates(doc)
+    table_contexts = _table_contexts(doc)
+    amount_modes, table_project_spans = _table_semantics(doc)
     for record_index, para in enumerate(iter_paragraphs(doc)):
         text = paragraph_text(para)
         if not text.strip():
             records.append((para, text, []))
             continue
+        hits = _merge_person_table_hits(
+            detect(text, vocab, whitelist, use_smart=use_smart,
+                   domain_stopwords=domain_stopwords),
+            text,
+            person_table_spans.get(_paragraph_location_key(para)),
+        )
+        paragraph_key = _paragraph_location_key(para)
+        hits = _apply_table_semantics(
+            hits,
+            text,
+            amount_modes.get(paragraph_key),
+            table_project_spans.get(paragraph_key),
+        )
         hits = _assign_occurrence_keys(
-            detect(text, vocab, whitelist, use_smart=use_smart),
+            hits,
             text,
             record_index,
         )
         records.append((para, text, hits))
-        agg.append((text, hits))
-    return records, _aggregate(agg)
+        agg.append((text, hits, paragraph_key))
+    return records, _aggregate([(text, hits, table_contexts.get(key, ""))
+                                for text, hits, key in agg])
 
 
 def _collect_text(text: str, vocab, whitelist, use_smart):
     lines = text.splitlines(keepends=True)
+    domain_stopwords = _domain_stopwords([line.rstrip("\r\n") for line in lines])
     records = []
     agg = []
     for record_index, line in enumerate(lines):
         body = line.rstrip("\r\n")
         hits = _assign_occurrence_keys(
-            detect(body, vocab, whitelist, use_smart=use_smart) if body.strip() else [],
+            detect(body, vocab, whitelist, use_smart=use_smart,
+                   domain_stopwords=domain_stopwords) if body.strip() else [],
             body,
             record_index,
         )
         records.append((body, hits))
-        agg.append((body, hits))
+        agg.append((body, hits, ""))
     return records, _aggregate(agg)
 
 
@@ -1546,16 +2070,32 @@ def build_preview_document(
     use_smart = bool(use_smart and smart_available())
     suffix = src.suffix.lower()
 
+    domain_stopwords: set[str] = set()
+    if suffix == ".docx":
+        domain_stopwords = _domain_stopwords(
+            [paragraph_text(para) for para in iter_paragraphs(Document(str(src)))])
+    elif suffix in {".txt", ".md", ".markdown"}:
+        domain_stopwords = _domain_stopwords(src.read_text(encoding="utf-8", errors="replace").splitlines())
+
     occurrences = 0
 
     def make_block(factory: ReplacementFactory, text: str,
                    block_type: str = "paragraph", level: int = 0,
                    label: str = "", record_index: Optional[int] = None,
+                   table_spans: Optional[list[tuple[int, int, str]]] = None,
                    paragraph_entries: Optional[list[tuple[int, str, int]]] = None,
                    style_segments: Optional[list[dict]] = None,
-                   block_style: Optional[dict] = None) -> dict:
+                   block_style: Optional[dict] = None,
+                   amount_mode: Optional[str] = None,
+                   project_spans: Optional[list[tuple[int, int, str]]] = None) -> dict:
         nonlocal occurrences
-        hits = detect(text, vocab_all, whitelist_all, use_smart=use_smart)
+        hits = _merge_person_table_hits(
+            detect(text, vocab_all, whitelist_all, use_smart=use_smart,
+                   domain_stopwords=domain_stopwords),
+            text,
+            table_spans,
+        )
+        hits = _apply_table_semantics(hits, text, amount_mode, project_spans)
         if record_index is not None:
             _assign_occurrence_keys(hits, text, record_index)
         elif paragraph_entries:
@@ -1613,9 +2153,21 @@ def build_preview_document(
             for cell in row.cells:
                 paragraph_entries, cell_text, cell_segments = _cell_paragraph_offsets(
                     cell, occurrence_indices)
+                cell_table_spans: list[tuple[int, int, str]] = []
+                for para in cell.paragraphs:
+                    para_text = paragraph_text(para)
+                    for start, end, value in person_table_spans.get(
+                        _paragraph_location_key(para), []
+                    ):
+                        absolute = para_text.find(value)
+                        if absolute >= 0:
+                            cell_table_spans.append((absolute, absolute + len(value), value))
                 cell_block = make_block(
                     factory, cell_text, "cell", paragraph_entries=paragraph_entries,
-                    style_segments=cell_segments, block_style=_cell_style(cell))
+                    table_spans=cell_table_spans,
+                    style_segments=cell_segments, block_style=_cell_style(cell),
+                    amount_mode=amount_modes.get(_paragraph_location_key(para)),
+                    project_spans=table_project_spans.get(_paragraph_location_key(para)))
                 if cell_block["changed"]:
                     changed = True
                 cells.append({
@@ -1634,6 +2186,8 @@ def build_preview_document(
     if suffix == ".docx":
         doc = Document(str(src))
         occurrence_indices = _docx_occurrence_indices(doc)
+        person_table_spans = _table_person_candidates(doc)
+        amount_modes, table_project_spans = _table_semantics(doc)
         source_text = "\n".join(paragraph_text(p) for p in iter_paragraphs(doc))
         factory = ReplacementFactory(mode, strategies, source_text)
         for child in doc.element.body.iterchildren():
@@ -1645,6 +2199,7 @@ def build_preview_document(
                     blocks.append(make_block(
                         factory, text, "heading" if level else "paragraph", level,
                         record_index=occurrence_indices.get(_paragraph_location_key(para)),
+                        table_spans=person_table_spans.get(_paragraph_location_key(para)),
                         style_segments=_run_segments(para),
                         block_style=_paragraph_style(para)))
             elif child.tag == qn("w:tbl"):
@@ -1711,6 +2266,7 @@ def leak_scan(
         ("电话", MOBILE_RE), ("电话", LANDLINE_RE), ("邮箱", EMAIL_RE),
         ("身份证", IDCARD_RE), ("信用代码", USCC_RE),
         ("报价", CURRENCY_AMOUNT_RE), ("报价", CN_AMOUNT_RE),
+        ("证照", CERT_RE),
     ]
     for label, pattern in checks:
         for m in pattern.finditer(sanitized):
@@ -1851,6 +2407,7 @@ def _build_report(
             "替换为": item["replacement"],
             "策略": item["strategy_cn"],
             "可逆": item["reversible"],
+            "置信度": "高" if item.get("confidence") == "high" else "中",
             "出现次数": item["count"],
         })
     return {
@@ -1863,6 +2420,10 @@ def _build_report(
         "替换方式": MODE_CN.get(mode, mode),
         "策略配置": {CAT_CN.get(c, c): STRATEGY_CN.get(s, s) for c, s in strategies.items()},
         "命中统计": stats,
+        "置信统计": {
+            "高": sum(item["count"] for item in items if item.get("confidence") == "high"),
+            "中": sum(item["count"] for item in items if item.get("confidence") != "high"),
+        },
         "实体数": len(items),
         "防漏扫描": {"通过": not warnings, "警告": warnings},
         "耗时秒": round(elapsed, 2),
@@ -1945,7 +2506,7 @@ def redact_document(
             runs_text = [r.text for r in iter_runs(para)]
             plan_hits = []
             for hit in active:
-                repl = factory.get(hit.category, hit.text)
+                repl = factory.get(hit.category, hit.text, hit.confidence)
                 plan_hits.append(Hit(hit.start, hit.end, hit.category, hit.text, hit.source))
                 # 用工厂结果覆盖替换文本
                 setattr(plan_hits[-1], "_repl", repl)
@@ -1982,7 +2543,7 @@ def redact_document(
             processed_occurrences += len(active)
             new_line = body
             for hit in sorted(active, key=lambda h: h.start, reverse=True):
-                repl = factory.get(hit.category, hit.text)
+                repl = factory.get(hit.category, hit.text, hit.confidence)
                 new_line = new_line[:hit.start] + repl + new_line[hit.end:]
             out_lines.append(new_line)
         redacted_text = "\n".join(out_lines)

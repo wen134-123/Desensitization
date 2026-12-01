@@ -535,12 +535,15 @@ body[data-view="work"] .steps { display: flex; }
 .chip.cat-EMAIL { background: #e6f9fb; color: #0e7490; }
 .chip.cat-ADDRESS { background: #eaf7ec; color: #166534; }
 .chip.cat-AMOUNT { background: #ffeef1; color: #be123c; }
+.chip.cat-CONTRACT { background: #fff7ed; color: #9a3412; }
 .chip.cat-CODE { background: #eef2f7; color: #334155; }
 .chip.cat-CREDITCODE { background: #fdf3e2; color: #92400e; }
 .chip.cat-CONTACT, .cat-badge.cat-CONTACT { background: #e6f9fb; color: #0e7490; }
 .chip.cat-ORGCODE, .cat-badge.cat-ORGCODE { background: #eef6ff; color: #2563eb; }
 .chip.cat-DOCNO, .cat-badge.cat-DOCNO { background: #eef2ff; color: #4f46e5; }
 .chip.cat-FINANCE, .cat-badge.cat-FINANCE { background: #f0fdfa; color: #0f766e; }
+.chip.cat-CERT, .cat-badge.cat-CERT { background: #f1f5f9; color: #475569; }
+.chip.cat-PROJECTNAME, .cat-badge.cat-PROJECTNAME { background: #eaf2ff; color: #1e40af; }
 .chip.cat-VEHICLE, .cat-badge.cat-VEHICLE { background: #fef2f2; color: #dc2626; }
 .chip.cat-DATE, .cat-badge.cat-DATE { background: #f8fafc; color: #475569; }
 .chip.cat-BRAND, .cat-badge.cat-BRAND { background: #f5f3ff; color: #7c3aed; }
@@ -681,6 +684,32 @@ body[data-view="work"] .steps { display: flex; }
 .finding:last-child { border-bottom: 0; }
 .finding:hover { background: #fbfdff; }
 .finding.excluded { opacity: 0.48; background: #fafafa; }
+.finding.confidence-medium { background: linear-gradient(90deg, rgba(255, 247, 237, .72), rgba(255, 255, 255, 0) 82%); }
+.finding.confidence-medium:hover { background: #fffaf3; }
+.finding.confidence-medium.excluded { background: #fafafa; }
+.finding-section-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #e7edf4;
+  background: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.finding-section-head b {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.finding-section-head.high { color: #166534; background: #f0fdf4; border-color: #d6f2dd; }
+.finding-section-head.high b { background: #dcfce7; color: #166534; }
+.finding-section-head.medium { color: #9a3412; background: #fff7ed; border-color: #fae4cd; }
+.finding-section-head.medium b { background: #ffedd5; color: #9a3412; }
 .finding input[type="checkbox"] { margin-top: 4px; accent-color: var(--primary); }
 .finding-main { min-width: min(220px, 100%); flex: 1; display: block; }
 .finding-text {
@@ -726,10 +755,47 @@ body[data-view="work"] .steps { display: flex; }
   font-size: 12.3px;
   line-height: 1.5;
   cursor: pointer;
+  position: relative;
 }
 .occurrence-item input { margin-top: 3px; accent-color: var(--primary); }
 .occurrence-item.excluded { opacity: .52; }
-.occurrence-text { min-width: 0; word-break: break-word; }
+.occurrence-item[data-full-context]:hover::after {
+  content: attr(data-full-context);
+  position: absolute;
+  left: 28px;
+  top: calc(100% + 5px);
+  z-index: 60;
+  max-width: min(760px, calc(100% - 28px));
+  padding: 8px 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #f8fbff;
+  color: #1e293b;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, .14);
+  pointer-events: none;
+}
+.occurrence-text {
+  min-width: 0;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: help;
+}
+.occurrence-text .context-hit {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #e8f4fb;
+  color: #0f5f8a;
+  font-weight: 700;
+}
 .cat-badge {
   flex: none;
   min-width: 68px;
@@ -748,6 +814,7 @@ body[data-view="work"] .steps { display: flex; }
 .cat-badge.cat-EMAIL { background: #e6f9fb; color: #0e7490; }
 .cat-badge.cat-ADDRESS { background: #eaf7ec; color: #166534; }
 .cat-badge.cat-AMOUNT { background: #ffeef1; color: #be123c; }
+.cat-badge.cat-CONTRACT { background: #fff7ed; color: #9a3412; }
 .cat-badge.cat-CODE { background: #eef2f7; color: #334155; }
 .cat-badge.cat-CREDITCODE { background: #fdf3e2; color: #92400e; }
 
@@ -1212,6 +1279,7 @@ body[data-view="work"] .steps { display: flex; }
   .chip.cat-EMAIL { background: #083344; color: #a5f3fc; }
   .chip.cat-ADDRESS { background: #052e16; color: #bbf7d0; }
   .chip.cat-AMOUNT { background: #4c0519; color: #fecdd3; }
+  .chip.cat-CONTRACT { background: #431407; color: #fdba74; }
   .chip.cat-CODE { background: #172033; color: #cbd5e1; }
   .chip.cat-CREDITCODE { background: #431407; color: #fdba74; }
   .alert.error { background: #450a0a; color: #fecaca; border-color: #7f1d1d; }
