@@ -54,8 +54,20 @@ def test_v6_percent_and_technical_metric_gates():
     assert categories("接口QPS峰值2,000") == []
     assert categories("下浮率6.0%") == ["AMOUNT"]
     assert categories("报价占控制价比例94.22%") == ["AMOUNT"]
-    assert categories("资产负债率低于40%") == ["AMOUNT"]
+    # v7 叙事门禁：资质门槛表述中的资产负债率不作为金额脱敏
+    assert categories("资产负债率低于40%") == []
     assert categories("合同保证金人民币玖拾伍万元整") == ["AMOUNT"]
+
+
+def test_v7_narrative_and_domain_gates():
+    assert categories("资产负债率低于45%") == []
+    assert categories("占比:6.2%") == ["AMOUNT"]
+    assert categories("黄河路-酒厂路") == ["PUBLIC_PLACE"]
+    assert categories("河阳市公安局交通警察支队") == ["GOV_UNIT"]
+    assert categories("本片区共34个路口") == []
+    assert categories("全市326个灯控路口") == []
+    assert categories("TC-001") == []
+    assert categories("LT-YW-2026-016") == ["CODE"]
 
 
 def test_contract_amount_column_is_separated(tmp_path):
@@ -91,3 +103,69 @@ def test_person_domain_stopwords():
     stopwords = {"乔木", "杜鹃"}
     assert redactor.detect("乔木", domain_stopwords=stopwords) == []
     assert redactor.detect("杜鹃", domain_stopwords=stopwords) == []
+
+
+def test_c2_corroborating_group_is_self_consistent(tmp_path):
+    document = Document()
+    table = document.add_table(rows=2, cols=5)
+    headers = ("项目", "投标报价（元）", "控制价（元）", "下浮率", "占控制价")
+    values = ("云枢运维", "47,600,000", "51,200,000", "7.0%", "93.0%")
+    for column, text in enumerate(headers):
+        table.cell(0, column).text = text
+    for column, text in enumerate(values):
+        table.cell(1, column).text = text
+    path = tmp_path / "price_group.docx"
+    document.save(str(path))
+
+    document = Document(path)
+    amount_modes, _, role_anchors = redactor._table_semantics(document)
+    assert set(role_anchors[key]["role"] for key in role_anchors) >= {
+        "bid_price", "control_price", "ratio_off", "ratio_of_control"
+    }
+
+    result = redactor.redact_document(path, tmp_path / "out", mode="realistic", use_smart=False)
+    mapping_path = result["outputs"]["mapping"]
+    consistency = redactor.check_mapping_consistency(mapping_path)
+    assert consistency["passed"] is True
+    assert consistency["checked_formulae"] >= 2
+
+
+def test_c2_derived_group_is_self_consistent(tmp_path):
+    document = Document()
+    table = document.add_table(rows=3, cols=3)
+    for column, text in enumerate(("成本项", "金额（元）", "占比")):
+        table.cell(0, column).text = text
+    rows = (("人工", "700,000", "70.0%"), ("材料", "300,000", "30.0%"))
+    for row_index, values in enumerate(rows, 1):
+        for column, text in enumerate(values):
+            table.cell(row_index, column).text = text
+    path = tmp_path / "cost_group.docx"
+    document.save(str(path))
+
+    result = redactor.redact_document(path, tmp_path / "out", mode="realistic", use_smart=False)
+    items = {item["original"]: item for item in result["items"]
+             if item["category"] in {"AMOUNT", "RATIO_COST"}}
+    assert items["700,000"]["role"] == "cost_item"
+    assert items["70.0%"]["role"] == "cost_ratio"
+    consistency = redactor.check_mapping_consistency(result["outputs"]["mapping"])
+    assert consistency["passed"] is True
+    assert consistency["checked_formulae"] >= 2
+
+
+def test_v7_table_role_categories(tmp_path):
+    document = Document()
+    table = document.add_table(rows=2, cols=4)
+    headers = ("指标", "资产负债率", "占比", "注册资本（万元）")
+    values = ("情况", "38.6%", "6.2%", "5,000")
+    for column, text in enumerate(headers):
+        table.cell(0, column).text = text
+    for column, text in enumerate(values):
+        table.cell(1, column).text = text
+    path = tmp_path / "finance_metrics.docx"
+    document.save(str(path))
+
+    analysis = redactor.analyze_document(path, use_smart=False)
+    by_cat = {finding["category"]: finding["text"] for finding in analysis.findings}
+    assert by_cat.get("FINANCE_METRIC") == "38.6%"
+    assert by_cat.get("RATIO_COST") == "6.2%"
+    assert by_cat.get("REG_CAPITAL") == "5,000"

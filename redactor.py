@@ -76,6 +76,12 @@ CATEGORIES = {
     "ADDRESS": "地址",
     "AMOUNT": "报价/金额",
     "CONTRACT": "合同额",
+    "RATIO_DERIVED": "报价派生比例",
+    "RATIO_COST": "构成占比",
+    "FINANCE_METRIC": "财务指标",
+    "REG_CAPITAL": "注册资本",
+    "GOV_UNIT": "机关单位",
+    "PUBLIC_PLACE": "路口/公共地名",
     "CODE": "项目代号",
     "CREDITCODE": "信用代码",
     "IDENTITY": "护照/年龄",
@@ -101,6 +107,12 @@ ZH2EN = {
     "地址": "ADDRESS", "住址": "ADDRESS", "住所": "ADDRESS",
     "报价": "AMOUNT", "金额": "AMOUNT", "价格": "AMOUNT", "总价": "AMOUNT",
     "合同额": "CONTRACT", "合同金额": "CONTRACT",
+    "报价派生": "RATIO_DERIVED", "下浮率": "RATIO_DERIVED", "占控制价": "RATIO_DERIVED",
+    "构成占比": "RATIO_COST", "成本占比": "RATIO_COST",
+    "财务指标": "FINANCE_METRIC", "资产负债率": "FINANCE_METRIC", "研发投入占比": "FINANCE_METRIC",
+    "注册资本": "REG_CAPITAL",
+    "机关单位": "GOV_UNIT", "支队": "GOV_UNIT", "大队": "GOV_UNIT", "委员会": "GOV_UNIT",
+    "路口": "PUBLIC_PLACE", "路段": "PUBLIC_PLACE", "公共地名": "PUBLIC_PLACE",
     "代号": "CODE", "编号": "CODE", "项目代号": "CODE", "项目编号": "CODE",
     "项目名称": "PROJECTNAME", "工程名称": "PROJECTNAME",
     "信用代码": "CREDITCODE", "统一社会信用代码": "CREDITCODE",
@@ -359,6 +371,9 @@ class Hit:
     source: str = "规则"
     confidence: str = "high"
     occurrence_key: str = ""
+    role: str | None = None
+    anchor: dict | None = None
+    policy: str | None = None
 
     @property
     def key(self) -> str:
@@ -403,6 +418,8 @@ AMOUNT_NONFINANCE_PAT = re.compile(
     r"编制依据|评分|应急|质控|业绩|服务内容|履约状态")
 PERCENT_AMOUNT_RE = re.compile(
     r"(?<![0-9.%％])(?:[≥≤]?)(?:\d{1,3}(?:\.\d{1,2})?)(?:%|％)(?![0-9%])")
+PERCENT_NARRATIVE_EXEMPT_RE = re.compile(
+    r"(?:低于|不超过|超过|小于|大于|约)\s*[≥≤]?\s*$")
 PERCENT_SENSITIVE_RE = re.compile(
     r"下浮率|占控制价|报价占|控制价|成本占比|研发投入占比|资产负债率|毛利率|利润率")
 PERCENT_EXEMPT_RE = re.compile(
@@ -429,6 +446,15 @@ CERT_RE = re.compile(
     r"(?<![0-9A-Za-z])D[0-9]{8,12}(?![0-9A-Za-z])")
 PROJECT_NAME_RE = re.compile(
     r"(?:项目名称|工程名称|标段名称|项目全称)\s*[:：]\s*([^\s，。；;：:]{2,40})")
+ROAD_SEGMENT_RE = re.compile(
+    r"(?<![\u4e00-\u9fa5A-Za-z0-9])"
+    r"[\u4e00-\u9fa5]{1,12}[-－—][\u4e00-\u9fa5]{1,12}(?:路|大道|街)"
+    r"(?:交叉口|路口|路段|区间)?"
+    r"(?![\u4e00-\u9fa5A-Za-z0-9])")
+GOV_UNIT_RE = re.compile(
+    r"(?<![\u4e00-\u9fa5A-Za-z0-9])"
+    r"[\u4e00-\u9fa5]{2,10}(?:省|市|县|区)?公安局(?:交通警察|交通管理)?(?:支队|大队)"
+    r"(?![\u4e00-\u9fa5A-Za-z0-9])")
 PROJECT_GENERIC = {
     "本项目", "该项目", "本工程", "该工程", "工程项目", "建设项目", "施工项目",
     "招标项目", "投标项目", "采购项目", "工程项目", "上述项目", "本标段", "该标段",
@@ -800,6 +826,15 @@ def find_addresses(text: str) -> list[Hit]:
         ])
         if not _address_ok(value):
             continue
+        if ROAD_SEGMENT_RE.search(value):
+            continue
+        if (re.search(r"(?:共|约|达到|不少于|不超过|超过)\s*\d+\s*(?:个|处|座|条)", value)
+                or re.search(r"(?:全市|全区|全县|片区|区域)\s*\d+\s*(?:个|处|座|条)", value)
+                and re.search(r"路口|灯控|道路|路", value)):
+            continue
+        if (not re.search(r"(?:省|市|区|县|街道|镇|乡|号|弄|单元|室|栋|层|号楼)", value)
+                and re.search(r"(?:路|街|大道|巷|弄|胡同|里)$", value)):
+            continue
         start = m.end() - len(value)
         if start < 0:
             start = m.start()
@@ -807,6 +842,8 @@ def find_addresses(text: str) -> list[Hit]:
     for m in ADDRESS_LABEL_RE.finditer(text):
         value = m.group(1)
         if not _address_ok(value):
+            continue
+        if ROAD_SEGMENT_RE.search(value):
             continue
         if not any(x in value for x in "省市区县街路巷弄号楼栋室层"):
             continue
@@ -901,6 +938,8 @@ def _business_ratio(text: str, start: int, end: int) -> bool:
     if line_end < 0:
         line_end = len(text)
     line = text[max(0, text.rfind("\n", 0, start) + 1):line_end]
+    if PERCENT_NARRATIVE_EXEMPT_RE.search(left):
+        return False
     if PERCENT_SENSITIVE_RE.search(left + right):
         return True
     if PERCENT_EXEMPT_RE.search(left + right):
@@ -1076,7 +1115,8 @@ def detect(
 
     for m in CODE_LABEL_RE.finditer(text):
         value = _trim_code_value(m.group(1))
-        if not value or not re.search(r"\d", value):
+        if (not value or not re.search(r"\d", value)
+                or re.fullmatch(r"TC-\d{3}", value, re.I)):
             continue
         value_start = m.start(1) + m.group(1).find(value)
         add(value_start, value_start + len(value), "CODE", "规则", value, "high")
@@ -1086,7 +1126,8 @@ def detect(
             add(m.start(1), m.end(1), "PROJECTNAME", "规则", value, "high")
     for m in ALNUM_CODE_RE.finditer(text):
         value = m.group()
-        if re.fullmatch(r"ISO\d{4,8}", value, re.I) or re.fullmatch(r"YJ-\d{2}", value, re.I):
+        if (re.fullmatch(r"ISO\d{4,8}", value, re.I) or re.fullmatch(r"YJ-\d{2}", value, re.I)
+                or re.fullmatch(r"TC-\d{3}", value, re.I)):
             continue
         letters = sum(char.isalpha() for char in value)
         numbers = sum(char.isdigit() for char in value)
@@ -1101,6 +1142,11 @@ def detect(
 
     for hit in find_extended_entities(text):
         add(hit.start, hit.end, hit.category, "规则", hit.text)
+
+    for m in ROAD_SEGMENT_RE.finditer(text):
+        add(m.start(), m.end(), "PUBLIC_PLACE", "规则", m.group(), "high")
+    for m in GOV_UNIT_RE.finditer(text):
+        add(m.start(), m.end(), "GOV_UNIT", "规则", m.group(), "high")
 
     for hit in find_addresses(text):
         add(hit.start, hit.end, "ADDRESS", "规则", hit.text)
@@ -1283,6 +1329,8 @@ def star_mask(text: str, cat: str) -> str:
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     if cat == "CONTRACT":
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
+    if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"}:
+        return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     return text[:2] + "****"
 
 
@@ -1328,6 +1376,232 @@ def _fake_uscc(seq: int) -> str:
     return body + uscc_check_digit(body)
 
 
+class GroupBuilder:
+    """按金额语义分组，生成自洽的新值集，而不是反推原值。"""
+
+    G1_ROLES = ("bid_price", "control_price", "ratio_off", "ratio_of_control")
+    G2_ROLES = ("cost_item", "cost_ratio")
+    INDEPENDENT_ROLES = ("contract_amount", "finance_fact")
+
+    @staticmethod
+    def anchor_key(anchor: dict | None) -> str:
+        if not anchor:
+            return ""
+        return f"{anchor.get('table')}:{anchor.get('row')}:{anchor.get('col')}"
+
+    @staticmethod
+    def parse_number(text: str) -> float | None:
+        if not text:
+            return None
+        normalized = (str(text).replace("，", ",").replace("￥", "")
+                      .replace("¥", "").replace(" ", ""))
+        match = re.search(r"-?\d[\d,]*(?:\.\d+)?", normalized)
+        if not match:
+            return None
+        try:
+            return float(match.group().replace(",", ""))
+        except ValueError:
+            return None
+
+    @staticmethod
+    def format_like(text: str, value: float) -> str:
+        source = str(text).strip()
+        percent = "%" in source or "％" in source
+        decimals = len(source.split(".", 1)[1].split("%")[0].split("％")[0]) \
+            if "." in source else 0
+        thousands = "," in source or "，" in source
+        unit = ""
+        for suffix in ("亿元", "万元", "元"):
+            if suffix in source:
+                unit = suffix
+                break
+        if percent:
+            body = f"{value:.{decimals}f}%"
+        elif thousands:
+            body = f"{value:,.{decimals}f}" if decimals else f"{value:,.0f}"
+        else:
+            body = f"{value:.{decimals}f}" if decimals else f"{value:.0f}"
+        return body + unit
+
+    @staticmethod
+    def build(items: list[dict]) -> list[dict]:
+        groups: list[dict] = []
+        used: dict[str, str] = {}
+        for item in items:
+            role = item.get("role")
+            anchor = item.get("anchor")
+            if not role or not anchor:
+                item["group_id"] = None
+                item["policy"] = None
+                continue
+            table = anchor.get("table")
+            row = anchor.get("row")
+            col = anchor.get("col")
+            if role in GroupBuilder.G1_ROLES:
+                kind = "corroborating"
+                group_id = f"grp_price_{table:02d}"
+                policy = "recompute"
+            elif role in GroupBuilder.G2_ROLES:
+                kind = "derived"
+                group_id = f"grp_cost_{table:02d}"
+                policy = "recompute"
+            elif role in GroupBuilder.INDEPENDENT_ROLES:
+                kind = "independent"
+                group_id = f"grp_fact_{table:02d}_{row:02d}_{col:02d}"
+                policy = "keep_independent"
+            else:
+                item["group_id"] = None
+                item["policy"] = None
+                continue
+            if group_id in used and used[group_id] != kind:
+                item["group_id"] = None
+                item["policy"] = "keep_independent"
+                continue
+            used[group_id] = kind
+            item["group_id"] = group_id
+            item["policy"] = policy
+        for group_id, kind in used.items():
+            members = [item for item in items if item.get("group_id") == group_id]
+            if not members:
+                continue
+            groups.append({
+                "group_id": group_id,
+                "kind": kind,
+                "members": [GroupBuilder.anchor_key(m.get("anchor")) for m in members],
+                "formulae": [
+                    "ratio_of_control = bid_price / control_price",
+                    "ratio_off = 1 - ratio_of_control",
+                ] if kind == "corroborating" else [
+                    "cost_ratio = cost_item / sum(cost_items)",
+                ],
+                "anchor_value": None,
+                "policy": members[0].get("policy"),
+            })
+        return groups
+
+    @classmethod
+    def compute_replacements(cls, items: list[dict], groups: list[dict]) -> dict:
+        replacements: dict[str, str] = {}
+        for group in groups:
+            members = [item for item in items if item.get("group_id") == group["group_id"]]
+            if group["kind"] == "corroborating":
+                cls._recompute_corroborating(members, replacements)
+                seed = next((value for value in replacements.values()
+                             if value["role"] == "ratio_off"), None)
+                if seed:
+                    group["anchor_value"] = f"ratio_off={seed['replacement']}"
+            elif group["kind"] == "derived":
+                cls._recompute_derived(members, replacements)
+        return replacements
+
+    @classmethod
+    def _recompute_corroborating(cls, members: list[dict], replacements: dict) -> None:
+        by_role = {}
+        for member in members:
+            by_role.setdefault(member["role"], []).append(member)
+
+        def first(role: str) -> dict | None:
+            return by_role.get(role, [None])[0]
+
+        control = first("control_price")
+        bid = first("bid_price")
+        ratio_off = first("ratio_off")
+        ratio_control = first("ratio_of_control")
+        control_value = cls.parse_number(control["original"]) if control else None
+        bid_value = cls.parse_number(bid["original"]) if bid else None
+        old_ratio = cls.parse_number(ratio_off["original"]) if ratio_off else None
+        if old_ratio is None and ratio_control:
+            roc = cls.parse_number(ratio_control["original"])
+            old_ratio = 100 - roc if roc is not None else None
+        if old_ratio is None:
+            old_ratio = 7.0
+        new_ratio = old_ratio + (1.5 if old_ratio <= 20 else 0.5)
+        new_ratio = min(max(new_ratio, 0.5), 45.0)
+
+        new_control_value = None
+        if control:
+            control["replacement"] = _permute_digits(
+                control["original"], f"price-control:{control['role']}:{control['anchor']}")
+            new_control_value = cls.parse_number(control["replacement"])
+            replacements[cls.anchor_key(control["anchor"])] = {
+                **control, "replacement": control["replacement"]}
+
+        if control and bid and control_value and new_control_value:
+            new_bid_value = new_control_value * (100 - new_ratio) / 100
+            bid["replacement"] = cls.format_like(bid["original"], new_bid_value)
+            replacements[cls.anchor_key(bid["anchor"])] = {**bid, "replacement": bid["replacement"]}
+            if ratio_control:
+                ratio_control["replacement"] = cls.format_like(
+                    ratio_control["original"], new_bid_value / new_control_value * 100)
+                replacements[cls.anchor_key(ratio_control["anchor"])] = {
+                    **ratio_control, "replacement": ratio_control["replacement"]}
+        elif bid:
+            bid["replacement"] = _permute_digits(
+                bid["original"], f"price-bid:{bid['role']}:{bid['anchor']}")
+            new_bid_value = cls.parse_number(bid["replacement"])
+            replacements[cls.anchor_key(bid["anchor"])] = {**bid, "replacement": bid["replacement"]}
+            if control and ratio_control and new_bid_value and control_value:
+                ratio_control["replacement"] = cls.format_like(
+                    ratio_control["original"], new_bid_value / control_value * 100)
+                replacements[cls.anchor_key(ratio_control["anchor"])] = {
+                    **ratio_control, "replacement": ratio_control["replacement"]}
+
+        if ratio_off:
+            ratio_off["replacement"] = cls.format_like(ratio_off["original"], new_ratio)
+            replacements[cls.anchor_key(ratio_off["anchor"])] = {
+                **ratio_off, "replacement": ratio_off["replacement"]}
+        for role in ("control_price", "bid_price", "ratio_off", "ratio_of_control"):
+            for member in by_role.get(role, []):
+                replacements[cls.anchor_key(member["anchor"])] = {
+                    **member, "replacement": member.get("replacement")}
+        group_anchor = next((r for r in replacements.values() if r["role"] == "ratio_off"), None)
+        if group_anchor:
+            group_anchor["anchor_value"] = f"ratio_off={group_anchor['replacement']}"
+
+    @classmethod
+    def _recompute_derived(cls, members: list[dict], replacements: dict) -> None:
+        amounts = [item for item in members if item["role"] == "cost_item"]
+        ratios = [item for item in members if item["role"] == "cost_ratio"]
+        ratio_by_row = {}
+        for ratio in ratios:
+            value = cls.parse_number(ratio["original"])
+            if value is not None:
+                ratio_by_row[ratio["anchor"].get("row")] = value
+        active_amounts = [
+            item for item in amounts
+            if (not ratio_by_row
+                or (ratio_by_row.get(item["anchor"].get("row")) or 0) < 99.5)
+            and not re.search(
+                r"合计|小计|总计|1\+2\+3\+4",
+                str(item["anchor"].get("row_label", "")),
+            )
+        ]
+        if not active_amounts:
+            return
+        factor = 1.03
+        new_values = []
+        for amount in active_amounts:
+            old_value = cls.parse_number(amount["original"]) or 0
+            new_value = old_value * factor
+            new_values.append((amount, new_value))
+        total = sum(value for _item, value in new_values)
+        for amount, new_value in new_values:
+            amount["replacement"] = cls.format_like(amount["original"], new_value)
+            replacements[cls.anchor_key(amount["anchor"])] = {
+                **amount, "replacement": amount["replacement"]}
+            ratio = ratio_by_row.get(amount["anchor"].get("row"))
+            ratio_item = next((item for item in ratios
+                               if item["anchor"].get("row") == amount["anchor"].get("row")), None)
+            if ratio_item:
+                percent = new_value / total * 100 if total else 0
+                ratio_item["replacement"] = cls.format_like(ratio_item["original"], percent)
+                replacements[cls.anchor_key(ratio_item["anchor"])] = {
+                    **ratio_item, "replacement": ratio_item["replacement"]}
+        for ratio in ratios:
+            replacements.setdefault(cls.anchor_key(ratio["anchor"]), {
+                **ratio, "replacement": ratio.get("replacement")})
+
+
 class ReplacementFactory:
     def __init__(self, mode: str, strategies: dict[str, str], source_text: str):
         self.mode = mode if mode in MODE_CN else "placeholder"
@@ -1338,6 +1612,15 @@ class ReplacementFactory:
         self._item_index: dict[tuple[str, str, str], dict] = {}
         self.counters: dict[str, int] = defaultdict(int)
         self.used: set[str] = set()
+        self.group_plan: dict | None = None
+
+    def apply_group_plan(self, plan: dict) -> None:
+        self.group_plan = plan or None
+        for (category, original), replacement in (plan or {}).get("sync_values", {}).items():
+            self.mapping[(category, original)] = replacement
+            if category in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"}:
+                self.mapping.setdefault(("AMOUNT", original), replacement)
+            self.used.add(replacement)
 
     def _strategy(self, cat: str) -> str:
         return self.strategies.get(cat, "fake")
@@ -1376,15 +1659,31 @@ class ReplacementFactory:
             if any(c in text for c in "零壹贰叁肆伍陆柒捌玖"):
                 return "".join(CN_DIGIT_MAP.get(c, c) for c in text)
             return _permute_digits(text, seed)
+        if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"}:
+            return _permute_digits(text, seed)
         if cat == "CODE":
             if re.search(r"[\u4e00-\u9fa5]", text):
                 return self._placeholder(cat)
             return _permute_code(text, seed)
         return f"【{CAT_CN.get(cat, '敏感')}{tag_letter(n - 1)}】"
 
-    def get(self, cat: str, text: str, confidence: str = "high") -> str:
+    def get(self, cat: str, text: str, confidence: str = "high",
+            hit: Hit | dict | None = None) -> str:
         strat = self._strategy(cat)
-        key = (cat, text, strat)
+        role = getattr(hit, "role", None) if hit is not None else None
+        anchor = getattr(hit, "anchor", None) if hit is not None else None
+        policy = getattr(hit, "policy", None) if hit is not None else None
+        if isinstance(hit, dict):
+            role = hit.get("role")
+            anchor = hit.get("anchor")
+            policy = hit.get("policy")
+        anchor_key = GroupBuilder.anchor_key(anchor) if anchor else ""
+        planned = None
+        if self.group_plan and anchor_key:
+            planned = self.group_plan.get("anchors", {}).get(anchor_key)
+        group_id = planned.get("group_id") if planned else None
+        item_policy = planned.get("policy") if planned else policy
+        key = (cat, text, strat, group_id or "", anchor_key)
         item = self._item_index.get(key)
         if item is None:
             if strat == "star":
@@ -1411,11 +1710,19 @@ class ReplacementFactory:
                 "strategy_cn": STRATEGY_CN.get(strat, strat),
                 "reversible": strat == "fake",
                 "confidence": confidence,
+                "role": role,
+                "group_id": group_id,
+                "anchor": dict(anchor) if anchor else None,
+                "policy": item_policy,
                 "count": 0,
             }
             self.items.append(item)
             self._item_index[key] = item
         item["count"] += 1
+        if planned and item["reversible"] and planned.get("replacement"):
+            item["replacement"] = planned["replacement"]
+            self.mapping[(cat, text)] = planned["replacement"]
+            self.used.add(planned["replacement"])
         return item["replacement"]
 
     def _make_fake(self, cat: str, text: str) -> str:
@@ -1487,17 +1794,23 @@ def _table_contexts(doc) -> dict[str, str]:
     return contexts
 
 
-def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int, str]]]]:
+def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int, str]]], dict[str, dict]]:
     """按表格列语义分类金额，并从业绩列提取项目名称。"""
     amount_modes: dict[str, str] = {}
     project_spans: dict[str, list[tuple[int, int, str]]] = {}
-    for tbl_element in doc.element.body.iter(qn("w:tbl")):
+    role_anchors: dict[str, dict] = {}
+    for table_index, tbl_element in enumerate(doc.element.body.iter(qn("w:tbl"))):
         table = Table(tbl_element, doc)
         rows = table.rows
         if not rows:
             continue
         headers = [paragraph_text(cell.paragraphs[0]).strip() if cell.paragraphs else cell.text.strip()
                    for cell in rows[0].cells]
+        ratio_columns = {
+            index for index, header in enumerate(headers)
+            if re.search(r"占比|比例", header)
+            and not re.search(r"资产负债率|研发投入占比", header)
+        }
         project_columns = [
             index for index, header in enumerate(headers)
             if any(keyword in header for keyword in ("业绩", "项目名称", "服务项目", "同类项目"))
@@ -1509,6 +1822,7 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                           for cell in row.cells]
             row_label = next((text for text in cell_texts if text), "")
             table_text = "｜".join(headers + [row_label])
+            row_text = "｜".join(cell_texts)
             if AMOUNT_FINANCE_PAT.search(table_text) and not AMOUNT_NONFINANCE_PAT.search(table_text):
                 mode = "include"
             elif AMOUNT_NONFINANCE_PAT.search(table_text):
@@ -1526,6 +1840,61 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                         mode = "include"
                 for para in cell.paragraphs:
                     amount_modes[_paragraph_location_key(para)] = mode
+                    role = None
+                    if mode == "contract":
+                        role = "contract_amount"
+                    elif mode == "include":
+                        row_semantics = column_index > 0 and (
+                            re.search(r"下浮率|占控制价|报价占|资产负债率|研发投入占比|占比|比例", row_label)
+                        )
+                        if row_semantics and re.search(r"下浮率", row_label):
+                            role = "ratio_off"
+                        elif row_semantics and re.search(r"占控制价|报价占", row_label):
+                            role = "ratio_of_control"
+                        elif row_semantics and re.search(r"资产负债率|研发投入占比", row_label):
+                            role = "finance_fact"
+                        elif row_semantics and re.search(r"占比|比例", row_label) and not re.search(
+                                r"合计|小计|总计|总报价", row_label):
+                            role = "cost_ratio"
+                        subtotal_row = bool(re.search(
+                            r"合计|小计|总计|总报价|税前造价小计|1\+2\+3\+4|5\+6",
+                            row_text))
+                        if subtotal_row:
+                            role = "finance_fact"
+                        elif not role and re.search(r"下浮率", header):
+                            role = "ratio_off"
+                        elif not role and re.search(r"占控制价|报价占", header):
+                            role = "ratio_of_control"
+                        elif not role and re.search(r"资产负债率|研发投入占比", header):
+                            role = "finance_fact"
+                        elif not role and re.search(r"占比|比例", header):
+                            role = "cost_ratio"
+                        elif not role and re.search(r"控制价|限价", header):
+                            role = "control_price"
+                        elif not role and re.search(r"投标报价|报价|中标价|成交价", header):
+                            role = "bid_price"
+                        elif not role and re.search(r"注册资本", header):
+                            role = "reg_capital"
+                        elif not role and ratio_columns and re.search(
+                                r"金额|费用|合计|单价|总价|成本|注册资本|营业收入|净利润|服务费|含税",
+                                header):
+                            role = "cost_item"
+                        elif not role:
+                            role = "finance_fact"
+                    if role:
+                        role_anchors[_paragraph_location_key(para)] = {
+                            "role": role,
+                            "anchor": {
+                                "table": table_index,
+                                "row": row_index,
+                                "col": column_index,
+                                "header": header,
+                                "row_label": row_text,
+                            },
+                            "original": paragraph_text(para),
+                            "policy": "keep_independent" if role in {
+                                "contract_amount", "finance_fact"} else "recompute",
+                        }
                 for column_index in project_columns:
                     if column_index >= len(row.cells):
                         continue
@@ -1544,7 +1913,42 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                         spans = project_spans.setdefault(key, [])
                         if span not in spans:
                             spans.append(span)
-    return amount_modes, project_spans
+    return amount_modes, project_spans, role_anchors
+
+
+ROLE_CATEGORY = {
+    "ratio_off": "RATIO_DERIVED",
+    "ratio_of_control": "RATIO_DERIVED",
+    "cost_ratio": "RATIO_COST",
+    "finance_fact": "FINANCE_METRIC",
+    "reg_capital": "REG_CAPITAL",
+    "contract_amount": "CONTRACT",
+    "bid_price": "AMOUNT",
+    "control_price": "AMOUNT",
+    "cost_item": "AMOUNT",
+}
+
+
+def _role_category(role: str | None) -> str:
+    return ROLE_CATEGORY.get(role or "", "AMOUNT")
+
+
+def _table_group_plan(role_anchors: dict[str, dict]) -> dict:
+    """把表格语义命中汇总成替换计划；识别结果只按锚点消费该计划。"""
+    items = [
+        {"role": spec["role"], "anchor": dict(spec["anchor"]),
+         "original": spec["original"], "category": _role_category(spec["role"])}
+        for spec in role_anchors.values()
+    ]
+    groups = GroupBuilder.build(items)
+    replacement_map = GroupBuilder.compute_replacements(items, groups)
+    anchors = {key: value for key, value in replacement_map.items()}
+    sync_values = {
+        (value["category"], value["original"]): value["replacement"]
+        for value in replacement_map.values()
+        if value.get("replacement")
+    }
+    return {"groups": groups, "anchors": anchors, "sync_values": sync_values}
 
 
 def _apply_table_semantics(
@@ -1552,6 +1956,7 @@ def _apply_table_semantics(
     text: str,
     amount_mode: str | None = None,
     project_spans: list[tuple[int, int, str]] | None = None,
+    role_anchor: dict | None = None,
 ) -> list[Hit]:
     hits = list(hits)
     if amount_mode == "exclude":
@@ -1562,6 +1967,21 @@ def _apply_table_semantics(
             if hit.category == "AMOUNT" else hit
             for hit in hits
         ]
+    if role_anchor:
+        hits = [
+            Hit(hit.start, hit.end, hit.category, hit.text, hit.source, hit.confidence,
+                hit.occurrence_key, role_anchor["role"],
+                dict(role_anchor["anchor"]), role_anchor["policy"])
+            if hit.category in {"AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST",
+                                "FINANCE_METRIC", "REG_CAPITAL"} else hit
+            for hit in hits
+        ]
+    hits = [
+        Hit(hit.start, hit.end, _role_category(hit.role), hit.text, hit.source,
+            hit.confidence, hit.occurrence_key, hit.role, hit.anchor, hit.policy)
+        if hit.role else hit
+        for hit in hits
+    ]
 
     for start, end, value in project_spans or []:
         if start < 0 or end > len(text) or text[start:end] != value:
@@ -1571,12 +1991,22 @@ def _apply_table_semantics(
 
     if amount_mode == "include":
         covered = [(hit.start, hit.end) for hit in hits]
+        role = role_anchor.get("role") if role_anchor else None
+        anchor = dict(role_anchor.get("anchor")) if role_anchor else None
+        policy = role_anchor.get("policy") if role_anchor else None
         for match in PERCENT_AMOUNT_RE.finditer(text):
             if any(match.start() < e and match.end() > s for s, e in covered):
                 continue
-            if not _business_ratio(text, match.start(), match.end()):
+            if not (_business_ratio(text, match.start(), match.end())
+                    or role in {"ratio_off", "ratio_of_control", "cost_ratio", "finance_fact"}):
                 continue
-            hits.append(Hit(match.start(), match.end(), "AMOUNT", match.group(), "表格", "medium"))
+            if role and role not in {"ratio_off", "ratio_of_control", "cost_ratio", "finance_fact"}:
+                header = anchor.get("header", "") if anchor else ""
+                if re.search(r"占比|比例", header):
+                    role = "cost_ratio"
+            hits.append(Hit(match.start(), match.end(), _role_category(role),
+                            match.group(), "表格", "medium",
+                            "", role, anchor, policy))
     return sorted(hits, key=lambda hit: hit.start)
 
 
@@ -1640,7 +2070,7 @@ def _collect_docx(doc, vocab, whitelist, use_smart) -> tuple[list[tuple[Paragrap
     domain_stopwords = _domain_stopwords(stopword_texts)
     person_table_spans = _table_person_candidates(doc)
     table_contexts = _table_contexts(doc)
-    amount_modes, table_project_spans = _table_semantics(doc)
+    amount_modes, table_project_spans, role_anchors = _table_semantics(doc)
     for record_index, para in enumerate(iter_paragraphs(doc)):
         text = paragraph_text(para)
         if not text.strip():
@@ -1658,6 +2088,7 @@ def _collect_docx(doc, vocab, whitelist, use_smart) -> tuple[list[tuple[Paragrap
             text,
             amount_modes.get(paragraph_key),
             table_project_spans.get(paragraph_key),
+            role_anchors.get(paragraph_key),
         )
         hits = _assign_occurrence_keys(
             hits,
@@ -2087,7 +2518,8 @@ def build_preview_document(
                    style_segments: Optional[list[dict]] = None,
                    block_style: Optional[dict] = None,
                    amount_mode: Optional[str] = None,
-                   project_spans: Optional[list[tuple[int, int, str]]] = None) -> dict:
+                   project_spans: Optional[list[tuple[int, int, str]]] = None,
+                   role_anchor: Optional[dict] = None) -> dict:
         nonlocal occurrences
         hits = _merge_person_table_hits(
             detect(text, vocab_all, whitelist_all, use_smart=use_smart,
@@ -2095,7 +2527,7 @@ def build_preview_document(
             text,
             table_spans,
         )
-        hits = _apply_table_semantics(hits, text, amount_mode, project_spans)
+        hits = _apply_table_semantics(hits, text, amount_mode, project_spans, role_anchor)
         if record_index is not None:
             _assign_occurrence_keys(hits, text, record_index)
         elif paragraph_entries:
@@ -2116,7 +2548,7 @@ def build_preview_document(
             plain, _ = _preview_segments(text, [], [], style_segments)
             return {**meta, "original": text, "redacted": text, "changed": False,
                     "original_parts": plain, "redacted_parts": plain}
-        replacements = [factory.get(h.category, h.text) for h in hits]
+        replacements = [factory.get(h.category, h.text, hit=h) for h in hits]
         orig_parts, red_parts = _preview_segments(text, hits, replacements, style_segments)
         occurrences += len(hits)
         return {
@@ -2167,7 +2599,8 @@ def build_preview_document(
                     table_spans=cell_table_spans,
                     style_segments=cell_segments, block_style=_cell_style(cell),
                     amount_mode=amount_modes.get(_paragraph_location_key(para)),
-                    project_spans=table_project_spans.get(_paragraph_location_key(para)))
+                    project_spans=table_project_spans.get(_paragraph_location_key(para)),
+                    role_anchor=role_anchors.get(_paragraph_location_key(para)))
                 if cell_block["changed"]:
                     changed = True
                 cells.append({
@@ -2187,9 +2620,10 @@ def build_preview_document(
         doc = Document(str(src))
         occurrence_indices = _docx_occurrence_indices(doc)
         person_table_spans = _table_person_candidates(doc)
-        amount_modes, table_project_spans = _table_semantics(doc)
+        amount_modes, table_project_spans, role_anchors = _table_semantics(doc)
         source_text = "\n".join(paragraph_text(p) for p in iter_paragraphs(doc))
         factory = ReplacementFactory(mode, strategies, source_text)
+        factory.apply_group_plan(_table_group_plan(role_anchors))
         for child in doc.element.body.iterchildren():
             if child.tag == qn("w:p"):
                 para = Paragraph(child, doc)
@@ -2320,7 +2754,7 @@ def decrypt_payload(container: dict, password: str) -> dict:
     return json.loads(raw.decode("utf-8"))
 
 
-def load_mapping_data(path: Path, password: str | None = None) -> list[dict]:
+def load_mapping_object(path: Path, password: str | None = None) -> dict:
     obj = json.loads(Path(path).read_text(encoding="utf-8"))
     if isinstance(obj, dict) and "data" in obj:
         if not HAS_CRYPTO:
@@ -2329,15 +2763,90 @@ def load_mapping_data(path: Path, password: str | None = None) -> list[dict]:
             raise ValueError("该映射文件已加密，请输入口令")
         obj = decrypt_payload(obj, password)
     if isinstance(obj, dict) and "items" in obj:
-        return list(obj["items"])
+        return obj
     if isinstance(obj, dict):
         # 兼容旧版扁平映射 {原文: 占位符}
-        return [
-            {"category": "COMPANY", "original": k, "replacement": v,
-             "strategy": "fake", "reversible": True}
-            for k, v in obj.items()
-        ]
+        return {
+            "items": [
+                {"category": "COMPANY", "original": k, "replacement": v,
+                 "strategy": "fake", "reversible": True}
+                for k, v in obj.items()
+            ],
+        }
     raise ValueError("映射文件格式无法识别")
+
+
+def load_mapping_data(path: Path, password: str | None = None) -> list[dict]:
+    return list(load_mapping_object(path, password)["items"])
+
+
+def check_mapping_consistency(mapping_path: Path, password: str | None = None,
+                              redacted_path: Path | None = None) -> dict:
+    """校验 v2 映射中 G1/G2 组的替换值公式；独立财务事实只告警。"""
+    obj = load_mapping_object(mapping_path, password)
+    items = obj.get("items", [])
+    groups = obj.get("groups", [])
+    failures: list[dict] = []
+    warnings: list[str] = []
+    checked = 0
+    output_values: dict[str, str] = {}
+    if redacted_path:
+        _, _, output_roles = _table_semantics(Document(str(redacted_path)))
+        for spec in output_roles.values():
+            output_values[GroupBuilder.anchor_key(spec["anchor"])] = spec["original"]
+
+    def tolerance(text: str) -> float:
+        source = str(text)
+        decimals = len(source.split(".", 1)[1].split("%")[0].split("％")[0]) \
+            if "." in source else 0
+        return max(0.01, 0.5 * (10 ** -decimals))
+    for group in groups:
+        policy = group.get("policy")
+        if policy == "keep_independent":
+            warnings.append(f"独立事实组 {group.get('group_id')} 仅告警，不自动修正")
+            continue
+        member_ids = set(group.get("members", []))
+        members = []
+        for item in items:
+            anchor = item.get("anchor")
+            if anchor and GroupBuilder.anchor_key(anchor) in member_ids:
+                members.append(item)
+        if output_values:
+            for member in members:
+                output_value = output_values.get(GroupBuilder.anchor_key(member.get("anchor")))
+                if output_value:
+                    member["replacement"] = output_value
+        if group.get("kind") == "corroborating":
+            by_role = {item.get("role"): item for item in members}
+            bid = GroupBuilder.parse_number(by_role.get("bid_price", {}).get("replacement", ""))
+            control = GroupBuilder.parse_number(by_role.get("control_price", {}).get("replacement", ""))
+            ratio_control = GroupBuilder.parse_number(by_role.get("ratio_of_control", {}).get("replacement", ""))
+            ratio_off = GroupBuilder.parse_number(by_role.get("ratio_off", {}).get("replacement", ""))
+            if None not in {bid, control, ratio_control} and control:
+                checked += 1
+                expected = bid / control * 100
+                if abs(expected - ratio_control) > tolerance(by_role.get("ratio_of_control", {}).get("replacement", "")):
+                    failures.append({"group_id": group.get("group_id"), "formula": "ratio_of_control", "expected": expected, "actual": ratio_control})
+            if None not in {ratio_control, ratio_off}:
+                checked += 1
+                expected = 100 - ratio_control
+                if abs(expected - ratio_off) > tolerance(by_role.get("ratio_off", {}).get("replacement", "")):
+                    failures.append({"group_id": group.get("group_id"), "formula": "ratio_off", "expected": expected, "actual": ratio_off})
+        elif group.get("kind") == "derived":
+            amounts = {item["anchor"].get("row"): GroupBuilder.parse_number(item.get("replacement", ""))
+                       for item in members if item.get("role") == "cost_item"}
+            ratio_items = [item for item in members if item.get("role") == "cost_ratio"]
+            total = sum(value or 0 for value in amounts.values())
+            for item in ratio_items:
+                value = GroupBuilder.parse_number(item.get("replacement", ""))
+                amount = amounts.get(item.get("anchor", {}).get("row"))
+                if value is None or amount is None or not total:
+                    continue
+                checked += 1
+                expected = amount / total * 100
+                if abs(expected - value) > tolerance(item.get("replacement", "")):
+                    failures.append({"group_id": group.get("group_id"), "formula": "cost_ratio", "expected": expected, "actual": value})
+    return {"passed": not failures, "checked_groups": len(groups), "checked_formulae": checked, "failures": failures, "warnings": warnings}
 
 
 # =====================================================================
@@ -2487,8 +2996,10 @@ def redact_document(
     if suffix == ".docx":
         doc = Document(str(src))
         records, analysis = _collect_docx(doc, vocab_all, whitelist_all, use_smart)
+        _, _, role_anchors = _table_semantics(doc)
         source_text = "\n".join(text for _p, text, _h in records)
         factory = ReplacementFactory(mode, strategies, source_text)
+        factory.apply_group_plan(_table_group_plan(role_anchors))
         excluded_values: list[str] = []
         for para, text, hits in records:
             active = []
@@ -2506,8 +3017,10 @@ def redact_document(
             runs_text = [r.text for r in iter_runs(para)]
             plan_hits = []
             for hit in active:
-                repl = factory.get(hit.category, hit.text, hit.confidence)
-                plan_hits.append(Hit(hit.start, hit.end, hit.category, hit.text, hit.source))
+                repl = factory.get(hit.category, hit.text, hit.confidence, hit=hit)
+                plan_hits.append(Hit(hit.start, hit.end, hit.category, hit.text, hit.source,
+                                     hit.confidence, hit.occurrence_key, hit.role,
+                                     hit.anchor, hit.policy))
                 # 用工厂结果覆盖替换文本
                 setattr(plan_hits[-1], "_repl", repl)
             plan = []
@@ -2562,6 +3075,7 @@ def redact_document(
         "source": src.name,
         "mode": mode,
         "items": [i for i in items if i["reversible"]],
+        "groups": GroupBuilder.build(items),
     }
     report = _build_report(src, mode, strategies, items, warnings,
                            {"redacted": out_file, "mapping": out_dir}, time.time() - t0,

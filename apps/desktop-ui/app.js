@@ -17,12 +17,14 @@
     redacting: false,
     restoring: false,
     selectedExportIds: {},
-    feedbackUploadSelection: {}
+    feedbackUploadSelection: {},
+    categoryNavIndex: {}
   };
 
   var CATEGORY_ORDER = [
     "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK",
-    "EMAIL", "ADDRESS", "AMOUNT", "CONTRACT", "CODE", "CREDITCODE",
+    "EMAIL", "ADDRESS", "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST",
+    "FINANCE_METRIC", "REG_CAPITAL", "GOV_UNIT", "PUBLIC_PLACE", "CODE", "CREDITCODE",
     "IDENTITY", "CONTACT", "ORGCODE", "DOCNO", "FINANCE", "CERT", "PROJECTNAME",
     "VEHICLE", "DATE", "BRAND"
   ];
@@ -37,6 +39,12 @@
     { key: "ADDRESS", cn: "地址" },
     { key: "AMOUNT", cn: "报价/金额" },
     { key: "CONTRACT", cn: "合同额" },
+    { key: "RATIO_DERIVED", cn: "报价派生比例" },
+    { key: "RATIO_COST", cn: "构成占比" },
+    { key: "FINANCE_METRIC", cn: "财务指标" },
+    { key: "REG_CAPITAL", cn: "注册资本" },
+    { key: "GOV_UNIT", cn: "机关单位" },
+    { key: "PUBLIC_PLACE", cn: "路口/公共地名" },
     { key: "CODE", cn: "项目代号" },
     { key: "CREDITCODE", cn: "信用代码" },
     { key: "IDENTITY", cn: "护照/年龄" },
@@ -466,6 +474,8 @@
     var categoryNames = {
       COMPANY: "公司", PERSON: "人名", PHONE: "电话", IDCARD: "身份证",
       BANK: "银行卡", EMAIL: "邮箱", ADDRESS: "地址", AMOUNT: "报价", CONTRACT: "合同额",
+      RATIO_DERIVED: "报价派生比例", RATIO_COST: "构成占比", FINANCE_METRIC: "财务指标",
+      REG_CAPITAL: "注册资本", GOV_UNIT: "机关单位", PUBLIC_PLACE: "路口",
       CODE: "代号", CREDITCODE: "信用代码", IDENTITY: "护照",
       CONTACT: "邮编", ORGCODE: "机构代码", DOCNO: "案号", FINANCE: "证券",
       CERT: "证照编号", PROJECTNAME: "项目名称",
@@ -728,7 +738,7 @@
       chip.dataset.category = cat.key;
       chip.tabIndex = 0;
       chip.setAttribute("role", "button");
-      chip.title = "点击定位到该类别";
+      chip.title = "点击定位到该类别，再次点击定位到下一处";
       var mediumText = cat.medium_confidence ? " · 中置信 " + cat.medium_confidence + " 处" : "";
       chip.innerHTML = "<span>" + cat.cn + "</span><b>" + cat.entities + "</b><span>个 · " + cat.occurrences +
         " 处 · 高置信 " + (cat.high_confidence || 0) + " 处" + mediumText + "</span>";
@@ -738,6 +748,7 @@
 
   function renderReview(data) {
     state.analysis = data;
+    state.categoryNavIndex = {};
     renderReviewSummary();
     renderFindings();
     $("findingsList").scrollTop = 0;
@@ -887,7 +898,7 @@
         option.value = opt.value; option.textContent = opt.label;
         select.appendChild(option);
       });
-      select.value = "star";
+      select.value = cat.key === "PUBLIC_PLACE" ? "none" : "star";
       select.addEventListener("change", function () {
         var quick = $("quickStrategy");
         if (quick) quick.value = "";
@@ -1611,9 +1622,13 @@
     $("summaryChips").addEventListener("click", function (event) {
       var chip = event.target.closest(".chip");
       if (!chip || !chip.dataset.category) return;
-      var row = $("findingsList").querySelector('.finding[data-category="' + chip.dataset.category + '"]');
-      if (!row) return;
+      var rows = qsa('.finding[data-category="' + chip.dataset.category + '"]');
+      if (!rows.length) return;
       var list = $("findingsList");
+      var previousIndex = state.categoryNavIndex[chip.dataset.category];
+      var index = (typeof previousIndex === "number" ? previousIndex + 1 : 0) % rows.length;
+      state.categoryNavIndex[chip.dataset.category] = index;
+      var row = rows[index];
       var target = row.querySelector(".cat-badge") || row;
       var offset = target.getBoundingClientRect().top - list.getBoundingClientRect().top - 44;
       state.chipNavigation = true;

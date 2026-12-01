@@ -314,6 +314,10 @@ def main() -> None:
     parser.add_argument("--min-golden-person-f1", type=float, default=0.85)
     parser.add_argument("--min-golden-company-f1", type=float, default=0.90)
     parser.add_argument("--min-golden-address-f1", type=float, default=0.85)
+    parser.add_argument("--check-consistency", action="store_true")
+    parser.add_argument("--mapping", type=Path)
+    parser.add_argument("--mapping-password", default=None)
+    parser.add_argument("--redacted", type=Path)
     args = parser.parse_args()
 
     try:
@@ -339,6 +343,14 @@ def main() -> None:
     structured = evaluate_structured()
     regression = run_regression()
     recall_gate = evaluate_recall_gate()
+    consistency = {"enabled": bool(args.check_consistency), "passed": True, "checked_formulae": 0, "failures": [], "warnings": []}
+    if args.check_consistency:
+        if not args.mapping:
+            consistency.update({"passed": False, "failures": [{"error": "启用 --check-consistency 时必须提供 --mapping"}]})
+        else:
+            consistency = redactor.check_mapping_consistency(
+                args.mapping, args.mapping_password, args.redacted)
+            consistency["enabled"] = True
 
     checks = [
         {
@@ -401,6 +413,11 @@ def main() -> None:
             "passed": recall_gate["passed"],
             "detail": "未配置" if not recall_gate["enabled"] else f"缺失 {len(recall_gate['missing'])} 项",
         },
+        {
+            "name": "替换一致性",
+            "passed": consistency["passed"],
+            "detail": "未启用" if not consistency["enabled"] else f"公式 {consistency['checked_formulae']} 条，失败 {len(consistency['failures'])} 条",
+        },
     ]
     report = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -425,6 +442,7 @@ def main() -> None:
         "structured": structured,
         "regression": regression,
         "recall_gate": recall_gate,
+        "consistency": consistency,
         "checks": checks,
         "passed": all(check["passed"] for check in checks),
     }
