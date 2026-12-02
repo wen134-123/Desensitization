@@ -25,6 +25,7 @@
     "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK",
     "EMAIL", "ADDRESS", "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST",
     "FINANCE_METRIC", "REG_CAPITAL", "GOV_UNIT", "PUBLIC_PLACE", "CODE", "CREDITCODE",
+    "AMOUNT_DEPOSIT", "MATERIAL_SPEC",
     "IDENTITY", "CONTACT", "ORGCODE", "DOCNO", "FINANCE", "CERT", "PROJECTNAME",
     "VEHICLE", "DATE", "BRAND"
   ];
@@ -43,6 +44,8 @@
     { key: "RATIO_COST", cn: "构成占比" },
     { key: "FINANCE_METRIC", cn: "财务指标" },
     { key: "REG_CAPITAL", cn: "注册资本" },
+    { key: "AMOUNT_DEPOSIT", cn: "保证金" },
+    { key: "MATERIAL_SPEC", cn: "材料规格" },
     { key: "GOV_UNIT", cn: "机关单位" },
     { key: "PUBLIC_PLACE", cn: "路口/公共地名" },
     { key: "CODE", cn: "项目代号" },
@@ -57,6 +60,21 @@
     { key: "VEHICLE", cn: "车辆标识" },
     { key: "DATE", cn: "日期" },
     { key: "BRAND", cn: "产品/品牌" }
+  ];
+
+  var CATEGORY_GROUPS = [
+    { id: "personal", label: "个人隐私", collapsed: false,
+      keys: ["PERSON", "PHONE", "IDCARD", "BANK", "EMAIL", "ADDRESS", "IDENTITY"] },
+    { id: "org", label: "机构实体", collapsed: false,
+      keys: ["COMPANY", "GOV_UNIT", "CREDITCODE"] },
+    { id: "finance", label: "财务报价", collapsed: false,
+      keys: ["AMOUNT", "CONTRACT", "AMOUNT_DEPOSIT", "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"] },
+    { id: "project", label: "项目信息", collapsed: false,
+      keys: ["PROJECTNAME", "CODE", "DOCNO"] },
+    { id: "advanced", label: "高级扩展", collapsed: true,
+      keys: ["MATERIAL_SPEC", "CONTACT", "ORGCODE", "CERT", "FINANCE", "VEHICLE", "BRAND"] },
+    { id: "public", label: "公开信息", collapsed: true,
+      keys: ["PUBLIC_PLACE", "DATE"] }
   ];
 
   var STRATEGY_OPTIONS = [
@@ -886,31 +904,47 @@
 
   function renderStrategies(categories) {
     var wrap = $("strategiesList"); wrap.innerHTML = "";
-    var cats = (categories || []).slice().sort(function (a, b) { return CATEGORY_ORDER.indexOf(a.key) - CATEGORY_ORDER.indexOf(b.key); });
-    cats.forEach(function (cat) {
-      var row = document.createElement("div"); row.className = "strategy-row";
-      var label = document.createElement("label");
-      label.textContent = cat.cn; label.setAttribute("for", "strategy-" + cat.key);
-      var select = document.createElement("select");
-      select.id = "strategy-" + cat.key; select.dataset.category = cat.key;
-      STRATEGY_OPTIONS.forEach(function (opt) {
-        var option = document.createElement("option");
-        option.value = opt.value; option.textContent = opt.label;
-        select.appendChild(option);
+    var catMap = {};
+    (categories || []).forEach(function (cat) { catMap[cat.key] = cat; });
+    CATEGORY_GROUPS.forEach(function (group) {
+      var section = document.createElement("div");
+      section.className = "strategy-group" + (group.collapsed ? " collapsed" : "");
+      section.dataset.group = group.id;
+      var head = document.createElement("button");
+      head.type = "button"; head.className = "strategy-group-head";
+      head.textContent = group.label;
+      head.addEventListener("click", function () {
+        section.classList.toggle("collapsed");
       });
-      select.value = cat.key === "PUBLIC_PLACE" ? "none" : "star";
-      select.addEventListener("change", function () {
-        var quick = $("quickStrategy");
-        if (quick) quick.value = "";
-        updateReviewHint();
-        if (state.analysis) {
-          renderReviewSummary();
-          renderFindings();
-          updateSelectionInfo();
-        }
-        schedulePreview();
+      var body = document.createElement("div");
+      body.className = "strategy-group-body";
+      var groupCats = group.keys.map(function (key) { return catMap[key]; }).filter(Boolean);
+      groupCats.forEach(function (cat) {
+        var row = document.createElement("div"); row.className = "strategy-row";
+        var label = document.createElement("label");
+        label.textContent = cat.cn; label.setAttribute("for", "strategy-" + cat.key);
+        var select = document.createElement("select");
+        select.id = "strategy-" + cat.key; select.dataset.category = cat.key;
+        STRATEGY_OPTIONS.forEach(function (opt) {
+          var option = document.createElement("option");
+          option.value = opt.value; option.textContent = opt.label;
+          select.appendChild(option);
+        });
+        select.value = (cat.key === "PUBLIC_PLACE" || cat.key === "DATE") ? "none" : "star";
+        select.addEventListener("change", function () {
+          var quick = $("quickStrategy");
+          if (quick) quick.value = "";
+          updateReviewHint();
+          if (state.analysis) {
+            renderReviewSummary();
+            renderFindings();
+            updateSelectionInfo();
+          }
+          schedulePreview();
+        });
+        row.appendChild(label); row.appendChild(select); body.appendChild(row);
       });
-      row.appendChild(label); row.appendChild(select); wrap.appendChild(row);
+      section.appendChild(head); section.appendChild(body); wrap.appendChild(section);
     });
     var quick = $("quickStrategy");
     if (quick) quick.value = "";
@@ -1609,7 +1643,10 @@
       updateSelectionInfo(); updateReviewHint(); schedulePreview();
     });
     $("findingsList").addEventListener("scroll", function () {
-      if (state.chipNavigation) return;
+      if (state.chipNavigation) {
+        this.dataset.lastScrollTop = String(this.scrollTop);
+        return;
+      }
       var card = $("reviewCard");
       var previous = parseFloat(this.dataset.lastScrollTop || "0");
       if (this.scrollTop <= 4 || this.scrollTop < previous - 2) {
@@ -1622,19 +1659,32 @@
     $("summaryChips").addEventListener("click", function (event) {
       var chip = event.target.closest(".chip");
       if (!chip || !chip.dataset.category) return;
-      var rows = qsa('.finding[data-category="' + chip.dataset.category + '"]');
+      var highRow = document.querySelector('.finding[data-category="' + chip.dataset.category + '"].confidence-high');
+      var mediumRow = document.querySelector('.finding[data-category="' + chip.dataset.category + '"].confidence-medium');
+      var rows = [];
+      if (highRow) rows.push(highRow);
+      if (mediumRow) rows.push(mediumRow);
       if (!rows.length) return;
       var list = $("findingsList");
+      var card = $("reviewCard");
       var previousIndex = state.categoryNavIndex[chip.dataset.category];
-      var index = (typeof previousIndex === "number" ? previousIndex + 1 : 0) % rows.length;
+      var index = (typeof previousIndex === "number" ? (previousIndex + 1) % rows.length : 0);
       state.categoryNavIndex[chip.dataset.category] = index;
       var row = rows[index];
       var target = row.querySelector(".cat-badge") || row;
       var offset = target.getBoundingClientRect().top - list.getBoundingClientRect().top - 44;
       state.chipNavigation = true;
-      $("reviewCard").classList.remove("scrolled");
+      card.classList.remove("scrolled");
+      list.dataset.lastScrollTop = String(list.scrollTop);
       list.scrollTo({ top: Math.max(0, list.scrollTop + offset), behavior: "smooth" });
-      setTimeout(function () { state.chipNavigation = false; }, 700);
+      var finishNavigation = function () {
+        if (!state.chipNavigation) return;
+        state.chipNavigation = false;
+        list.dataset.lastScrollTop = String(list.scrollTop);
+        card.classList.remove("scrolled");
+      };
+      list.addEventListener("scrollend", finishNavigation, { once: true });
+      setTimeout(finishNavigation, 900);
     });
     $("onlyChanged").addEventListener("change", function () { state.previewPage = 0; if (state.preview) renderPreview(state.preview); });
     qsa("input[name=mode]").forEach(function (radio) { radio.addEventListener("change", schedulePreview); });

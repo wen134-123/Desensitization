@@ -56,7 +56,8 @@ def test_v6_percent_and_technical_metric_gates():
     assert categories("报价占控制价比例94.22%") == ["AMOUNT"]
     # v7 叙事门禁：资质门槛表述中的资产负债率不作为金额脱敏
     assert categories("资产负债率低于40%") == []
-    assert categories("合同保证金人民币玖拾伍万元整") == ["AMOUNT"]
+    # v8 金额细分：保证金归入 AMOUNT_DEPOSIT
+    assert categories("合同保证金人民币玖拾伍万元整") == ["AMOUNT_DEPOSIT"]
 
 
 def test_v7_narrative_and_domain_gates():
@@ -68,6 +69,50 @@ def test_v7_narrative_and_domain_gates():
     assert categories("全市326个灯控路口") == []
     assert categories("TC-001") == []
     assert categories("LT-YW-2026-016") == ["CODE"]
+
+
+def test_v8_material_workorder_and_tender_codes():
+    for value in ("PE100", "HDPE100", "DN400", "Q235", "HRB400", "C30", "M10"):
+        assert categories(value) == []
+    assert categories("管径 DN400 与材料 PE100") == []
+    assert categories("工单编号 LC-004") == []
+    assert categories("用例编号 TC-012") == []
+    assert categories("招标编号 LC-SW-2026-021") == ["CODE"]
+    assert categories("招标编号 HY-JT-2026-036") == ["CODE"]
+
+
+def test_v8_road_person_and_generic_company_gates():
+    assert categories("凤鸣路") == []
+    assert categories("吕梁西街") == []
+    assert categories("城南—夏荷路大学路段") == []
+    assert categories("原厂提供保修") == []
+    assert categories("水厂出厂检测") == []
+
+
+def test_v8_range_and_scale_gates():
+    assert categories("莲塘—龙塘号街区") == []
+    assert categories("全长1,860公里") == []
+    assert categories("受益人口12万人") == []
+    assert categories("新增消防设施350套") == []
+    assert categories("城镇排水管道维护技术规范") == []
+
+
+def test_v8_amount_category_priority(tmp_path):
+    assert categories("合同保证金人民币玖拾伍万元整") == ["AMOUNT_DEPOSIT"]
+    assert categories("保证金 50,000元") == ["AMOUNT_DEPOSIT"]
+
+    document = Document()
+    table = document.add_table(rows=2, cols=3)
+    for column, text in enumerate(("项目", "投标报价（元）", "注册资本（万元）")):
+        table.cell(0, column).text = text
+    for column, text in enumerate(("供水管网", "41,832,000", "5,000")):
+        table.cell(1, column).text = text
+    path = tmp_path / "amount_priority.docx"
+    document.save(str(path))
+    analysis = redactor.analyze_document(path, use_smart=False)
+    by_cat = {finding["category"]: finding["text"] for finding in analysis.findings}
+    assert by_cat.get("AMOUNT") == "41,832,000"
+    assert by_cat.get("REG_CAPITAL") == "5,000"
 
 
 def test_contract_amount_column_is_separated(tmp_path):

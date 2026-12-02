@@ -327,6 +327,26 @@ async def index():
     return FileResponse(WEB_DIR / "index.html")
 
 
+@app.get("/style.css")
+async def style_asset():
+    return FileResponse(WEB_DIR / "style.css", media_type="text/css; charset=utf-8")
+
+
+@app.get("/app.js")
+async def script_asset():
+    return FileResponse(WEB_DIR / "app.js", media_type="text/javascript; charset=utf-8")
+
+
+@app.get("/logo.png")
+async def logo_asset():
+    return FileResponse(WEB_DIR / "logo.png", media_type="image/png")
+
+
+@app.get("/favicon.ico")
+async def favicon_asset():
+    return FileResponse(WEB_DIR / "favicon.ico", media_type="image/x-icon")
+
+
 @app.get("/api/health")
 async def health():
     return {

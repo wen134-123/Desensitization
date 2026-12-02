@@ -80,6 +80,8 @@ CATEGORIES = {
     "RATIO_COST": "构成占比",
     "FINANCE_METRIC": "财务指标",
     "REG_CAPITAL": "注册资本",
+    "AMOUNT_DEPOSIT": "保证金",
+    "MATERIAL_SPEC": "材料规格",
     "GOV_UNIT": "机关单位",
     "PUBLIC_PLACE": "路口/公共地名",
     "CODE": "项目代号",
@@ -111,6 +113,8 @@ ZH2EN = {
     "构成占比": "RATIO_COST", "成本占比": "RATIO_COST",
     "财务指标": "FINANCE_METRIC", "资产负债率": "FINANCE_METRIC", "研发投入占比": "FINANCE_METRIC",
     "注册资本": "REG_CAPITAL",
+    "保证金": "AMOUNT_DEPOSIT",
+    "材料规格": "MATERIAL_SPEC", "材料牌号": "MATERIAL_SPEC", "管径": "MATERIAL_SPEC",
     "机关单位": "GOV_UNIT", "支队": "GOV_UNIT", "大队": "GOV_UNIT", "委员会": "GOV_UNIT",
     "路口": "PUBLIC_PLACE", "路段": "PUBLIC_PLACE", "公共地名": "PUBLIC_PLACE",
     "代号": "CODE", "编号": "CODE", "项目代号": "CODE", "项目编号": "CODE",
@@ -408,7 +412,7 @@ AMOUNT_COMMA_RE = re.compile(
     r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3})+)(?:\.\d{1,2})?(?![\d.,，/%])")
 AMOUNT_NONCURRENCY_UNIT_RE = re.compile(
     r"\s*(?:[约至≥≤±]?[0-9.]*[×xX*]?\s*)?"
-    r"(?:人次|平方米|㎡|m²|kW|MW|kWh|芯|机架|床位|张|人|名|个|条目|条|套|台|件|批|次|点|格|路|间|层|项|QPS)"
+    r"(?:人次|公里|千米|平方米|㎡|m²|吨|万人|kW|MW|kWh|芯|机架|床位|张|人|名|个|条目|条|套|处|台|件|批|次|点|格|路|间|层|项|QPS)"
     r"(?![元万元亿])", re.I)
 AMOUNT_FINANCE_PAT = re.compile(
     r"金额|费用|单价|总价|合计|成本|利润|税[费率额]|注册资本|营业收入|净利润|"
@@ -430,6 +434,19 @@ AMOUNT_TECH_METRIC_LEFT_RE = re.compile(
     r"(?:峰值|QPS|并发|上限|余量|响应)\s*[:：]?\s*$", re.I)
 CN_NUM = "零壹贰叁肆伍陆柒捌玖拾佰仟万亿"
 CN_AMOUNT_RE = re.compile(rf"(?:人民币)?[{CN_NUM}]{{2,}}(?:元|圆)[{CN_NUM}角分]*整?")
+MATERIAL_SPEC_RE = re.compile(
+    r"^(?:PE|HDPE|PPR|PVC|DN|Q|HRB|C|M|SBS|JS)\d{2,3}$", re.I)
+TENDER_CODE_RE = re.compile(
+    r"^(?:[A-Z]{2,4}(?:-[A-Z]{2,4})?)-\d{4}-\d{2,3}$", re.I)
+WORK_ORDER_CODE_RE = re.compile(
+    r"^(?:TC|LC)-\d{2,4}$", re.I)
+ROAD_NAME_RE = re.compile(
+    r"(?<![\u4e00-\u9fa5A-Za-z0-9])"
+    r"[\u4e00-\u9fa5]{1,12}(?:路|街|大道|巷|弄|胡同|里)"
+    r"(?![\u4e00-\u9fa5A-Za-z0-9])")
+STREET_RANGE_RE = re.compile(
+    r"\d+\s*[—－—]\s*\d+\s*号街区", re.I)
+COMPANY_PHRASE_STOP = ("原厂", "出厂", "关键设备提供")
 CODE_LABEL_RE = re.compile(
     r"(?:项目|招标|采购|合同|内部|工程|文件|标段)?(?:编号|代号|编码|标号|项目号)"
     r"\s*[:：]?\s*([\u4e00-\u9fa5A-Za-z0-9][\u4e00-\u9fa5A-Za-z0-9\-_/—－.（）()]{2,30})")
@@ -720,7 +737,13 @@ def _standalone_person_ok(name: str) -> bool:
 def _company_ok(name: str) -> bool:
     if not 4 <= len(name) <= 40:
         return False
-    return _keep_company({"text": name}) is not None
+    if not _keep_company({"text": name}):
+        return False
+    if any(word in name for word in COMPANY_PHRASE_STOP):
+        return False
+    if name.endswith("大学") and not re.search(r"有限|集团|公司|股份|控股", name):
+        return False
+    return True
 
 
 def _trim_noise(value: str, prefixes: Iterable[str]) -> str:
@@ -832,6 +855,8 @@ def find_addresses(text: str) -> list[Hit]:
                 or re.search(r"(?:全市|全区|全县|片区|区域)\s*\d+\s*(?:个|处|座|条)", value)
                 and re.search(r"路口|灯控|道路|路", value)):
             continue
+        if re.search(r"(?:管道|通道|渠道|轨道)$", value):
+            continue
         if (not re.search(r"(?:省|市|区|县|街道|镇|乡|号|弄|单元|室|栋|层|号楼)", value)
                 and re.search(r"(?:路|街|大道|巷|弄|胡同|里)$", value)):
             continue
@@ -929,6 +954,19 @@ def _amount_followed_by_noncurrency_unit(text: str, end: int) -> bool:
 
 def _amount_is_technical_metric(text: str, start: int) -> bool:
     return bool(AMOUNT_TECH_METRIC_LEFT_RE.search(text[max(0, start - 12):start]))
+
+
+def _amount_category(text: str, start: int, end: int) -> str:
+    left = text[max(0, start - 18):start]
+    right = text[end:min(len(text), end + 12)]
+    context = left + right
+    if re.search(r"保证金", context):
+        return "AMOUNT_DEPOSIT"
+    if re.search(r"注册资本", context):
+        return "REG_CAPITAL"
+    if re.search(r"合同(?:额|金额|价)", context):
+        return "CONTRACT"
+    return "AMOUNT"
 
 
 def _business_ratio(text: str, start: int, end: int) -> bool:
@@ -1089,10 +1127,10 @@ def detect(
             add(m.start(), m.end(), "CERT", "规则", value, "medium")
 
     for m in CN_AMOUNT_RE.finditer(text):
-        add(m.start(), m.end(), "AMOUNT", "规则")
+        add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则")
 
     for m in CURRENCY_AMOUNT_RE.finditer(text):
-        add(m.start(), m.end(), "AMOUNT", "规则")
+        add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则")
 
     for m in AMOUNT_LABEL_RE.finditer(text):
         end = m.end(2) if m.group(2) else m.end(1)
@@ -1100,15 +1138,15 @@ def detect(
             text, m.start(1), end, m.group(1), m.group(2) or "")
         if confidence:
             value = m.group(1) + (m.group(2) or "")
-            add(m.start(1), end, "AMOUNT", "规则", value, confidence)
+            add(m.start(1), end, _amount_category(text, m.start(1), end), "规则", value, confidence)
     for m in FORMATTED_AMOUNT_RE.finditer(text):
         if not _amount_followed_by_noncurrency_unit(text, m.end()) and not _amount_is_technical_metric(text, m.start()):
-            add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
+            add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group(), "medium")
     for m in AMOUNT_UNIT_RE.finditer(text):
-        add(m.start(), m.end(), "AMOUNT", "规则", m.group().strip(), "high")
+        add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group().strip(), "high")
     for m in AMOUNT_COMMA_RE.finditer(text):
         if not _amount_followed_by_noncurrency_unit(text, m.end()) and not _amount_is_technical_metric(text, m.start()):
-            add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
+            add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group(), "medium")
     for m in PERCENT_AMOUNT_RE.finditer(text):
         if _business_ratio(text, m.start(), m.end()):
             add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
@@ -1116,10 +1154,13 @@ def detect(
     for m in CODE_LABEL_RE.finditer(text):
         value = _trim_code_value(m.group(1))
         if (not value or not re.search(r"\d", value)
-                or re.fullmatch(r"TC-\d{3}", value, re.I)):
+                or re.fullmatch(r"TC-\d{3}", value, re.I)
+                or MATERIAL_SPEC_RE.fullmatch(value) or WORK_ORDER_CODE_RE.fullmatch(value)):
             continue
         value_start = m.start(1) + m.group(1).find(value)
         add(value_start, value_start + len(value), "CODE", "规则", value, "high")
+    for m in TENDER_CODE_RE.finditer(text):
+        add(m.start(), m.end(), "CODE", "规则", m.group(), "high")
     for m in PROJECT_NAME_RE.finditer(text):
         value = m.group(1)
         if value not in PROJECT_GENERIC and len(value) >= 4:
@@ -1127,7 +1168,8 @@ def detect(
     for m in ALNUM_CODE_RE.finditer(text):
         value = m.group()
         if (re.fullmatch(r"ISO\d{4,8}", value, re.I) or re.fullmatch(r"YJ-\d{2}", value, re.I)
-                or re.fullmatch(r"TC-\d{3}", value, re.I)):
+                or re.fullmatch(r"TC-\d{3}", value, re.I)
+                or MATERIAL_SPEC_RE.fullmatch(value) or WORK_ORDER_CODE_RE.fullmatch(value)):
             continue
         letters = sum(char.isalpha() for char in value)
         numbers = sum(char.isdigit() for char in value)
@@ -1147,6 +1189,10 @@ def detect(
         add(m.start(), m.end(), "PUBLIC_PLACE", "规则", m.group(), "high")
     for m in GOV_UNIT_RE.finditer(text):
         add(m.start(), m.end(), "GOV_UNIT", "规则", m.group(), "high")
+    for m in ROAD_NAME_RE.finditer(text):
+        used.append((m.start(), m.end()))
+    for m in STREET_RANGE_RE.finditer(text):
+        used.append((m.start(), m.end()))
 
     for hit in find_addresses(text):
         add(hit.start, hit.end, "ADDRESS", "规则", hit.text)
@@ -1329,7 +1375,7 @@ def star_mask(text: str, cat: str) -> str:
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     if cat == "CONTRACT":
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
-    if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"}:
+    if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     return text[:2] + "****"
 
@@ -1618,7 +1664,7 @@ class ReplacementFactory:
         self.group_plan = plan or None
         for (category, original), replacement in (plan or {}).get("sync_values", {}).items():
             self.mapping[(category, original)] = replacement
-            if category in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"}:
+            if category in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
                 self.mapping.setdefault(("AMOUNT", original), replacement)
             self.used.add(replacement)
 
@@ -1659,7 +1705,7 @@ class ReplacementFactory:
             if any(c in text for c in "零壹贰叁肆伍陆柒捌玖"):
                 return "".join(CN_DIGIT_MAP.get(c, c) for c in text)
             return _permute_digits(text, seed)
-        if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"}:
+        if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
             return _permute_digits(text, seed)
         if cat == "CODE":
             if re.search(r"[\u4e00-\u9fa5]", text):
@@ -1859,7 +1905,11 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                         subtotal_row = bool(re.search(
                             r"合计|小计|总计|总报价|税前造价小计|1\+2\+3\+4|5\+6",
                             row_text))
-                        if subtotal_row:
+                        if re.search(r"保证金", header) or re.search(r"保证金", row_label):
+                            role = "deposit_amount"
+                        elif subtotal_row and re.search(r"报价|金额|费用|合计", row_text):
+                            role = "bid_price"
+                        if subtotal_row and role not in {"deposit_amount", "bid_price"}:
                             role = "finance_fact"
                         elif not role and re.search(r"下浮率", header):
                             role = "ratio_off"
@@ -1922,6 +1972,7 @@ ROLE_CATEGORY = {
     "cost_ratio": "RATIO_COST",
     "finance_fact": "FINANCE_METRIC",
     "reg_capital": "REG_CAPITAL",
+    "deposit_amount": "AMOUNT_DEPOSIT",
     "contract_amount": "CONTRACT",
     "bid_price": "AMOUNT",
     "control_price": "AMOUNT",
