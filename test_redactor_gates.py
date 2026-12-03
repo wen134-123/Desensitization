@@ -144,6 +144,50 @@ def test_company_pronoun_boundary():
     assert [hit.text for hit in hits if hit.category == "COMPANY"] == ["中昇智控科技有限公司"]
 
 
+def test_v11_bank_label_and_branch_hits():
+    assert categories("授信银行：中国工商银行苏州工业园区支行。") == ["BANK_BRANCH"]
+    assert categories("开户银行：招商银行北京建国路支行。") == ["BANK_BRANCH"]
+    assert redactor.star_mask("授信银行", "COMPANY") != "授信****"
+
+
+def test_v11_bank_branch_vocab_category():
+    assert redactor.parse_category("银行分支机构") == "BANK_BRANCH"
+    assert redactor.parse_category("营业部") == "BANK_BRANCH"
+    assert redactor.parse_category("不存在的类别") == "COMPANY"
+
+
+def test_v11_company_star_preserves_administration():
+    assert redactor.star_mask("某装备制造上市公司", "COMPANY") == "********"
+    assert redactor.star_mask("泽川市供水有限公司", "COMPANY") == "泽川市****"
+    assert redactor.star_mask("江苏省水利工程有限公司", "COMPANY") == "江苏省****"
+    assert redactor.star_mask("北京某某科技有限公司", "COMPANY") == "北京****"
+
+
+def test_v11_invoice_labels_and_short_codes():
+    hits = redactor.detect("发票号码 320225113088 / 08765432", use_smart=False)
+    assert [(hit.text, hit.category) for hit in hits] == [
+        ("320225113088", "FINANCE"),
+        ("08765432", "FINANCE"),
+    ]
+    assert categories("票据号码 08765432", ) == ["FINANCE"]
+    assert categories("数量 08765432 件") == []
+
+
+def test_v11_context_person_rules():
+    hits = redactor.detect("委托乙方指派林知夏律师、律师助理方晓桐担任代理人。", use_smart=False)
+    assert [(hit.text, hit.category) for hit in hits] == [
+        ("林知夏", "PERSON"),
+        ("方晓桐", "PERSON"),
+    ]
+    hits = redactor.detect("签约代表林知夏（签字），见证人王大力。", use_smart=False)
+    assert [(hit.text, hit.category) for hit in hits] == [
+        ("林知夏", "PERSON"),
+        ("王大力", "PERSON"),
+    ]
+    assert categories("招标代理机构联系人王强。") == ["PERSON"]
+    assert redactor.detect("我们按照王大力提出的方案执行。", use_smart=False) == []
+
+
 def test_person_domain_stopwords():
     stopwords = {"乔木", "杜鹃"}
     assert redactor.detect("乔木", domain_stopwords=stopwords) == []

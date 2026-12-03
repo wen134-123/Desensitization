@@ -1,5 +1,5 @@
 {"text": "银承票号2103100000452025111800776543", "expect": [{"category": "FINANCE", "text": "2103100000452025111800776543"}]}
-{"text": "支票号10287654", "expect": [{"category": "FINANCE", "text": "支票号10287654"}]}
+{"text": "支票号10287654", "expect": [{"category": "FINANCE", "text": "10287654"}]}
 {"text": "基金代码510300", "expect": [{"category": "FINANCE", "text": "基金代码510300"}]}
 {"text": "贷款卡3205940001187", "expect": [{"category": "CERT", "text": "贷款卡3205940001187"}]}
 {"text": "机构信用代码G1032059400128765", "expect": [{"category": "CERT", "text": "机构信用代码G1032059400128765"}]}

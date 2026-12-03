@@ -135,6 +135,8 @@ ZH2EN = {
     "证照": "CERT", "资质": "CERT", "许可": "CERT", "证书": "CERT",
     "车牌": "VEHICLE", "车架号": "VEHICLE", "VIN": "VEHICLE",
     "日期": "DATE", "品牌": "BRAND", "产品": "BRAND",
+    "银行分支机构": "BANK_BRANCH", "支行": "BANK_BRANCH", "分行": "BANK_BRANCH",
+    "营业部": "BANK_BRANCH", "网点": "BANK_BRANCH",
     "白名单": "WHITELIST", "WHITELIST": "WHITELIST",
 }
 
@@ -162,7 +164,11 @@ def parse_category(value: str, default: str = "COMPANY") -> str:
     key = value.upper()
     if key in CATEGORIES:
         return key
-    return ZH2EN.get(value, default)
+    hit = ZH2EN.get(value)
+    if hit:
+        return hit
+    LOGGER.warning("parse_category: 未知类别名 %r，按 %s 处理", value, default)
+    return default
 
 
 # =====================================================================
@@ -530,9 +536,12 @@ FINANCE_RE = re.compile(
     r"(?<!\d)\d{16,}(?!\d)|"
     r"(?:股票代码|基金代码|证券代码|股票|基金)\s*[:：]?\s*(?<!\d)(?:600|601|002|300|510|518)\d{3}(?!\d)|"
     r"(?<![\dA-Za-z])(?:600|601|002|300|510|518)\d{3}(?![\dA-Za-z/%])|"
-    r"(?:发票号码|发票号)\s*[:：]?\s*\d{6,12}|"
-    r"(?:支票号|电汇|贴现凭证|付款回单|凭证号|借据|存单号|缴款书号|发票代码|发票号码)\s*[:：]?\s*[A-Za-z0-9\-]{6,30}|"
-    r"(?:发票号码|不动产证书编号)\s*[:：]?\s*[0-9A-Za-z\-（）()]{6,35}", re.I
+    r"(?:支票号(?:码)?|电汇|贴现凭证|付款回单|凭证号|借据|存单号|缴款书号|发票代码|发票号码)\s*[:：]?\s*([A-Za-z0-9\-]{6,30})|"
+    r"(?:发票号码|不动产证书编号)\s*[:：]?\s*([0-9A-Za-z\-（）()]{6,35})", re.I
+)
+INVOICE_NO_RE = re.compile(
+    r"(?:发票(?:代码|号码|号)|票据号码|支票号(?:码)?|票号)\s*[:：]?\s*"
+    r"(\d{6,12})(?:\s*[/／、,，]\s*(\d{6,12}))?"
 )
 VEHICLE_RE = re.compile(
     r"(?:车牌号|车牌)?\s*[:：]?\s*([京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][·•\s]?[A-HJ-NP-Z0-9]{5}[A-HJ-NP-Z0-9挂学警港澳]?)|"
@@ -562,6 +571,10 @@ COMPANY_SUFFIXES = [
 ]
 COMPANY_SUFFIX_RE = re.compile("|".join(
     sorted((re.escape(s) for s in COMPANY_SUFFIXES), key=len, reverse=True)))
+BANK_LABEL_HEADS = {
+    "授信", "开户", "贷款", "发卡", "往来", "按揭",
+    "承办", "经办", "托管", "监管",
+}
 COMPANY_TRUNCATED_RIGHT_RE = re.compile(r"(?:厂家|厂商|厂区)$")
 COMPANY_GENERIC = {
     "本公司", "我公司", "贵公司", "该公司", "公司", "分公司", "子公司",
@@ -571,6 +584,8 @@ COMPANY_GENERIC = {
     "甲方", "乙方", "单位", "工程", "项目", "中心", "银行", "分行", "支行", "营业部",
     "开户银行", "开户行", "银行名称", "账户名称", "收款单位", "付款单位",
     "招标代理机构", "代理机构", "采购单位", "招标单位",
+    "授信银行", "贷款银行", "发卡银行", "往来银行", "按揭银行",
+    "承办银行", "经办银行", "托管银行", "监管银行",
 }
 COMPANY_PREFIX_NOISE = [
     "投标人", "招标人", "采购人", "中标人", "供应商", "分包单位", "监理单位",
@@ -607,6 +622,12 @@ PERSON_ROLE_LABELS = (
     "委托代理人", "投标人代表", "联系人", "负责人", "安全员", "质量员",
     "施工员", "资料员", "预算员", "造价员", "经办人", "编制人", "审核人",
     "批准人", "签字人", "代理人", "姓名", "法人",
+)
+PERSON_CONTEXT_RE = re.compile(
+    r"(?:指派|委托|由)\s*([\u4e00-\u9fa5]{2,4})(?=律师)"
+    r"|律师助理\s*([\u4e00-\u9fa5]{2,4})(?=[，。；、（(]|担任|$)"
+    r"|(?:法定代表人|负责人|经办人|联系人|授权代表|签约代表|见证人|复核员|操作员)"
+    r"\s*[:：]?\s*([\u4e00-\u9fa5]{2,4})(?=[，。；、（(\s]|$)"
 )
 PERSON_ROLE_LABEL_PATTERN = re.compile(
     r"(?:法定代表人|法人代表|项目经理|项目负责人|技术负责人|安全负责人|质量负责人|"
@@ -804,6 +825,10 @@ def find_companies(text: str) -> list[Hit]:
         if text[start:end].endswith("厂") and COMPANY_TRUNCATED_RIGHT_RE.match(text[end:end + 2]):
             continue
         name = _trim_noise(text[start:end], COMPANY_PREFIX_NOISE)
+        if name.endswith("银行") and name[:-2] in BANK_LABEL_HEADS:
+            continue
+        if name in COMPANY_GENERIC:
+            continue
         if not _company_ok(name):
             continue
         fixed = _keep_company({"text": name})
@@ -838,25 +863,24 @@ def find_extended_entities(text: str) -> list[Hit]:
     rules = [
         ("IDENTITY", IDENTITY_RE), ("CONTACT", CONTACT_RE), ("ORGCODE", ORGCODE_RE),
         ("DOCNO", DOCNO_RE), ("FINANCE", FINANCE_RE), ("VEHICLE", VEHICLE_RE),
-        ("DATE", DATE_RE), ("BRAND", BRAND_RE),
+        ("FINANCE", INVOICE_NO_RE), ("DATE", DATE_RE), ("BRAND", BRAND_RE),
     ]
     hits: list[Hit] = []
     for category, pattern in rules:
         for match in pattern.finditer(text):
-            if match.re.groups >= 1:
-                captured = match.group(1) if match.group(1) is not None else (match.group(2) if match.re.groups >= 2 else None)
-            else:
-                captured = None
-            if captured:
-                value = captured.strip()
-                value_start = match.start(1) if match.group(1) is not None else match.start()
-                value_end = match.end(1) if match.group(1) is not None else match.end()
-            else:
+            group_indices = range(1, match.re.groups + 1) if match.re.groups else (0,)
+            captured_spans: list[tuple[int, int, str]] = []
+            for group_index in group_indices:
+                value = (match.group(group_index) or "").strip()
+                if not value:
+                    continue
+                captured_spans.append((match.start(group_index), match.end(group_index), value))
+            if not captured_spans:
                 value = match.group().strip()
-                value_start = match.start()
-                value_end = match.end()
-            if value and re.fullmatch(r"[^\u4e00-\u9fa5A-Za-z0-9（）()〔〕/·:.@-]", value) is None:
-                hits.append(Hit(value_start, value_end, category, value, "规则"))
+                captured_spans = [(match.start(), match.end(), value)]
+            for value_start, value_end, value in captured_spans:
+                if value and re.fullmatch(r"[^\u4e00-\u9fa5A-Za-z0-9（）()〔〕/·:.@-]", value) is None:
+                    hits.append(Hit(value_start, value_end, category, value, "规则"))
     hits.sort(key=lambda h: (h.start, -(h.end - h.start)))
     chosen: list[Hit] = []
     for hit in hits:
@@ -1278,6 +1302,12 @@ def detect(
             ):
                 add(start, end, "PERSON", "规则", name)
 
+    for match in PERSON_CONTEXT_RE.finditer(text):
+        for group_index in range(1, PERSON_CONTEXT_RE.groups + 1):
+            name = (match.group(group_index) or "").strip()
+            if name and _person_ok(name, require_surname=True) and name not in COMPANY_GENERIC:
+                add(match.start(group_index), match.end(group_index), "PERSON", "规则", name, "medium")
+
     hits.sort(key=lambda h: h.start)
     return hits
 
@@ -1408,6 +1438,13 @@ CN_DIGIT_MAP = {
     "陆": "捌", "柒": "壹", "捌": "肆", "玖": "陆", "零": "零",
 }
 AMOUNT_NUM_CHARS = set("0123456789" + "零壹贰叁肆伍陆柒捌玖")
+ADMIN_HEAD_RE = re.compile(
+    r"^(?:[\u4e00-\u9fa5]{1,3}(?:省|市|自治区)"
+    r"|北京|天津|上海|重庆"
+    r"|河北|山西|辽宁|吉林|黑龙江|江苏|浙江|安徽|福建|江西|山东|河南|湖北|湖南"
+    r"|广东|海南|四川|贵州|云南|陕西|甘肃|青海"
+    r"|内蒙古|广西|西藏|宁夏|新疆)"
+)
 
 
 def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
@@ -1442,6 +1479,11 @@ def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
         if strength == "readable":
             return text[:4] + "*" * max(0, len(text) - 4)
         return text[:2] + "*" * max(0, len(text) - 2)
+    if cat == "COMPANY":
+        admin_head = ADMIN_HEAD_RE.match(text)
+        if admin_head:
+            return admin_head.group(0) + "****"
+        return "********"
     if cat == "VEHICLE":
         if len(text) >= 3 and text[0] in "京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领":
             return text[:2] + "****"
