@@ -1743,7 +1743,10 @@ class ReplacementFactory:
             self.used.add(replacement)
 
     def _strategy(self, cat: str) -> str:
-        return self.strategies.get(cat, "fake")
+        strat = self.strategies.get(cat, "fake")
+        if strat == "none" and self.strength == "strict" and cat in CATEGORY_POLICIES:
+            return "star"
+        return strat
 
     def _placeholder(self, cat: str) -> str:
         return f"【{CAT_CN[cat]}{tag_letter(self.counters[cat])}】"
@@ -3086,6 +3089,7 @@ def _build_report(
     elapsed: float,
     *,
     use_smart: bool = True,
+    strength: str = "balanced",
 ) -> dict:
     ner_backend = "无"
     if use_smart:
@@ -3095,6 +3099,7 @@ def _build_report(
         except Exception:
             ner_backend = "jieba(降级)"
     detail = []
+    strength_cn = {"strict": "严格合规档", "balanced": "平衡档", "readable": "可读对账档"}.get(strength, strength)
     stats: dict[str, int] = {}
     for item in items:
         key = f"{item['category_cn']}({item['strategy_cn']})"
@@ -3112,6 +3117,7 @@ def _build_report(
     return {
         "工具": "标书脱敏工作台",
         "引擎版本": ENGINE_VERSION,
+        "遮蔽强度": strength_cn,
         "ner_enabled": bool(use_smart),
         "ner_backend": ner_backend,
         "时间": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -3270,7 +3276,7 @@ def redact_document(
     }
     report = _build_report(src, mode, strategies, items, warnings,
                            {"redacted": out_file, "mapping": out_dir}, time.time() - t0,
-                           use_smart=use_smart)
+                           use_smart=use_smart, strength=strength)
     outputs = _write_outputs(out_dir, stem, suffix, payload,
                              report=report, password=password)
     report["输出"] = {"脱敏文档": str(outputs["redacted"]), "映射文件": str(outputs["mapping"])}

@@ -42,7 +42,7 @@ import licensing
 import ner_filters
 import redactor
 
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.11-v11"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
@@ -535,6 +535,7 @@ async def redact(req: RedactRequest):
             password=req.password or None,
             custom_words=manifest.get("custom_words", ""),
             use_smart=manifest.get("use_smart", True),
+            strength=req.strength,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -558,6 +559,8 @@ async def redact(req: RedactRequest):
         "job_id": req.job_id,
         "filename": manifest["filename"],
         "size": manifest["size"],
+        "strength": req.strength,
+        "strength_cn": {"strict": "严格合规档", "balanced": "平衡档", "readable": "可读对账档"}.get(req.strength, req.strength),
         "entities": len(result["items"]),
         "occurrences": result["occurrences"],
         "reversible_entities": reversible,
