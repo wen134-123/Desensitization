@@ -96,8 +96,15 @@ CATEGORIES = {
     "VEHICLE": "车辆标识",
     "DATE": "日期",
     "BRAND": "产品/品牌",
+    "BANK_BRANCH": "银行分支机构",
 }
 CAT_CN = CATEGORIES
+
+CATEGORY_POLICIES = {
+    "DATE": "low_sensitivity",
+    "BANK_BRANCH": "low_sensitivity",
+    "PUBLIC_PLACE": "low_sensitivity",
+}
 CAT_ORDER = list(CATEGORIES)
 ZH2EN = {
     "公司": "COMPANY", "单位": "COMPANY", "机构": "COMPANY", "公司名": "COMPANY",
@@ -456,11 +463,15 @@ NUMERIC_GROUP_RE = re.compile(
     r"(?<![0-9])[0-9](?:[0-9 \t\-－—]*[0-9])+(?![0-9])")
 CERT_RE = re.compile(
     r"(?:[（(][^\s，。；、）)]{1,8}[）)])?[\u4e01-\u9fa5A-Za-z]{0,14}"
-    r"(?:安许证字|安全生产许可证|资质证书|建造师证书|注册证书|证书编号|证书号|注册号)"
+    r"(?:安许证字|安全生产许可证|资质证书|建造师证书|注册证书|证书编号|证书号|注册号"
+    r"|执业证号|执业许可证号|许可证号|许可证核准号|贷款卡号|贷款卡|机构信用代码"
+    r"|纳税信用等级|信用等级评定编号|审计执业证书|执业证书|核准号)"
     r"[ \t]*[:：]?\s*[0-9A-Za-z〔〕\[\]（）()]{4,28}|"
     r"(?<![0-9A-Za-z])[0-9]{4,6}[QES][0-9]{4,6}R[0-9][Mm](?![0-9A-Za-z])|"
     r"(?<![0-9A-Za-z])[\u4e01-\u9fa5]{1,3}[0-9]{10,15}(?![0-9A-Za-z])|"
-    r"(?<![0-9A-Za-z])D[0-9]{8,12}(?![0-9A-Za-z])")
+    r"(?<![0-9A-Za-z])D[0-9]{8,12}(?![0-9A-Za-z])|"
+    r"(?<![0-9A-Za-z])[\u4e01-\u9fa5]{2,8}(?:字|评)[0-9A-Za-z\-]{6,24}(?![0-9A-Za-z])|"
+    r"(?<![0-9A-Za-z])[A-Z]{1,3}\d{10,15}(?![0-9A-Za-z])")
 PROJECT_NAME_RE = re.compile(
     r"(?:项目名称|工程名称|标段名称|项目全称)\s*[:：]\s*([^\s，。；;：:]{2,40})")
 ROAD_SEGMENT_RE = re.compile(
@@ -502,7 +513,7 @@ CONTACT_RE = re.compile(
     r"(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)|(?i:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})"
 )
 ORGCODE_RE = re.compile(
-    r"(?:组织机构代码|专利代理机构代码)\s*[:：]?\s*[0-9A-Z]{8}-[0-9Xx]|"
+    r"(?:组织机构代码|专利代理机构代码)\s*[:：]?\s*[0-9A-Z]{8,10}(?:-[0-9Xx])?|"
     r"(?:邓白氏编码|DUNS)\s*[:：]?\s*\d{2}-\d{3}-\d{4}", re.I
 )
 DOCNO_RE = re.compile(
@@ -514,15 +525,26 @@ DOCNO_RE = re.compile(
     re.I,
 )
 FINANCE_RE = re.compile(
-    r"(?:证券账户|资金账号)\s*[:：]?\s*[A-Za-z0-9]{6,20}|"
+    r"(?:证券账户号?|资金账号)\s*[:：]?\s*[A-Za-z0-9]{6,20}|"
     r"\b\d{6}\.(?:SH|SZ|HK|SS)\b|"
+    r"(?<!\d)\d{16,}(?!\d)|"
+    r"(?:股票代码|基金代码|证券代码|股票|基金)\s*[:：]?\s*(?<!\d)(?:600|601|002|300|510|518)\d{3}(?!\d)|"
+    r"(?<![\dA-Za-z])(?:600|601|002|300|510|518)\d{3}(?![\dA-Za-z/%])|"
+    r"(?:发票号码|发票号)\s*[:：]?\s*\d{6,12}|"
+    r"(?:支票号|电汇|贴现凭证|付款回单|凭证号|借据|存单号|缴款书号|发票代码|发票号码)\s*[:：]?\s*[A-Za-z0-9\-]{6,30}|"
     r"(?:发票号码|不动产证书编号)\s*[:：]?\s*[0-9A-Za-z\-（）()]{6,35}", re.I
 )
 VEHICLE_RE = re.compile(
-    r"(?:车牌号|车牌)\s*[:：]?\s*[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][·•\s]?[A-HJ-NP-Z0-9]{4,6}[A-HJ-NP-Z0-9挂学警港澳]?|"
-    r"(?:车架号|VIN)\s*[:：]?\s*[A-HJ-NPR-Z0-9]{17}", re.I
+    r"(?:车牌号|车牌)?\s*[:：]?\s*([京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][·•\s]?[A-HJ-NP-Z0-9]{5}[A-HJ-NP-Z0-9挂学警港澳]?)|"
+    r"(?:车架号|VIN|车辆识别代号)?\s*[:：]?\s*([A-HJ-NPR-Z0-9]{17})(?![A-HJ-NPR-Z0-9])", re.I
 )
 DATE_RE = re.compile(
+    r"\d{4}\s*[年月.-]\s*\d{1,2}\s*[月日.-]\s*\d{1,2}\s*日?|\d{4}-\d{1,2}-\d{1,2}"
+)
+BANK_BRANCH_RE = re.compile(
+    r"[\u4e00-\u9fa5]{2,8}银行[\u4e00-\u9fa5]{0,12}(?:支行|分行|营业部)"
+)
+_DATE_RE_OLD = re.compile(
     r"\d{4}\s*[年月.-]\s*\d{1,2}\s*[月日.-]\s*\d{1,2}\s*日?|\d{4}-\d{1,2}-\d{1,2}"
 )
 BRAND_RE = re.compile(r"(?:产品品牌|品牌名称|产品名称|软件名称)\s*[:：]\s*[^\s，。；、]{2,30}")
@@ -804,6 +826,9 @@ def find_companies(text: str) -> list[Hit]:
     for hit in hits:
         if any(hit.start < c.end and hit.end > c.start for c in chosen):
             continue
+        if BANK_BRANCH_RE.fullmatch(hit.text):
+            hit.category = "BANK_BRANCH"
+            hit.policy = "low_sensitivity"
         chosen.append(hit)
     return sorted(chosen, key=lambda h: h.start)
 
@@ -818,16 +843,41 @@ def find_extended_entities(text: str) -> list[Hit]:
     hits: list[Hit] = []
     for category, pattern in rules:
         for match in pattern.finditer(text):
-            value = match.group().strip()
+            if match.re.groups >= 1:
+                captured = match.group(1) if match.group(1) is not None else (match.group(2) if match.re.groups >= 2 else None)
+            else:
+                captured = None
+            if captured:
+                value = captured.strip()
+                value_start = match.start(1) if match.group(1) is not None else match.start()
+                value_end = match.end(1) if match.group(1) is not None else match.end()
+            else:
+                value = match.group().strip()
+                value_start = match.start()
+                value_end = match.end()
             if value and re.fullmatch(r"[^\u4e00-\u9fa5A-Za-z0-9（）()〔〕/·:.@-]", value) is None:
-                hits.append(Hit(match.start(), match.end(), category, value, "规则"))
+                hits.append(Hit(value_start, value_end, category, value, "规则"))
     hits.sort(key=lambda h: (h.start, -(h.end - h.start)))
     chosen: list[Hit] = []
     for hit in hits:
         if any(hit.start < c.end and hit.end > c.start for c in chosen):
             continue
+        m = _LABEL_STRIP_RE.match(hit.text)
+        if m:
+            new_start = hit.start + m.end()
+            new_value = hit.text[m.end():]
+            if new_value:
+                hit = Hit(new_start, hit.end, hit.category, new_value, hit.source)
+            else:
+                continue
         chosen.append(hit)
     return sorted(chosen, key=lambda h: h.start)
+
+
+_LABEL_STRIP_RE = re.compile(
+    r"^(?:组织机构代码|机构信用代码|信用代码|执照注册号|统一社会信用代码"
+    r"|开户银行|授信银行|开户行|银行账号|组织|代码)"
+    r"\s*[:：]\s*")
 
 
 def _address_ok(value: str) -> bool:
@@ -1198,7 +1248,7 @@ def detect(
         add(hit.start, hit.end, "ADDRESS", "规则", hit.text)
 
     for hit in find_companies(text):
-        add(hit.start, hit.end, "COMPANY", "规则", hit.text)
+        add(hit.start, hit.end, hit.category, "规则", hit.text)
 
     for m in PERSON_ROLE_RE.finditer(text):
         name = m.group(1)
@@ -1357,17 +1407,28 @@ CN_DIGIT_MAP = {
     "壹": "叁", "贰": "柒", "叁": "伍", "肆": "玖", "伍": "贰",
     "陆": "捌", "柒": "壹", "捌": "肆", "玖": "陆", "零": "零",
 }
-AMOUNT_NUM_CHARS = set("0123456789" + CN_NUM)
+AMOUNT_NUM_CHARS = set("0123456789" + "零壹贰叁肆伍陆柒捌玖")
 
 
-def star_mask(text: str, cat: str) -> str:
+def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
+    policy = CATEGORY_POLICIES.get(cat)
+    if policy in {"low_sensitivity", "public"} and strength != "strict":
+        return text
     if cat == "PERSON":
+        if len(text) <= 1:
+            return "**"
         return text[0] + "**"
     if cat == "PHONE":
+        if strength == "readable":
+            return text[:3] + "*" * max(0, len(text) - 5) + text[-2:]
         return text[:3] + "****" + text[-4:]
     if cat == "IDCARD":
+        if strength == "readable":
+            return text[:6] + "*" * max(0, len(text) - 10) + text[-4:]
         return text[:6] + "********" + text[-4:]
     if cat == "BANK":
+        if strength == "readable":
+            return text[:6] + "*" * max(0, len(text) - 10) + text[-4:]
         return text[:4] + "*" * max(0, len(text) - 8) + text[-4:]
     if cat == "EMAIL":
         return text.partition("@")[0][:2] + "****"
@@ -1377,6 +1438,18 @@ def star_mask(text: str, cat: str) -> str:
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
+    if cat == "CREDITCODE":
+        if strength == "readable":
+            return text[:4] + "*" * max(0, len(text) - 4)
+        return text[:2] + "*" * max(0, len(text) - 2)
+    if cat == "VEHICLE":
+        if len(text) >= 3 and text[0] in "京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领":
+            return text[:2] + "****"
+        return "****"
+    if cat == "FINANCE":
+        if len(text) >= 6:
+            return text[:3] + "*" * max(0, len(text) - 6) + text[-3:]
+        return "*" * max(1, len(text))
     return text[:2] + "****"
 
 
@@ -1649,10 +1722,11 @@ class GroupBuilder:
 
 
 class ReplacementFactory:
-    def __init__(self, mode: str, strategies: dict[str, str], source_text: str):
+    def __init__(self, mode: str, strategies: dict[str, str], source_text: str, strength: str = "balanced"):
         self.mode = mode if mode in MODE_CN else "placeholder"
         self.strategies = strategies or {}
         self.source_text = source_text
+        self.strength = strength if strength in {"strict", "balanced", "readable"} else "balanced"
         self.mapping: dict[tuple[str, str], str] = {}
         self.items: list[dict] = []
         self._item_index: dict[tuple[str, str, str], dict] = {}
@@ -1729,11 +1803,11 @@ class ReplacementFactory:
             planned = self.group_plan.get("anchors", {}).get(anchor_key)
         group_id = planned.get("group_id") if planned else None
         item_policy = planned.get("policy") if planned else policy
-        key = (cat, text, strat, group_id or "", anchor_key)
+        key = (cat, text, strat)
         item = self._item_index.get(key)
         if item is None:
             if strat == "star":
-                repl = star_mask(text, cat)
+                repl = star_mask(text, cat, self.strength)
                 self.counters[cat] = self.counters.get(cat, 0) + 1
             elif strat == "none":
                 repl = text
@@ -1762,6 +1836,9 @@ class ReplacementFactory:
                 "policy": item_policy,
                 "count": 0,
             }
+            if not item["group_id"]:
+                digest = hashlib.md5(f"{cat}:{text}".encode()).hexdigest()[:8]
+                item["group_id"] = f"{cat}-{digest}"
             self.items.append(item)
             self._item_index[key] = item
         item["count"] += 1
@@ -2537,6 +2614,7 @@ def build_preview_document(
     whitelist: list[str] | None = None,
     custom_words: str = "",
     use_smart: bool = True,
+    strength: str = "balanced",
 ) -> dict:
     """按当前策略生成原文/脱敏文对照，不写任何文件。"""
     src = Path(src)
@@ -2673,7 +2751,7 @@ def build_preview_document(
         person_table_spans = _table_person_candidates(doc)
         amount_modes, table_project_spans, role_anchors = _table_semantics(doc)
         source_text = "\n".join(paragraph_text(p) for p in iter_paragraphs(doc))
-        factory = ReplacementFactory(mode, strategies, source_text)
+        factory = ReplacementFactory(mode, strategies, source_text, strength)
         factory.apply_group_plan(_table_group_plan(role_anchors))
         for child in doc.element.body.iterchildren():
             if child.tag == qn("w:p"):
@@ -2707,12 +2785,14 @@ def build_preview_document(
                     block_style=_paragraph_style(para)))
     elif suffix in {".txt", ".md", ".markdown"}:
         text = src.read_text(encoding="utf-8", errors="replace")
-        factory = ReplacementFactory(mode, strategies, text)
+        factory = ReplacementFactory(mode, strategies, text, strength)
         for record_index, line in enumerate(text.splitlines()):
             if line.strip():
                 blocks.append(make_block(factory, line, record_index=record_index))
     else:
         raise ValueError("暂不支持该文件格式，请上传 .docx / .txt / .md")
+
+    _residual_scan(blocks, factory)
 
     return {
         "blocks": blocks,
@@ -2720,6 +2800,65 @@ def build_preview_document(
         "entities": len(factory.items),
         "occurrences": occurrences,
     }
+
+
+def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
+    """A1 残余扫描：已知敏感值在 block 原文出现但未被替换 → 强制补遮。"""
+    known: dict[str, tuple[str, str]] = {}
+    for item in factory.items:
+        original = item.get("original", "")
+        repl = item.get("replacement", "")
+        if original and repl and original != repl:
+            known[original] = (item["category"], repl)
+    if not known:
+        return
+    for block in blocks:
+        if block.get("type") == "table":
+            for row in block.get("rows", []):
+                for cell in row:
+                    _residual_patch_cell(cell, known, factory)
+            continue
+        original_text = block.get("original", "")
+        redacted_text = block.get("redacted", "")
+        if not original_text or not redacted_text:
+            continue
+        patched = False
+        for value, (cat, repl) in known.items():
+            if value in original_text and value in redacted_text:
+                redacted_text = redacted_text.replace(value, repl)
+                patched = True
+        if patched:
+            block["redacted"] = redacted_text
+            block["changed"] = True
+            if isinstance(block.get("redacted_parts"), list):
+                for part in block["redacted_parts"]:
+                    txt = part.get("text", "") if isinstance(part, dict) else str(part)
+                    for value, (_cat, repl) in known.items():
+                        if value in txt:
+                            if isinstance(part, dict):
+                                part["text"] = part["text"].replace(value, repl)
+                            else:
+                                part = txt.replace(value, repl)
+
+
+def _residual_patch_cell(cell: dict, known: dict, factory: ReplacementFactory) -> None:
+    for side in ("original_parts", "redacted_parts"):
+        parts = cell.get(side)
+        if not isinstance(parts, list):
+            continue
+        changed = False
+        for part in parts:
+            if isinstance(part, dict) and part.get("text"):
+                txt = part["text"]
+                for value, (cat, repl) in known.items():
+                    if value in txt and (side == "original_parts" or (side == "redacted_parts" and cat in factory.strategies and factory.strategies[cat] != "none")):
+                        new_txt = txt.replace(value, repl)
+                        if new_txt != txt:
+                            part["text"] = new_txt
+                            changed = True
+        if changed and side == "redacted_parts":
+            cell["redacted"] = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in parts)
+            cell["changed"] = True
 
 
 # =====================================================================
@@ -3008,6 +3147,7 @@ def redact_document(
     whitelist: list[str] | None = None,
     custom_words: str = "",
     use_smart: bool = True,
+    strength: str = "balanced",
 ) -> dict:
     t0 = time.time()
     src = Path(src)
@@ -3049,7 +3189,7 @@ def redact_document(
         records, analysis = _collect_docx(doc, vocab_all, whitelist_all, use_smart)
         _, _, role_anchors = _table_semantics(doc)
         source_text = "\n".join(text for _p, text, _h in records)
-        factory = ReplacementFactory(mode, strategies, source_text)
+        factory = ReplacementFactory(mode, strategies, source_text, strength)
         factory.apply_group_plan(_table_group_plan(role_anchors))
         excluded_values: list[str] = []
         for para, text, hits in records:
@@ -3088,7 +3228,7 @@ def redact_document(
     elif suffix in {".txt", ".md", ".markdown"}:
         text = src.read_text(encoding="utf-8", errors="replace")
         records, analysis = _collect_text(text, vocab_all, whitelist_all, use_smart)
-        factory = ReplacementFactory(mode, strategies, text)
+        factory = ReplacementFactory(mode, strategies, text, strength)
         out_lines = []
         excluded_values = []
         for body, hits in records:

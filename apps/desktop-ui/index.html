@@ -132,22 +132,37 @@
         <div id="strategyCard" class="strategy-config">
           <div class="strategy-config-head">
             <h3>按类别设置脱敏策略<span class="help-tip" tabindex="0">!<span class="help-pop">星号遮盖、涂色遮罩和严格删除不可还原；假名替换（占位符/拟真）可逐字还原。“不需脱敏”保留原文且不进入映射。白名单词语不参与脱敏。</span></span></h3>
-            <label class="strategy-quick" aria-label="一键选择脱敏策略">
-              <span>一键设置</span>
-              <select id="quickStrategy">
-                <option value="">无</option>
-                <option value="fake">假名替换（可还原）</option>
-                <option value="star">星号遮盖（不可还原）</option>
-                <option value="mask">涂色遮罩（不可还原）</option>
-                <option value="delete">严格删除（不可还原）</option>
-              </select>
-            </label>
+            <div class="strategy-head-controls">
+              <label class="strategy-strength" aria-label="遮蔽强度档位">
+                <span>遮蔽强度</span>
+                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>严格合规档</b>：全部类别完全遮蔽（****），不保留任何原文字符，适合对外提交/监管报送。<b>平衡档（默认）</b>：按类别保留少量可对账字符（如身份证保前6后4、手机保前3后4），兼顾安全与可读。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2），适合内部对账/底稿整理。切换档位后重新导出生效，命中与映射不变。</span></span>
+                <select id="maskingStrength">
+                  <option value="strict">严格合规档</option>
+                  <option value="balanced" selected>平衡档（默认）</option>
+                  <option value="readable">可读对账档</option>
+                </select>
+              </label>
+              <label class="check-inline">
+                <input id="externalRelease" type="checkbox">
+                外发模式（低敏类别也遮蔽）
+              </label>
+              <label class="strategy-quick" aria-label="一键选择脱敏策略">
+                <span>一键设置</span>
+                <select id="quickStrategy">
+                  <option value="">无</option>
+                  <option value="fake">假名替换（可还原）</option>
+                  <option value="star">星号遮盖（不可还原）</option>
+                  <option value="mask">涂色遮罩（不可还原）</option>
+                  <option value="delete">严格删除（不可还原）</option>
+                </select>
+              </label>
+            </div>
           </div>
           <div id="strategiesList" class="strategy-list"></div>
         </div>
 
         <div class="actions">
-          <button id="analyzeBtn" class="btn primary" disabled>开始识别</button>
+          <button id="analyzeBtn" class="btn primary btn-progress" disabled><span class="btn-progress-bar"></span><span class="btn-label">开始识别</span></button>
           <span class="hint">识别在本机执行；文件保存在本机任务目录，24 小时后自动清理</span>
         </div>
         <div id="uploadError" class="alert error hidden"></div>
@@ -200,13 +215,14 @@
         <div class="card-head">
           <div>
             <p id="previewSubtitle" class="hint">左侧原文，右侧为当前策略下的脱敏结果；高亮片段为被替换的敏感信息。</p>
+            <div id="previewProgress" class="preview-progress hidden"><div class="preview-progress-bar"></div></div>
           </div>
           <div class="preview-head-actions">
             <label class="check-inline">
               <input id="onlyChanged" type="checkbox">
               只看有变化的段落
             </label>
-            <button id="exportBtn" class="btn primary">导出脱敏文档</button>
+            <button id="exportBtn" class="btn primary btn-progress"><span class="btn-progress-bar"></span><span class="btn-label">导出脱敏文档</span></button>
           </div>
         </div>
 
@@ -391,7 +407,7 @@
         </div>
         <div class="feedback-privacy">
           <b>隐私说明</b>
-          <p>本机保存：仅保存 <b>人名 / 公司 / 地址</b> 三类命中的短上下文、你的勾选结论和版本信息；不保存完整文档、映射文件和口令。</p>
+          <p>本机保存：仅保存你在复核中确认/取消的敏感信息片段、你的勾选结论和版本信息；不保存完整文档、映射文件和口令。</p>
           <p>云端上传：默认关闭。只有你勾选上传并点击保存后，才会发送你逐条确认的片段；开发者可以查看这些片段，仅用于识别质量优化。发送前请逐条检查，确保不含你不想提供的业务信息。</p>
         </div>
         <label class="check-inline feedback-consent">
@@ -401,6 +417,7 @@
         <div id="feedbackError" class="alert error hidden"></div>
       </div>
       <div class="modal-actions">
+        <button id="feedbackViewBtn" class="btn ghost hidden">查看反馈数据</button>
         <button id="feedbackCancel" class="btn ghost">取消</button>
         <button id="feedbackConfirm" class="btn primary" disabled>保存到本机</button>
       </div>
@@ -454,6 +471,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=1.0.18-modal-scroll"></script>
+  <script src="app.js?v=1.0.24-v10"></script>
 </body>
 </html>

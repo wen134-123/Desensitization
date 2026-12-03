@@ -489,6 +489,63 @@ body[data-view="work"] .steps { display: flex; }
   box-shadow: 0 8px 18px rgba(22, 100, 255, 0.22);
 }
 .btn.primary:hover:not(:disabled) { background: linear-gradient(145deg, #1664FF, #0D4BD1); }
+
+/* 按钮内嵌进度条 */
+.btn-progress {
+  position: relative;
+  overflow: hidden;
+}
+.btn-progress .btn-progress-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.65);
+  border-radius: 0 2px 0 0;
+  transition: width 0.3s ease;
+  pointer-events: none;
+}
+.btn-progress.loading .btn-progress-bar {
+  animation: btnProgress 12s ease-out forwards;
+}
+.btn-progress.loading { opacity: 1; cursor: wait; }
+.btn-progress.loading .btn-label { opacity: 0.75; }
+@keyframes btnProgress {
+  0% { width: 0%; }
+  15% { width: 22%; }
+  35% { width: 42%; }
+  60% { width: 68%; }
+  85% { width: 88%; }
+  100% { width: 94%; }
+}
+
+.preview-progress {
+  width: 113px;
+  height: 3px;
+  margin-top: 4px;
+  background: #e2e8f0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.preview-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #1664FF;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+.preview-progress.active .preview-progress-bar {
+  animation: previewBar 8s ease-out forwards;
+}
+@keyframes previewBar {
+  0% { width: 0%; }
+  20% { width: 30%; }
+  50% { width: 62%; }
+  80% { width: 88%; }
+  100% { width: 95%; }
+}
+
 .btn.ghost {
   background: #fff;
   border-color: var(--line-strong);
@@ -605,6 +662,24 @@ body[data-view="work"] .steps { display: flex; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.strategy-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.strategy-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.strategy-strength span { font-size: 12px; font-weight: 700; color: #475569; }
+.strategy-strength select {
+  padding: 6px 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  font-weight: 400;
 }
 .strategy-config-head h3 { margin: 0; }
 .help-tip {

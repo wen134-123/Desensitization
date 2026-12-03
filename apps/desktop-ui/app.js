@@ -66,7 +66,7 @@
     { id: "personal", label: "个人隐私", collapsed: false,
       keys: ["PERSON", "PHONE", "IDCARD", "BANK", "EMAIL", "ADDRESS", "IDENTITY"] },
     { id: "org", label: "机构实体", collapsed: false,
-      keys: ["COMPANY", "GOV_UNIT", "CREDITCODE"] },
+      keys: ["COMPANY", "BANK_BRANCH", "GOV_UNIT", "CREDITCODE"] },
     { id: "finance", label: "财务报价", collapsed: false,
       keys: ["AMOUNT", "CONTRACT", "AMOUNT_DEPOSIT", "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL"] },
     { id: "project", label: "项目信息", collapsed: false,
@@ -449,7 +449,14 @@
       .catch(function (err) {
         setAlert($("uploadError"), err.message || "识别失败，请重试");
       })
-      .finally(function () { state.analyzing = false; setLoading(btn, false); });
+      .finally(function () {
+        state.analyzing = false;
+        btn.querySelector(".btn-progress-bar").style.width = "100%";
+        setTimeout(function () {
+          btn.querySelector(".btn-progress-bar").style.width = "0%";
+          setLoading(btn, false);
+        }, 300);
+      });
   }
 
   // ---------------------------------------------------------------
@@ -511,6 +518,10 @@
   // 预览
   // ---------------------------------------------------------------
   function collectOptions() {
+    var strengthSel = $("maskingStrength");
+    var strength = strengthSel ? strengthSel.value : "balanced";
+    var extRel = $("externalRelease");
+    if (extRel && extRel.checked) strength = "strict";
     var strategies = {};
     qsa("#strategiesList select").forEach(function (select) {
       strategies[select.dataset.category] = select.value;
@@ -523,7 +534,7 @@
       occurrenceBoxes.forEach(function (box) { if (!box.checked) excluded.push(box.dataset.key); });
     });
     var modeInput = document.querySelector("input[name=mode]:checked");
-    return { mode: modeInput ? modeInput.value : "placeholder", strategies: strategies, excluded: excluded };
+    return { mode: modeInput ? modeInput.value : "placeholder", strategies: strategies, excluded: excluded, strength: strength };
   }
 
   function schedulePreview() {
@@ -539,10 +550,12 @@
     state.previewController = new AbortController();
     var options = collectOptions();
     $("previewSubtitle").textContent = "正在生成对比预览…";
+    var progress = $("previewProgress");
+    if (progress) { show(progress); progress.classList.add("active"); }
 
     fetch("/api/preview", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ job_id: state.jobId, mode: options.mode, strategies: options.strategies, excluded: options.excluded }),
+      body: JSON.stringify({ job_id: state.jobId, mode: options.mode, strategies: options.strategies, excluded: options.excluded, strength: options.strength }),
       signal: state.previewController.signal
     }).then(function (res) {
       return res.json().then(function (data) {
@@ -553,9 +566,11 @@
       if (seq !== state.previewSeq) return;
       state.preview = data;
       renderPreview(data);
+      if (progress) { progress.classList.remove("active"); hide(progress); }
     }).catch(function (err) {
       if (seq !== state.previewSeq) return;
       if (err && err.name === "AbortError") return;
+      if (progress) { progress.classList.remove("active"); hide(progress); }
       $("previewSubtitle").textContent = err.message || "预览生成失败";
       var body = $("compareBody"); body.innerHTML = "";
       var empty = document.createElement("div"); empty.className = "compare-empty";
@@ -930,7 +945,10 @@
           option.value = opt.value; option.textContent = opt.label;
           select.appendChild(option);
         });
-        select.value = (cat.key === "PUBLIC_PLACE" || cat.key === "DATE") ? "none" : "star";
+        select.value = (cat.key === "PUBLIC_PLACE" || cat.key === "DATE" || cat.key === "BANK_BRANCH") ? "none" : "star";
+        if (cat.key === "COMPANY") {
+          select.dataset.lowSensitivity = "bank_branch";
+        }
         select.addEventListener("change", function () {
           var quick = $("quickStrategy");
           if (quick) quick.value = "";
@@ -1037,14 +1055,12 @@
     if (!state.analysis || !state.analysis.findings) {
       throw new Error("请先完成识别");
     }
-    var nerCategories = { COMPANY: true, PERSON: true, ADDRESS: true };
     var rowMap = {};
     qsa("#findingsList .finding").forEach(function (row) {
       rowMap[row.dataset.key] = row;
     });
     var records = [];
     (state.analysis.findings || []).forEach(function (finding) {
-      if (!nerCategories[finding.category]) return;
       var row = rowMap[finding.key];
       if (!row) return;
       var occurrences = (finding.occurrences || []).length
@@ -1167,7 +1183,7 @@
     checkFeedbackUploadConfig();
     setAlert($("feedbackError"), "", "error");
     if (!records.length) {
-      setAlert($("feedbackError"), "当前没有可保存的人名/公司/地址反馈。", "warning");
+      setAlert($("feedbackError"), "当前没有可保存的反馈数据。", "warning");
     }
     show($("feedbackModal"));
   }
@@ -1186,7 +1202,7 @@
       return;
     }
     if (!records.length) {
-      setAlert($("feedbackError"), "当前没有可保存的人名/公司/地址反馈。", "warning");
+      setAlert($("feedbackError"), "当前没有可保存的反馈数据。", "warning");
       return;
     }
     var btn = $("nerFeedbackBtn");
@@ -1215,6 +1231,7 @@
         return data;
       });
     }).then(function (data) {
+      showFeedbackViewBtn();
       if (!uploadChecked) {
         toast("✓ 已保存 " + data.written + " 条反馈到本机数据集");
         return data;
@@ -1245,6 +1262,11 @@
       confirmBtn.disabled = false;
       confirmBtn.textContent = "保存到本机";
     });
+  }
+
+  function showFeedbackViewBtn() {
+    var btn = $("feedbackViewBtn");
+    if (btn) show(btn);
   }
 
   function openUpdateModal() {
@@ -1315,7 +1337,8 @@
     var payload = {
       job_id: state.jobId, mode: options.mode,
       strategies: options.strategies, excluded: options.excluded,
-      password: $("modalPassword").value || ""
+      password: $("modalPassword").value || "",
+      strength: options.strength
     };
 
     fetch("/api/redact", {
@@ -1332,7 +1355,14 @@
       showResultModal(data);
     }).catch(function (err) {
       toast("脱敏失败：" + (err.message || "未知错误"), true);
-    }).finally(function () { state.redacting = false; setLoading(btn, false); });
+    }).finally(function () {
+      state.redacting = false;
+      btn.querySelector(".btn-progress-bar").style.width = "100%";
+      setTimeout(function () {
+        btn.querySelector(".btn-progress-bar").style.width = "0%";
+        setLoading(btn, false);
+      }, 300);
+    });
   }
 
   function showResultModal(data) {
@@ -1604,6 +1634,13 @@
       } catch (_) {}
     });
     $("feedbackConfirm").addEventListener("click", exportNerFeedback);
+    $("feedbackViewBtn").addEventListener("click", function () {
+      fetch("/api/ner/feedback/open-folder", { method: "POST" })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (d) { throw new Error(d.detail || "打开失败"); });
+        })
+        .catch(function (err) { toast(err.message, true); });
+    });
     $("updateCheckBtn").addEventListener("click", openUpdateModal);
     $("updateClose").addEventListener("click", closeUpdateModal);
     $("searchBox").addEventListener("input", function () {

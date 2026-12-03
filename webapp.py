@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import sys
@@ -264,6 +265,7 @@ class RedactRequest(BaseModel):
     strategies: dict[str, str] = Field(default_factory=dict)
     excluded: list[str] = Field(default_factory=list)
     password: str = Field(default="", max_length=128)
+    strength: str = Field(default="balanced")
 
 
 class PreviewRequest(BaseModel):
@@ -271,6 +273,7 @@ class PreviewRequest(BaseModel):
     mode: str = Field(default="placeholder")
     strategies: dict[str, str] = Field(default_factory=dict)
     excluded: list[str] = Field(default_factory=list)
+    strength: str = Field(default="balanced")
 
 
 class ActivateRequest(BaseModel):
@@ -497,6 +500,7 @@ async def preview(req: PreviewRequest):
             excluded=req.excluded,
             custom_words=manifest.get("custom_words", ""),
             use_smart=manifest.get("use_smart", True),
+            strength=req.strength,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -586,7 +590,13 @@ FEEDBACK_DOMAINS = {
     "bidding_finance", "legal", "finance_audit", "trade_cross_border",
     "medical_health", "hr_organization", "intellectual_property", "government_it",
 }
-FEEDBACK_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+FEEDBACK_CATEGORIES = {
+    "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK", "EMAIL", "ADDRESS",
+    "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC",
+    "REG_CAPITAL", "AMOUNT_DEPOSIT", "MATERIAL_SPEC", "GOV_UNIT",
+    "PUBLIC_PLACE", "CODE", "CREDITCODE", "IDENTITY", "CONTACT", "ORGCODE",
+    "DOCNO", "FINANCE", "CERT", "PROJECTNAME", "VEHICLE", "DATE", "BRAND",
+}
 FEEDBACK_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
 FEEDBACK_HIGH_RISK_DOMAINS = {
@@ -766,6 +776,26 @@ async def export_ner_feedback(req: NERFeedbackRequest):
         "path": str(output_path),
         "doc_hash": f"sha256:{doc_hash}",
     }
+
+
+@app.post("/api/ner/feedback/open-folder")
+async def open_feedback_folder():
+    """在系统文件管理器中打开反馈数据目录。"""
+    _require_license()
+    NER_FEEDBACK_DIR.mkdir(parents=True, exist_ok=True)
+    path = str(NER_FEEDBACK_DIR.resolve())
+    try:
+        if platform.system() == "Darwin":
+            import subprocess
+            subprocess.Popen(["open", path])
+        elif platform.system() == "Windows":
+            os.startfile(path)
+        else:
+            import subprocess
+            subprocess.Popen(["xdg-open", path])
+    except Exception as exc:
+        raise HTTPException(500, f"无法打开文件夹：{exc}") from exc
+    return {"ok": True, "path": path}
 
 
 @app.post("/api/ner/feedback/upload")

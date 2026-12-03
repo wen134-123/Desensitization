@@ -1,0 +1,10 @@
+{"text": "委托代理人：林知夏，北京瀚景建筑工程有限公司", "expect": [{"category": "PERSON", "text": "林知夏"}, {"category": "COMPANY", "text": "北京瀚景建筑工程有限公司"}]}
+{"text": "商票票号21031100001282025112030674521", "expect": [{"category": "FINANCE", "text": "21031100001282025112030674521"}]}
+{"text": "股票代码600889", "expect": [{"category": "FINANCE", "text": "股票代码600889"}]}
+{"text": "VIN：LFV2A215XK3108764", "expect": [{"category": "VEHICLE", "text": "LFV2A215XK3108764"}]}
+{"text": "车牌号：京N·Q8326", "expect": [{"category": "VEHICLE", "text": "京N·Q8326"}]}
+{"text": "执业证号11101201511048237", "expect": [{"category": "CERT", "text": "执业证号11101201511048237"}]}
+{"text": "注册资本3,000万元", "expect": [{"category": "REG_CAPITAL", "text": "3,000万元"}], "reject": []}
+{"text": "工商银行苏州工业园区支行", "expect": [{"category": "BANK_BRANCH", "text": "工商银行苏州工业园区支行"}]}
+{"text": "2025年12月31日", "expect": [{"category": "DATE", "text": "2025年12月31日"}], "note": "DATE=low_sensitivity，检测命中但 star_mask 保留原文"}
+{"text": "微信fangxt_zhx", "expect": [{"category": "CONTACT", "text": "微信fangxt_zhx"}]}

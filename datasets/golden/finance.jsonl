@@ -1,0 +1,9 @@
+{"text": "银承票号2103100000452025111800776543", "expect": [{"category": "FINANCE", "text": "2103100000452025111800776543"}]}
+{"text": "支票号10287654", "expect": [{"category": "FINANCE", "text": "支票号10287654"}]}
+{"text": "基金代码510300", "expect": [{"category": "FINANCE", "text": "基金代码510300"}]}
+{"text": "贷款卡3205940001187", "expect": [{"category": "CERT", "text": "贷款卡3205940001187"}]}
+{"text": "机构信用代码G1032059400128765", "expect": [{"category": "CERT", "text": "机构信用代码G1032059400128765"}]}
+{"text": "苏注审字320500187", "expect": [{"category": "CERT", "text": "苏注审字320500187"}]}
+{"text": "证券账户号A587621094", "expect": [{"category": "FINANCE", "text": "证券账户号A587621094"}]}
+{"text": "资产负债率低于45%", "expect": [], "reject": [{"category": "AMOUNT", "text": "45%"}]}
+{"text": "2013年4月17日", "expect": [{"category": "DATE", "text": "2013年4月17日"}], "note": "DATE=low_sensitivity，检测命中但 star_mask 保留原文"}
