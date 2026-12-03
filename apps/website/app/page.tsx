@@ -58,7 +58,7 @@ export default function Home() {
         <div className="container hero-grid-v2">
           <div>
             <span className="hero-eyebrow">BidRedact · v1.0.11 · 本地脱敏工作台</span>
-            <h1>文档发出去之前，<br />先把敏感信息收干净</h1>
+            <h1><img className="hero-title-img" src="/hero-title.png" alt="文档发出去之前，先把敏感信息收干净" width={996} height={239} /></h1>
             <p>30 类敏感信息识别，星号遮盖或假名替换。三档遮蔽强度：对内对账留字符，对外提交一键收紧。全程本机运行，文档不上传。</p>
             <div className="hero-actions">
               <DownloadButton className="btn btn-accent" href="/download" label="免费下载 macOS" />
@@ -66,16 +66,8 @@ export default function Home() {
             </div>
             <ul className="hero-trust"><li>试用无期限</li><li>无需注册</li><li>可断网使用</li></ul>
           </div>
-          <div className="hero-stage" aria-hidden="true">
-            <div className="product-window">
-              <div className="window-bar"><i /><i /><i /><span>脱敏前后对比预览</span></div>
-              <div className="window-body">
-                <div className="doc-panel before"><b>脱敏前</b><p>本项目由<mark>华信科技有限公司</mark>承建，负责人为<mark>张伟</mark>。</p><p>联系电话：<mark>13812345678</mark>，报价 <mark>¥8,600,000</mark>。</p></div>
-                <div className="doc-panel after"><b>脱敏后</b><p>本项目由<mark className="replaced">【公司A】</mark>承建，负责人为<mark className="masked">张**</mark>。</p><p>联系电话：<mark className="masked">138****5678</mark>，报价 <mark className="masked">¥*,***,***</mark>。</p></div>
-              </div>
-            </div>
-            <span className="float-chip chip-blue">残余扫描：0 处</span>
-            <span className="float-chip chip-green">映射已加密</span>
+          <div className="hero-stage">
+            <img className="hero-banner" src="/hero-banner.webp" alt="脱敏前后对比预览：公司名、人名、电话、金额在导出前被逐处遮蔽" width={2970} height={1107} />
           </div>
         </div>
       </section>
