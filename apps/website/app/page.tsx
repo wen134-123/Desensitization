@@ -54,7 +54,6 @@ export default function Home() {
   return (
     <>
       <section className="hero-v2" id="top">
-        <div className="gradient-orb orb-hero" aria-hidden="true" />
         <div className="container hero-grid-v2">
           <div>
             <span className="hero-eyebrow">BidRedact · v1.0.11 · 本地脱敏工作台</span>
@@ -65,9 +64,6 @@ export default function Home() {
               <Link className="link-strong" href="/#features">看看三档强度 →</Link>
             </div>
             <ul className="hero-trust"><li>试用无期限</li><li>无需注册</li><li>可断网使用</li></ul>
-          </div>
-          <div className="hero-stage">
-            <img className="hero-banner" src="/hero-banner.webp" alt="脱敏前后对比预览：公司名、人名、电话、金额在导出前被逐处遮蔽" width={2970} height={1107} />
           </div>
         </div>
       </section>
