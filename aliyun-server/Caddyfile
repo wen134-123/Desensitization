@@ -1,0 +1,20 @@
+{$BIDREACT_DOMAIN} {
+	@backend path /api/v1/* /manifest.json /download/* /healthz /admin
+
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		root * /srv/site
+		try_files {path} {path}.html {path}/ /index.html
+		file_server
+	}
+
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

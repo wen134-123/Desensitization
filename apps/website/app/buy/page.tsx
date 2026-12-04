@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "购买",
   description:
-    "BidRedact 买断制授权：单设备 ¥199、双设备 ¥299。无需注册账号，支付后凭订单号激活。",
+    "遂新脱敏买断制授权：单设备 ¥199、双设备 ¥299。无需注册账号，支付后凭订单号激活。",
 };
 
 export default function BuyPage() {

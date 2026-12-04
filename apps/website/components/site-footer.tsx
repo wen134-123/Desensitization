@@ -7,7 +7,7 @@ export function SiteFooter() {
         <div>
           <Link className="brand" href="/">
             <img src="/logo.png" alt="" />
-            <span><b>BidRedact</b>标书脱敏</span>
+            <span><b>遂新脱敏</b></span>
           </Link>
           <p>本地标书脱敏工作台 · 识别、遮蔽、还原全部在本机完成。</p>
         </div>
@@ -40,7 +40,7 @@ export function SiteFooter() {
       </div>
       <div className="container footer-badges"><span>数据不出本机</span><span>档位合规</span><span>一次买断</span></div>
       <div className="container footer-bottom">
-        <span>© 2026 BidRedact · Mac 和 macOS 是 Apple Inc. 的商标 · Windows 是 Microsoft 的商标</span>
+        <span>© 2026 遂新脱敏 · Mac 和 macOS 是 Apple Inc. 的商标 · Windows 是 Microsoft 的商标</span>
         <span className="footer-filing">
           <span>备案号：待接入</span>
           <span>ICP 备案办理中</span>

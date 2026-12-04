@@ -1,0 +1,18 @@
+[Unit]
+Description=BidRedact API
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/bidredact/api
+Environment="PATH=/srv/bidredact/api/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/srv/bidredact/api/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=3
+StandardOutput=append:/srv/bidredact/logs/api.log
+StandardError=append:/srv/bidredact/logs/api.log
+
+[Install]
+WantedBy=multi-user.target

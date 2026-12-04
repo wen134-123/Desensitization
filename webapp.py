@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-标书脱敏工作台 · 本地 Web 服务
+遂新脱敏 · 本地 Web 服务
 
 设计约束：
   - 只监听 127.0.0.1，不对外网开放
@@ -58,7 +58,7 @@ JOB_TTL = 24 * 3600
 ALLOWED_DOCS = {".docx", ".txt", ".md", ".markdown"}
 ALLOWED_MAPS = {".json", ".enc", ".maskmap"}
 
-app = FastAPI(title="标书脱敏工作台", docs_url=None, redoc_url=None)
+app = FastAPI(title="遂新脱敏", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
 
@@ -1175,7 +1175,7 @@ async def download(job_id: str, kind: str):
 # 启动
 # ---------------------------------------------------------------------
 def main() -> None:
-    parser = argparse.ArgumentParser(description="标书脱敏工作台（本地 Web）")
+    parser = argparse.ArgumentParser(description="遂新脱敏（本地 Web）")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--dev", action="store_true", help="开发模式：跳过激活校验")
@@ -1185,7 +1185,7 @@ def main() -> None:
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     status = licensing.get_status()
     url = f"http://127.0.0.1:{args.port}"
-    print(f"\n标书脱敏工作台已启动：{url}")
+    print(f"\n遂新脱敏已启动：{url}")
     print(f"授权状态：{'开发模式（跳过激活）' if status.dev else ('已激活 · ' + status.message if status.activated else status.message)}")
     print("仅监听本机 127.0.0.1，文档不会离开这台电脑。按 Ctrl+C 退出。\n")
     if not args.no_browser:

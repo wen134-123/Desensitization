@@ -38,7 +38,7 @@ except ImportError:  # pragma: no cover
 
 
 APP_ID = "bid-redact"
-APP_NAME = "标书脱敏工作台"
+APP_NAME = "遂新脱敏"
 LICENSE_VERSION = 1
 GRACE_DAYS = 30
 HEARTBEAT_INTERVAL = 7 * 86400

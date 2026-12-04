@@ -101,7 +101,7 @@ class DesktopApi:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="标书脱敏工作台（桌面版）")
+    parser = argparse.ArgumentParser(description="遂新脱敏（桌面版）")
     parser.add_argument("--dev", action="store_true", help="开发模式：跳过激活校验")
     parser.add_argument("--port", type=int, default=0, help="固定端口（默认随机）")
     args = parser.parse_args()
@@ -135,7 +135,7 @@ def main() -> None:
     webview.settings["ALLOW_DOWNLOADS"] = True
 
     webview.create_window(
-        "标书脱敏工作台", url,
+        "遂新脱敏", url,
         width=1280, height=900, min_size=(1024, 720),
         js_api=api,
     )

@@ -4,7 +4,7 @@ export default function TermsPage() {
       <div className="container narrow legal-card">
         <h1>用户协议</h1>
         <p className="legal-updated">更新日期：2026-11-26 · 适用版本：1.0.4 及后续 Beta</p>
-        <div className="legal-summary"><b>请务必阅读：</b>BidRedact 是本地辅助工具，不保证识别 100%。导出前必须人工复核；不可还原策略一旦外发无法恢复。</div>
+        <div className="legal-summary"><b>请务必阅读：</b>遂新脱敏是本地辅助工具，不保证识别 100%。导出前必须人工复核；不可还原策略一旦外发无法恢复。</div>
         <section className="legal-section"><h2>1. 服务性质</h2><p>本软件在本机提供敏感信息候选识别、替换、预览、导出和还原辅助能力。识别结果仅为候选建议，不构成法律、财务、审计或合规意见。</p></section>
         <section className="legal-section"><h2>2. 强制复核</h2><p>你在导出对外版本前，应当逐条复核识别类别、实体边界和脱敏策略；对漏报和误报承担最终确认责任。选择星号遮盖、涂色遮罩或严格删除后，对应内容不可通过映射文件还原。</p></section>
         <section className="legal-section"><h2>3. 授权范围</h2><p>按已购买的许可证类型授权使用。许可证绑定机器码；试用版可全功能评估，但导出页数受限。未经授权不得复制、反编译、绕过授权、批量分发安装包或许可码。</p></section>

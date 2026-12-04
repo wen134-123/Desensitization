@@ -4,7 +4,17 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requestCode, verifyCode, setSessionToken } from "@/lib/api";
 
-export function AuthModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AuthModal({
+  open,
+  onClose,
+  onSuccess,
+  mode,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSuccess?: (email: string) => void;
+  mode: "login" | "register";
+}) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [showCode, setShowCode] = useState(false);
@@ -15,6 +25,10 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   useEffect(() => {
     if (!open) return;
+    setShowCode(false);
+    setStatus("");
+    setError(false);
+    setBusy(false);
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -50,6 +64,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     try {
       const result = await verifyCode(email.trim(), code.trim());
       setSessionToken(result.token);
+      onSuccess?.(email.trim());
       setMessages(
         `${result.is_new_user ? "账号已创建" : "登录成功"}${
           result.linked_orders ? `，已关联 ${result.linked_orders} 个历史订单` : ""
@@ -70,12 +85,15 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     <div className="site-modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="site-modal-card">
         <button className="modal-close" type="button" onClick={onClose} aria-label="关闭">×</button>
-        <h2>注册 / 登录</h2>
+        <div className="modal-eyebrow">邮箱验证码登录</div>
+        <h2>{mode === "login" ? "登录遂新脱敏" : "注册新账号"}</h2>
+        <p className="modal-subtitle">{mode === "login" ? "输入邮箱获取一次性验证码，登录后可查看订单与授权。" : "输入邮箱创建账号，历史订单将按邮箱自动关联。"}</p>
         <label className="field">
           <span>邮箱</span>
           <input
             type="email"
             autoComplete="email"
+            placeholder="name@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
@@ -86,6 +104,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
             <input
               inputMode="numeric"
               maxLength={6}
+              placeholder="6 位数字验证码"
               value={code}
               onChange={(event) => setCode(event.target.value)}
             />

@@ -19,6 +19,34 @@ export type CurrentUser = {
   last_login_at?: string;
 };
 
+export type Invoice = {
+  invoice_no: string;
+  order_no: string;
+  email: string;
+  amount_cents: number;
+  currency: string;
+  title_type: "personal" | "company";
+  title: string;
+  taxpayer_id?: string;
+  receive_email: string;
+  status: "pending" | "issued" | "rejected";
+  invoice_number?: string;
+  invoice_url?: string;
+  created_at: string;
+  issued_at?: string;
+};
+
+export type Trial = {
+  status: "pending" | "issued" | "activated" | "rejected";
+  plan: string;
+  duration_days: number;
+  code?: string;
+  expires_at?: string;
+  created_at: string;
+  issued_at?: string;
+  message: string;
+};
+
 function authHeaders(): Record<string, string> {
   if (typeof window === "undefined") return {};
   const token = localStorage.getItem(TOKEN_KEY);
@@ -81,6 +109,37 @@ export function logout() {
 
 export function fetchMyOrders() {
   return request<{ orders: Order[] }>("/api/v1/orders/mine");
+}
+
+export function fetchMyInvoices() {
+  return request<{ invoices: Invoice[] }>("/api/v1/invoices/mine");
+}
+
+export function requestInvoice(input: {
+  order_no: string;
+  email?: string;
+  title_type: "personal" | "company";
+  title: string;
+  taxpayer_id?: string;
+  receive_email: string;
+  phone?: string;
+  remark?: string;
+  agree: boolean;
+}) {
+  return request<{ invoice: Invoice }>("/api/v1/invoices", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function fetchMyTrial() {
+  return request<{ trial: Trial | null }>("/api/v1/trials/me");
+}
+
+export function requestTrial() {
+  return request<{ trial: Trial; created: boolean }>("/api/v1/trials/request", {
+    method: "POST",
+  });
 }
 
 export function createOrder(input: {

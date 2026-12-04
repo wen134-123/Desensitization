@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "激活指引",
   description:
-    "BidRedact 激活三步：安装客户端、输入激活码、完成本机绑定。含机器码说明与自助换绑规则。",
+    "遂新脱敏激活三步：安装客户端、输入激活码、完成本机绑定。含机器码说明与自助换绑规则。",
 };
 
 export default function ActivatePage() {
@@ -26,7 +26,7 @@ export default function ActivatePage() {
           <div className="steps-3">
             <article className="step-card">
               <h3>安装并打开客户端</h3>
-              <p>从 <Link href="/download">下载页</Link> 安装后打开 BidRedact，未激活也能进入试用模式先验证效果。</p>
+              <p>从 <Link href="/download">下载页</Link> 安装后打开遂新脱敏，未激活也能进入试用模式先验证效果。</p>
             </article>
             <article className="step-card">
               <h3>输入激活码</h3>

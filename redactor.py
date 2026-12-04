@@ -3157,7 +3157,7 @@ def _build_report(
             "出现次数": item["count"],
         })
     return {
-        "工具": "标书脱敏工作台",
+        "工具": "遂新脱敏",
         "引擎版本": ENGINE_VERSION,
         "遮蔽强度": strength_cn,
         "ner_enabled": bool(use_smart),
@@ -3309,7 +3309,7 @@ def redact_document(
     warnings = leak_scan(redacted_text, whitelist_all, excluded_values, items)
     payload = {
         "version": 2,
-        "tool": "标书脱敏工作台 v3",
+        "tool": "遂新脱敏 v3",
         "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "source": src.name,
         "mode": mode,
@@ -3448,7 +3448,7 @@ def _parse_strategies(items: list[str]) -> dict[str, str]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="标书脱敏工具 v3（纯本地）")
+    ap = argparse.ArgumentParser(description="遂新脱敏 v3（纯本地）")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p1 = sub.add_parser("redact", help="识别并脱敏")

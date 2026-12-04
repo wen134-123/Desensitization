@@ -56,7 +56,7 @@ export default function Home() {
       <section className="hero-v2" id="top">
         <div className="container hero-grid-v2">
           <div>
-            <span className="hero-eyebrow">BidRedact · v1.0.11 · 本地脱敏工作台</span>
+            <span className="hero-eyebrow">遂新脱敏 · v1.0.11 · 本地脱敏工作台</span>
             <h1><img className="hero-title-img" src="/hero-title.png" alt="文档发出去之前，先把敏感信息收干净" width={996} height={239} /></h1>
             <p>30 类敏感信息识别，星号遮盖或假名替换。三档遮蔽强度：对内对账留字符，对外提交一键收紧。全程本机运行，文档不上传。</p>
             <div className="hero-actions">
@@ -128,8 +128,8 @@ export default function Home() {
 
       <section className="section-v2" id="download">
         <div className="container download-layout">
-          <article className="download-main"><span className="download-tag">macOS</span><h3>BidRedact for macOS</h3><p>试用无期限 · 无需注册 · 支持 .docx / .txt / .md</p><DownloadButton className="btn btn-accent" href="/download" label="立即下载" /></article>
-          <article className="download-main pending"><span className="download-tag">Windows</span><h3>BidRedact for Windows</h3><p>安装包筹备中，发布后开放下载。</p></article>
+          <article className="download-main"><span className="download-tag">macOS</span><h3>遂新脱敏 for macOS</h3><p>试用无期限 · 无需注册 · 支持 .docx / .txt / .md</p><DownloadButton className="btn btn-accent" href="/download" label="立即下载" /></article>
+          <article className="download-main pending"><span className="download-tag">Windows</span><h3>遂新脱敏 for Windows</h3><p>安装包筹备中，发布后开放下载。</p></article>
         </div>
       </section>
 

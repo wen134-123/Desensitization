@@ -1,0 +1,35 @@
+# BidRedact 官网 + API 反向代理
+# 备案通过后把 server_name 改成 www.你的域名.com
+# 并用 certbot --nginx -d www.你的域名.com -d api.你的域名.com 签发 HTTPS
+
+server {
+    listen 80;
+    server_name _;
+
+    root /srv/bidredact/site;
+    index index.html;
+
+    client_max_body_size 20m;
+
+    gzip on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+
+    location = /healthz {
+        proxy_pass http://127.0.0.1:8000/healthz;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

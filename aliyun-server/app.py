@@ -1,0 +1,1241 @@
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import os
+import random
+import re
+import sqlite3
+import urllib.request
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from email.utils import formatdate
+from pathlib import Path
+from typing import Any, Iterator, Literal
+
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("BIDREACT_DATA_DIR", "/var/lib/bidredact")).resolve()
+RELEASE_DIR = Path(os.environ.get("BIDREACT_RELEASE_DIR", str(DATA_DIR / "releases"))).resolve()
+DB_PATH = Path(os.environ.get("BIDREACT_DB_PATH", str(DATA_DIR / "bidredact.db"))).resolve()
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+
+FEEDBACK_TOKEN = os.environ.get("FEEDBACK_TOKEN", "").strip()
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "").strip()
+AUTH_JWT_SECRET = os.environ.get("AUTH_JWT_SECRET", "").strip()
+AUTH_PEPPER = os.environ.get("AUTH_PEPPER", "").strip()
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+EMAIL_FROM = os.environ.get("EMAIL_FROM", "").strip()
+FEEDBACK_RETENTION_DAYS = int(os.environ.get("FEEDBACK_RETENTION_DAYS", "180"))
+
+MAX_FEEDBACK_RECORDS = 2000
+MAX_EXPORT_RECORDS = 50000
+MAX_BODY_BYTES = 2 * 1024 * 1024
+CODE_TTL_SECONDS = 600
+SESSION_TTL_SECONDS = 14 * 24 * 60 * 60
+MAX_CODE_ATTEMPTS = 5
+
+VALID_DOMAINS = {
+    "bidding_finance", "legal", "finance_audit", "trade_cross_border",
+    "medical_health", "hr_organization", "intellectual_property", "government_it",
+}
+VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+VALID_DECISIONS = {"accept", "reject"}
+FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
+PLANS = {
+    "single": {"label": "单设备版", "amount_cents": 19900, "devices": 1},
+    "dual": {"label": "双设备版", "amount_cents": 29900, "devices": 2},
+}
+CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-BidRedact-Feedback-Token",
+    "Access-Control-Max-Age": "86400",
+}
+
+LOGGER = logging.getLogger("bidredact")
+logging.basicConfig(level=LOG_LEVEL)
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def iso_after(seconds: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+
+
+def connect_db() -> sqlite3.Connection:
+    connection = sqlite3.connect(DB_PATH, timeout=20)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA busy_timeout=5000")
+    connection.execute("PRAGMA foreign_keys=ON")
+    return connection
+
+
+def init_db() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    RELEASE_DIR.mkdir(parents=True, exist_ok=True)
+    connection = connect_db()
+    try:
+        for schema_file in ("schema.sql", "schema-auth-orders.sql", "schema-feedback-privacy.sql"):
+            connection.executescript((ROOT / schema_file).read_text(encoding="utf-8"))
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def sha256_hex(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def b64url(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
+
+
+def b64url_decode(value: str) -> bytes:
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+def hmac_sign(value: str, secret: str) -> str:
+    return b64url(hmac.new(secret.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).digest())
+
+
+def create_token(user: sqlite3.Row) -> str:
+    issued_at = int(datetime.now(timezone.utc).timestamp())
+    header = b64url(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    payload = b64url(json.dumps({
+        "sub": user["id"],
+        "email": user["email"].lower(),
+        "iat": issued_at,
+        "exp": issued_at + SESSION_TTL_SECONDS,
+    }, separators=(",", ":")).encode())
+    signature = hmac_sign(f"{header}.{payload}", AUTH_JWT_SECRET)
+    return f"{header}.{payload}.{signature}"
+
+
+def bearer_token(authorization: str) -> str:
+    return authorization[7:] if authorization.startswith("Bearer ") else ""
+
+
+def read_session(authorization: str) -> dict[str, Any] | None:
+    token = bearer_token(authorization)
+    if not token or not AUTH_JWT_SECRET:
+        return None
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    header, payload, signature = parts
+    expected = hmac_sign(f"{header}.{payload}", AUTH_JWT_SECRET)
+    if not hmac.compare_digest(signature, expected):
+        return None
+    try:
+        claims = json.loads(b64url_decode(payload))
+    except (ValueError, json.JSONDecodeError):
+        return None
+    if not claims.get("sub") or not claims.get("email") or claims.get("exp", 0) * 1000 < int(datetime.now(timezone.utc).timestamp() * 1000):
+        return None
+    return {"user_id": str(claims["sub"]), "email": str(claims["email"]).lower()}
+
+
+def normalize_email(value: Any) -> str:
+    return str(value or "").strip()[:254].lower()
+
+
+def is_valid_email(value: str) -> bool:
+    return re.fullmatch(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", value) is not None
+
+
+def compact(value: Any, max_length: int = 255) -> str:
+    return str(value or "").strip()[:max_length]
+
+
+async def send_email(to: str, subject: str, content: str) -> None:
+    if not RESEND_API_KEY or not EMAIL_FROM:
+        raise RuntimeError("email provider not configured")
+    async with httpx.AsyncClient(timeout=15) as client:
+        response = await client.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+            json={"from": EMAIL_FROM, "to": to, "subject": subject, "text": content},
+        )
+    if response.status_code >= 400:
+        raise RuntimeError(f"email provider error {response.status_code}: {response.text[:200]}")
+
+
+def order_email_content(order: sqlite3.Row) -> str:
+    if order["status"] == "paid":
+        first = "支付确认成功。"
+    else:
+        first = "订单已创建。"
+    return "\n".join([
+        first,
+        "",
+        f"订单号：{order['order_no']}",
+        f"产品：{PLANS.get(order['plan'], {}).get('label', order['plan'])}",
+        f"金额：¥{order['amount_cents'] / 100:.2f}",
+        "下载链接与激活指引请在登录后查看订单。",
+        "如非本人下单，请忽略本邮件。",
+    ])
+
+
+def public_order(order: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "order_no": order["order_no"],
+        "email": order["email"],
+        "plan": order["plan"],
+        "amount_cents": order["amount_cents"],
+        "currency": order["currency"],
+        "status": order["status"],
+        "created_at": order["created_at"],
+        "paid_at": order["paid_at"],
+    }
+
+
+def public_invoice(invoice: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "invoice_no": invoice["invoice_no"],
+        "order_no": invoice["order_no"],
+        "email": invoice["email"],
+        "amount_cents": invoice["amount_cents"],
+        "currency": invoice["currency"],
+        "title_type": invoice["title_type"],
+        "title": invoice["title"],
+        "taxpayer_id": invoice["taxpayer_id"],
+        "receive_email": invoice["receive_email"],
+        "phone": invoice["phone"],
+        "status": invoice["status"],
+        "invoice_number": invoice["invoice_number"],
+        "invoice_url": invoice["invoice_url"],
+        "created_at": invoice["created_at"],
+        "issued_at": invoice["issued_at"],
+    }
+
+
+def public_trial(trial: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "status": trial["status"],
+        "plan": trial["plan"],
+        "duration_days": trial["duration_days"],
+        "code": trial["code"],
+        "expires_at": trial["expires_at"],
+        "created_at": trial["created_at"],
+        "issued_at": trial["issued_at"],
+        "message": "激活码已发放，请在客户端输入激活。" if trial["status"] == "issued" else "试用资格已登记；激活服务上线后会自动发放激活码。",
+    }
+
+
+class FeedbackRecord(BaseModel):
+    category: str = Field(default="", max_length=40)
+    entity: str = Field(default="", max_length=200)
+    decision: str = Field(default="", max_length=20)
+    context: str = Field(default="", max_length=500)
+    occurrence_id: str = Field(default="", max_length=200)
+
+
+class FeedbackPayload(BaseModel):
+    schema_version: Literal[1]
+    submission_id: str = Field(min_length=8, max_length=64)
+    app_version: str = Field(default="", max_length=40)
+    model_version: str = Field(default="", max_length=80)
+    filter_version: str = Field(default="", max_length=80)
+    platform: str = Field(default="", max_length=40)
+    domain: str = Field(max_length=60)
+    context_mode: str = Field(max_length=20)
+    records: list[FeedbackRecord]
+    submitted_at: str = Field(default="", max_length=40)
+
+
+class CodeRequest(BaseModel):
+    email: str
+
+
+class VerifyRequest(BaseModel):
+    email: str
+    code: str
+
+
+class OrderRequest(BaseModel):
+    plan: str = Field(default="", max_length=20)
+    email: str = Field(default="", max_length=254)
+    note: str = Field(default="", max_length=500)
+    agree: bool = False
+
+
+class LookupRequest(BaseModel):
+    email: str
+    order_no: str = Field(max_length=40)
+
+
+class InvoiceRequest(BaseModel):
+    order_no: str = Field(max_length=40)
+    email: str = Field(default="", max_length=254)
+    title_type: str = Field(default="company", max_length=20)
+    title: str = Field(min_length=1, max_length=200)
+    taxpayer_id: str = Field(default="", max_length=40)
+    receive_email: str = Field(default="", max_length=254)
+    phone: str = Field(default="", max_length=40)
+    remark: str = Field(default="", max_length=300)
+    agree: bool = False
+
+
+class AdminInvoiceRequest(BaseModel):
+    status: Literal["pending", "issued", "rejected"]
+    invoice_number: str = Field(default="", max_length=80)
+    invoice_url: str = Field(default="", max_length=500)
+    provider: str = Field(default="", max_length=60)
+
+
+class AdminTrialRequest(BaseModel):
+    status: Literal["pending", "issued", "activated", "rejected"]
+    code: str = Field(default="", max_length=60)
+    duration_days: int = Field(default=3, ge=1, le=30)
+    expires_at: str = Field(default="", max_length=40)
+
+
+def require_feedback_token(
+    x_bidredact_feedback_token: str = Header(default="", alias="X-BidRedact-Feedback-Token"),
+) -> bool:
+    if not FEEDBACK_TOKEN:
+        raise HTTPException(status_code=503, detail="FEEDBACK_TOKEN is not configured")
+    if x_bidredact_feedback_token != FEEDBACK_TOKEN:
+        raise HTTPException(status_code=401, detail="invalid feedback token")
+    return True
+
+
+def require_admin_token(authorization: str = Header(default="")) -> None:
+    if not ADMIN_TOKEN or authorization != f"Bearer {ADMIN_TOKEN}":
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+
+ADMIN_TABLES = {
+    "users": "注册用户",
+    "auth_codes": "邮箱验证码",
+    "orders": "订单",
+    "order_events": "订单事件",
+    "invoices": "发票申请",
+    "trial_requests": "试用资格",
+    "feedback_submissions": "反馈提交",
+    "feedback_records": "反馈记录",
+    "feedback_submission_privacy": "反馈隐私设置",
+}
+
+
+ADMIN_COLUMN_LABELS = {
+    "users": {
+        "id": "用户 ID", "email": "邮箱", "email_verified": "邮箱已验证",
+        "created_at": "注册时间", "last_login_at": "最近登录",
+    },
+    "auth_codes": {
+        "id": "记录 ID", "email": "邮箱", "purpose": "用途", "code_hash": "验证码哈希",
+        "expires_at": "过期时间", "attempts": "尝试次数", "consumed_at": "消费时间",
+        "created_ip_hash": "IP 哈希", "created_at": "创建时间",
+    },
+    "orders": {
+        "id": "订单 ID", "order_no": "订单号", "email": "邮箱", "user_id": "用户 ID",
+        "plan": "产品版本", "amount_cents": "金额（分）", "currency": "币种",
+        "status": "状态", "payment_provider": "支付渠道", "payment_ref": "支付流水号",
+        "download_key": "下载文件", "activation_code": "激活码", "note": "备注",
+        "created_at": "创建时间", "updated_at": "更新时间", "paid_at": "支付时间",
+        "linked_at": "关联时间",
+    },
+    "order_events": {
+        "id": "事件 ID", "order_id": "订单 ID", "event": "事件", "detail": "详情",
+        "created_at": "创建时间",
+    },
+    "invoices": {
+        "id": "发票 ID", "invoice_no": "申请编号", "order_no": "订单号", "user_id": "用户 ID",
+        "email": "下单邮箱", "amount_cents": "金额（分）", "currency": "币种",
+        "title_type": "抬头类型", "title": "抬头", "taxpayer_id": "纳税人识别号",
+        "receive_email": "接收邮箱", "phone": "手机号", "remark": "备注", "status": "状态",
+        "provider": "开票服务商", "invoice_number": "数电票号码", "invoice_url": "发票链接",
+        "created_at": "申请时间", "updated_at": "更新时间", "issued_at": "开具时间",
+    },
+    "trial_requests": {
+        "id": "申请 ID", "user_id": "用户 ID", "email": "邮箱", "code": "试用激活码",
+        "status": "状态", "plan": "类型", "duration_days": "试用天数", "created_at": "申请时间",
+        "issued_at": "发放时间", "activated_at": "激活时间", "activated_machine": "绑定机器码",
+        "expires_at": "到期时间",
+    },
+    "feedback_submissions": {
+        "id": "记录 ID", "submission_id": "提交 ID", "app_version": "应用版本",
+        "model_version": "模型版本", "filter_version": "过滤器版本", "platform": "平台",
+        "domain": "业务领域", "submitted_at": "提交时间", "received_at": "接收时间",
+        "record_count": "记录数",
+    },
+    "feedback_records": {
+        "id": "记录 ID", "submission_id": "提交 ID", "category": "类别", "entity": "实体",
+        "decision": "判定", "context": "上下文", "occurrence_id": "位置 ID",
+    },
+    "feedback_submission_privacy": {
+        "submission_id": "提交 ID", "context_mode": "隐私模式", "created_at": "创建时间",
+    },
+}
+
+
+ADMIN_UI_HTML = r"""<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>遂新脱敏 · 数据库查看</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f6fb; color: #172b4d; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+    header { position: sticky; top: 0; z-index: 2; padding: 18px 28px; background: rgba(255,255,255,.92); border-bottom: 1px solid #e3ebf5; backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    h1 { margin: 0; font-size: 19px; }
+    main { max-width: 1440px; margin: 24px auto; padding: 0 20px; }
+    .tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding-bottom: 16px; }
+    .tab { border: 1px solid #dbe5f2; background: #fff; color: #24435c; border-radius: 999px; padding: 9px 14px; cursor: pointer; white-space: nowrap; font-weight: 700; }
+    .tab.active { background: #1664ff; border-color: #1664ff; color: #fff; }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    input, button { font: inherit; }
+    input { min-width: 260px; padding: 10px 14px; border: 1px solid #c9d7e6; border-radius: 10px; background: #fff; }
+    button { padding: 10px 16px; border: 0; border-radius: 10px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; }
+    button.secondary { background: #eef2f8; color: #24435c; }
+    .card { background: #fff; border: 1px solid #e3ebf5; border-radius: 16px; overflow: auto; box-shadow: 0 14px 40px rgba(15,35,60,.07); }
+    table { width: 100%; border-collapse: collapse; min-width: 900px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid #edf2f8; text-align: left; vertical-align: top; max-width: 320px; overflow-wrap: anywhere; font-size: 13px; }
+    th { background: #f7faff; color: #40536f; white-space: nowrap; position: sticky; top: 0; }
+    tr:hover td { background: #fafcff; }
+    .login { max-width: 420px; margin: 12vh auto; background: #fff; padding: 34px; border-radius: 18px; box-shadow: 0 24px 64px rgba(15,35,60,.16); }
+    .login h2 { margin: 0 0 18px; }
+    .muted { color: #64748b; }
+    .status { padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3ebf5; margin-bottom: 14px; }
+    .empty { padding: 40px; text-align: center; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="login">
+      <h2>管理员登录</h2>
+      <p class="muted">输入服务器 ADMIN_TOKEN。令牌只保存在当前浏览器标签页，不做持久化。</p>
+      <input id="token" type="password" placeholder="ADMIN_TOKEN">
+      <p><button onclick="saveToken()">进入</button></p>
+    </div>
+  </div>
+  <script>
+    const TABLES = __TABLES_JSON__;
+    const COLUMN_LABELS = __COLUMN_LABELS_JSON__;
+    let activeTable = "users";
+    let searchTerm = "";
+
+    async function api(path) {
+      const response = await fetch(path, {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) throw new Error("unauthorized");
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "加载失败");
+      return response.json();
+    }
+
+    function shell() {
+      document.getElementById("app").innerHTML = `
+        <header>
+          <div><h1>遂新脱敏 · 数据库查看</h1><span class="muted">只读视图 · 不提供修改入口</span></div>
+          <div><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
+        </header>
+        <main>
+          <div class="tabs">${Object.entries(TABLES).map(([key, label]) => `<button class="tab" data-key="${key}" onclick="selectTable('${key}')">${label}</button>`).join("")}</div>
+          <div class="toolbar">
+            <input id="search" placeholder="搜索本表字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter')refresh()">
+            <button onclick="refresh()">搜索</button>
+            <span class="muted" id="count"></span>
+          </div>
+          <div id="result" class="card"></div>
+        </main>`;
+      setActiveTab();
+    }
+
+    function setActiveTab() {
+      document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item.dataset.key === activeTable));
+    }
+
+    function saveToken() {
+      const value = document.getElementById("token").value.trim();
+      if (!value) return;
+      sessionStorage.setItem("bidredact_admin_token", value);
+      shell();
+      refresh();
+    }
+
+    function exitAdmin() {
+      sessionStorage.removeItem("bidredact_admin_token");
+      location.reload();
+    }
+
+    function selectTable(key) {
+      activeTable = key;
+      searchTerm = "";
+      document.getElementById("search").value = "";
+      setActiveTab();
+      refresh();
+    }
+
+    function renderRows(data) {
+      const columns = data.columns || [];
+      const rows = data.rows || [];
+      document.getElementById("count").textContent = `共 ${data.total ?? rows.length} 条`;
+      if (!rows.length) { document.getElementById("result").innerHTML = '<div class="empty">暂无数据</div>'; return; }
+      const labels = COLUMN_LABELS[data.table] || {};
+      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${row[c] ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    }
+
+    async function refresh() {
+      searchTerm = document.getElementById("search").value.trim();
+      try {
+        const [meta, rows] = await Promise.all([
+          api(`/api/v1/admin/db/tables`),
+          api(`/api/v1/admin/db/rows/${activeTable}?limit=100&search=${encodeURIComponent(searchTerm)}`)
+        ]);
+        document.getElementById("count").textContent = `共 ${meta.tables[activeTable] ?? 0} 条`;
+        renderRows(rows);
+      } catch (error) {
+        if (error.message === "unauthorized") { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        document.getElementById("result").innerHTML = `<div class="empty">${error.message}</div>`;
+      }
+    }
+
+    if (sessionStorage.getItem("bidredact_admin_token")) { shell(); refresh(); }
+  </script>
+</body>
+</html>"""
+
+
+def require_export_token(
+    token: str = "",
+    x_bidredact_feedback_token: str = Header(default="", alias="X-BidRedact-Feedback-Token"),
+) -> None:
+    if not FEEDBACK_TOKEN:
+        raise HTTPException(status_code=503, detail="FEEDBACK_TOKEN is not configured")
+    if token != FEEDBACK_TOKEN and x_bidredact_feedback_token != FEEDBACK_TOKEN:
+        raise HTTPException(status_code=401, detail="invalid export token")
+
+
+def validate_record(record: FeedbackRecord, context_mode: str) -> dict[str, str] | None:
+    category = record.category[:40].upper()
+    decision = record.decision[:20].lower()
+    entity = record.entity[:200].strip()
+    context = record.context[:500]
+    if category not in VALID_CATEGORIES or decision not in VALID_DECISIONS or not entity:
+        return None
+    if context_mode == "hash":
+        if not re.fullmatch(r"^hash:[0-9a-f]{8,64}$", entity, re.I) or context:
+            return None
+    elif context_mode == "result":
+        if context:
+            return None
+    elif context_mode == "short":
+        if not context or len(context) > 200 or entity not in context:
+            return None
+    elif not context or entity not in context:
+        return None
+    return {
+        "category": category,
+        "entity": entity,
+        "decision": decision,
+        "context": context,
+        "occurrence_id": record.occurrence_id[:200],
+    }
+
+
+def export_rows() -> list[sqlite3.Row]:
+    connection = connect_db()
+    try:
+        return connection.execute(
+            """SELECT
+                 s.submission_id, s.submitted_at, s.received_at, s.app_version,
+                 s.model_version, s.filter_version, s.platform, s.domain,
+                 r.category, r.decision, r.entity, r.context, r.occurrence_id,
+                 p.context_mode
+               FROM feedback_submissions s
+               JOIN feedback_records r ON r.submission_id = s.submission_id
+               LEFT JOIN feedback_submission_privacy p ON p.submission_id = s.submission_id
+               ORDER BY s.id DESC, r.id ASC LIMIT ?""",
+            (MAX_EXPORT_RECORDS,),
+        ).fetchall()
+    finally:
+        connection.close()
+
+
+def csv_cell(value: Any) -> str:
+    text = str(value if value is not None else "")
+    return f'"{text.replace('"', '""')}"' if re.search(r'[",\r\n]', text) else text
+
+
+def attachment_disposition(filename: str) -> str:
+    ascii_name = re.sub(r"[^\w.-]+", "_", filename)
+    encoded = urllib.request.quote(filename, safe="")
+    return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded}'
+
+
+def purge_expired_feedback_once() -> None:
+    if FEEDBACK_RETENTION_DAYS <= 0:
+        return
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=FEEDBACK_RETENTION_DAYS)).isoformat().replace("+00:00", "Z")
+    connection = connect_db()
+    try:
+        with connection:
+            connection.execute("DELETE FROM feedback_records WHERE submission_id IN (SELECT submission_id FROM feedback_submissions WHERE received_at < ?)", (cutoff,))
+            connection.execute("DELETE FROM feedback_submission_privacy WHERE submission_id IN (SELECT submission_id FROM feedback_submissions WHERE received_at < ?)", (cutoff,))
+            connection.execute("DELETE FROM feedback_submissions WHERE received_at < ?", (cutoff,))
+    finally:
+        connection.close()
+
+
+async def retention_worker() -> None:
+    while True:
+        await asyncio.sleep(24 * 60 * 60)
+        try:
+            purge_expired_feedback_once()
+        except Exception:
+            LOGGER.exception("feedback retention failed")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> Iterator[None]:
+    init_db()
+    task = asyncio.create_task(retention_worker())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="BidRedact Backend", docs_url=None, redoc_url=None, lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-BidRedact-Feedback-Token"],
+)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_to_worker_format(request: Request, exc: HTTPException) -> JSONResponse:
+    detail = exc.detail if isinstance(exc.detail, str) else "请求参数无效"
+    response = JSONResponse({"error": detail}, status_code=exc.status_code)
+    for key, value in CORS_HEADERS.items():
+        response.headers[key] = value
+    return response
+
+
+@app.middleware("http")
+async def cors_headers(request: Request, call_next):
+    response = await call_next(request)
+    for key, value in CORS_HEADERS.items():
+        response.headers[key] = value
+    return response
+
+
+@app.get("/healthz")
+def health() -> dict[str, Any]:
+    return {"ok": True, "service": "bidredact-feedback", "configured": bool(FEEDBACK_TOKEN)}
+
+
+@app.post("/api/v1/feedback")
+async def receive_feedback(
+    payload: FeedbackPayload,
+    request: Request,
+    _: None = Depends(require_feedback_token),
+) -> dict[str, Any]:
+    declared_length = int(request.headers.get("content-length") or 0)
+    if declared_length > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="payload too large")
+    if payload.domain not in VALID_DOMAINS:
+        raise HTTPException(status_code=400, detail="invalid domain")
+    if payload.context_mode not in FEEDBACK_CONTEXT_MODES:
+        raise HTTPException(status_code=400, detail="invalid context_mode")
+    submission_id = re.sub(r"[^0-9a-zA-Z_-]", "", payload.submission_id[:64])
+    if len(submission_id) < 8:
+        raise HTTPException(status_code=400, detail="invalid submission_id")
+    if not payload.records or len(payload.records) > MAX_FEEDBACK_RECORDS:
+        raise HTTPException(status_code=413, detail="invalid record count")
+    records = [record for record in (validate_record(item, payload.context_mode) for item in payload.records) if record]
+    if not records:
+        raise HTTPException(status_code=400, detail="no valid feedback records")
+
+    try:
+        connection = connect_db()
+        try:
+            with connection:
+                connection.execute(
+                    """INSERT INTO feedback_submissions
+                       (submission_id, app_version, model_version, filter_version, platform,
+                        domain, submitted_at, record_count)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(submission_id) DO NOTHING""",
+                    (submission_id, compact(payload.app_version, 40), compact(payload.model_version, 80),
+                     compact(payload.filter_version, 80), compact(payload.platform, 40), payload.domain,
+                     compact(payload.submitted_at, 40), len(records)),
+                )
+                for record in records:
+                    connection.execute(
+                        """INSERT OR IGNORE INTO feedback_records
+                           (submission_id, category, entity, decision, context, occurrence_id)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (submission_id, record["category"], record["entity"], record["decision"],
+                         record["context"], record["occurrence_id"]),
+                    )
+                connection.execute(
+                    "INSERT OR IGNORE INTO feedback_submission_privacy (submission_id, context_mode) VALUES (?, ?)",
+                    (submission_id, payload.context_mode),
+                )
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        LOGGER.exception("failed to persist feedback")
+        raise HTTPException(status_code=500, detail="failed to persist feedback")
+    return {"accepted": True, "submission_id": submission_id, "records": len(records)}
+
+
+@app.get("/api/v1/feedback/export.jsonl")
+def export_feedback_jsonl(_: None = Depends(require_export_token)) -> Response:
+    rows = export_rows()
+    body = "\n".join(json.dumps(dict(row), ensure_ascii=False, separators=(",", ":")) for row in rows)
+    body += "\n" if rows else ""
+    filename = f"bidredact-feedback-{datetime.now(timezone.utc).date().isoformat()}.jsonl"
+    return Response(
+        content=body,
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={"Content-Disposition": attachment_disposition(filename), "Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/v1/feedback/export.csv")
+def export_feedback_csv(_: None = Depends(require_export_token)) -> Response:
+    rows = export_rows()
+    headers = ["submission_id", "submitted_at", "received_at", "app_version", "model_version",
+               "filter_version", "platform", "domain", "context_mode", "category", "decision",
+               "entity", "context", "occurrence_id"]
+    lines = [",".join(headers)]
+    lines.extend(",".join(csv_cell(row[key]) for key in headers) for row in rows)
+    body = "\ufeff" + "\r\n".join(lines) + "\r\n"
+    filename = f"bidredact-feedback-{datetime.now(timezone.utc).date().isoformat()}.csv"
+    return Response(
+        content=body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": attachment_disposition(filename), "Cache-Control": "no-store"},
+    )
+
+
+@app.delete("/api/v1/admin/feedback/{submission_id}")
+def delete_feedback(submission_id: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    normalized = re.sub(r"[^0-9a-zA-Z_-]", "", submission_id[:64])
+    if not normalized:
+        raise HTTPException(status_code=400, detail="invalid submission id")
+    try:
+        connection = connect_db()
+        try:
+            with connection:
+                connection.execute("DELETE FROM feedback_records WHERE submission_id = ?", (normalized,))
+                connection.execute("DELETE FROM feedback_submission_privacy WHERE submission_id = ?", (normalized,))
+                connection.execute("DELETE FROM feedback_submissions WHERE submission_id = ?", (normalized,))
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        raise HTTPException(status_code=500, detail="failed to delete feedback")
+    return {"accepted": True, "submission_id": normalized}
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_database_ui() -> Response:
+    html = ADMIN_UI_HTML.replace("__TABLES_JSON__", json.dumps(ADMIN_TABLES, ensure_ascii=False))
+    html = html.replace("__COLUMN_LABELS_JSON__", json.dumps(ADMIN_COLUMN_LABELS, ensure_ascii=False))
+    return Response(content=html, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/v1/admin/db/tables")
+def admin_db_tables(_: None = Depends(require_admin_token)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        counts = {
+            table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+            for table in ADMIN_TABLES
+        }
+    finally:
+        connection.close()
+    return {"tables": counts}
+
+
+@app.get("/api/v1/admin/db/rows/{table}")
+def admin_db_rows(
+    table: str,
+    limit: int = 100,
+    offset: int = 0,
+    search: str = "",
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    if table not in ADMIN_TABLES:
+        raise HTTPException(status_code=404, detail="table not found")
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
+    connection = connect_db()
+    try:
+        columns = [row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()]
+        where_sql = ""
+        params: list[Any] = []
+        if search:
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            where_sql = " WHERE " + " OR ".join(
+                f'CAST("{column}" AS TEXT) LIKE ? ESCAPE \'\\\'' for column in columns
+            )
+            params = [f"%{escaped}%"] * len(columns)
+        total = connection.execute(f'SELECT COUNT(*) FROM "{table}"{where_sql}', params).fetchone()[0]
+        rows = connection.execute(
+            f'SELECT * FROM "{table}"{where_sql} ORDER BY rowid DESC LIMIT ? OFFSET ?',
+            [*params, limit, offset],
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"table": table, "columns": columns, "rows": [dict(row) for row in rows], "total": total}
+
+
+@app.get("/manifest.json")
+def manifest(request: Request) -> JSONResponse:
+    path = RELEASE_DIR / "manifest.json"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="manifest not found")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail="invalid manifest") from exc
+    download_key = re.sub(r"[^0-9a-zA-Z._-]", "", compact(data.get("download_key"), 200))
+    if download_key and re.search(r"\.(zip|json)$", download_key, re.I):
+        url = str(request.base_url).rstrip("/") + f"/download/{download_key}"
+        data["download_url"] = url
+        data["url"] = url
+    return JSONResponse(data, headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/download/{key}")
+def download_release(key: str) -> FileResponse:
+    raw_key = compact(key, 200)
+    if not raw_key or "/" in raw_key or ".." in raw_key or not re.search(r"\.(zip|json)$", raw_key, re.I):
+        raise HTTPException(status_code=400, detail="invalid download key")
+    path = (RELEASE_DIR / "releases" / raw_key).resolve()
+    if RELEASE_DIR not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="release not found")
+    return FileResponse(
+        path,
+        filename=raw_key,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/v1/auth/request-code")
+async def auth_request_code(payload: CodeRequest, request: Request) -> dict[str, Any]:
+    email = normalize_email(payload.email)
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="请输入有效邮箱地址")
+    if not AUTH_JWT_SECRET or not AUTH_PEPPER:
+        raise HTTPException(status_code=500, detail="账号服务未完成配置")
+    connection = connect_db()
+    try:
+        cutoff = iso_after(-600)
+        recent = connection.execute(
+            "SELECT COUNT(*) AS count FROM auth_codes WHERE email = ? AND created_at > ?", (email, cutoff)
+        ).fetchone()["count"]
+        if recent >= 5:
+            raise HTTPException(status_code=429, detail="验证码发送过于频繁，请 10 分钟后再试")
+        existing = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        purpose = "login" if existing else "signup"
+        code = f"{random.randrange(1000000):06d}"
+        code_hash = sha256_hex(f"{email}:{purpose}:{code}:{AUTH_PEPPER}")
+        ip_hash = sha256_hex(f"{request.client.host if request.client else ''}:{AUTH_PEPPER}")
+        with connection:
+            connection.execute(
+                """INSERT INTO auth_codes
+                   (id, email, purpose, code_hash, expires_at, attempts, created_ip_hash, created_at)
+                   VALUES (?, ?, ?, ?, ?, 0, ?, ?)""",
+                (str(uuid.uuid4()), email, purpose, code_hash, iso_after(CODE_TTL_SECONDS), ip_hash, now_iso()),
+            )
+    finally:
+        connection.close()
+    try:
+        await send_email(email, "BidRedact 登录验证码", f"你的 BidRedact 验证码是：{code}\n\n10 分钟内有效。如果不是你本人操作，请忽略这封邮件。")
+    except Exception as exc:
+        LOGGER.error("%s", exc)
+        detail = "验证码邮件发送失败，请稍后重试"
+        if "testing emails to your own email address" in str(exc):
+            detail = f"Resend 测试模式只能发送到测试账号邮箱：{EMAIL_FROM.replace('onboarding@resend.dev', 'correhcj8@gmail.com')}"
+        elif "use our testing email address" in str(exc):
+            detail = "Resend 测试模式不支持该邮箱；请使用 correhcj8@gmail.com，或完成发件域名验证后再测试"
+        elif "has not been verified" in str(exc):
+            detail = "发件域名尚未在 Resend 验证，正式上线前请先完成域名验证"
+        raise HTTPException(status_code=500, detail=detail)
+    return {"sent": True, "mode": purpose, "expires_in_seconds": CODE_TTL_SECONDS}
+
+
+@app.post("/api/v1/auth/verify")
+async def auth_verify(payload: VerifyRequest) -> dict[str, Any]:
+    email = normalize_email(payload.email)
+    code = compact(payload.code, 6).replace("\\D", "")
+    code = "".join(char for char in code if char.isdigit())[:6]
+    if not is_valid_email(email) or len(code) != 6:
+        raise HTTPException(status_code=400, detail="请输入有效邮箱和 6 位验证码")
+    connection = connect_db()
+    try:
+        record = connection.execute(
+            """SELECT * FROM auth_codes WHERE email = ? AND consumed_at IS NULL AND expires_at > ?
+               ORDER BY created_at DESC LIMIT 1""",
+            (email, now_iso()),
+        ).fetchone()
+        if record is None:
+            raise HTTPException(status_code=400, detail="验证码无效或已过期")
+        if record["attempts"] >= MAX_CODE_ATTEMPTS:
+            with connection:
+                connection.execute("UPDATE auth_codes SET consumed_at = ? WHERE id = ?", (now_iso(), record["id"]))
+            raise HTTPException(status_code=400, detail="尝试次数过多，请重新获取验证码")
+        expected_hash = sha256_hex(f"{email}:{record['purpose']}:{code}:{AUTH_PEPPER}")
+        if not hmac.compare_digest(expected_hash, record["code_hash"]):
+            with connection:
+                connection.execute("UPDATE auth_codes SET attempts = attempts + 1 WHERE id = ?", (record["id"],))
+            raise HTTPException(status_code=400, detail="验证码不正确")
+        timestamp = now_iso()
+        with connection:
+            connection.execute("UPDATE auth_codes SET consumed_at = ? WHERE id = ?", (timestamp, record["id"]))
+            connection.execute(
+                """INSERT INTO users (id, email, email_verified, created_at, last_login_at)
+                   VALUES (?, ?, 1, ?, ?)
+                   ON CONFLICT(email) DO UPDATE SET email_verified = 1, last_login_at = excluded.last_login_at""",
+                (str(uuid.uuid4()), email, timestamp, timestamp),
+            )
+        user = connection.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        cursor = connection.execute(
+            "UPDATE orders SET user_id = ?, linked_at = ? WHERE email = ? AND user_id IS NULL",
+            (user["id"], timestamp, email),
+        )
+        connection.execute(
+            """INSERT INTO trial_requests
+               (id, user_id, email, status, plan, duration_days, created_at)
+               VALUES (?, ?, ?, 'pending', 'trial', 3, ?)
+               ON CONFLICT(user_id) DO NOTHING""",
+            (str(uuid.uuid4()), user["id"], email, timestamp),
+        )
+        connection.commit()
+        linked_orders = cursor.rowcount
+    finally:
+        connection.close()
+    return {
+        "token": create_token(user),
+        "expires_at": iso_after(SESSION_TTL_SECONDS),
+        "user": {"id": user["id"], "email": user["email"]},
+        "is_new_user": record["purpose"] == "signup",
+        "linked_orders": linked_orders,
+    }
+
+
+@app.get("/api/v1/auth/me")
+def current_user(authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    connection = connect_db()
+    try:
+        user = connection.execute(
+            "SELECT id, email, created_at, last_login_at FROM users WHERE id = ? AND email = ?",
+            (session["user_id"], session["email"]),
+        ).fetchone()
+    finally:
+        connection.close()
+    if user is None:
+        raise HTTPException(status_code=401, detail="登录状态无效")
+    return {"user": {"id": user["id"], "email": user["email"], "created_at": user["created_at"], "last_login_at": user["last_login_at"]}}
+
+
+@app.post("/api/v1/auth/logout")
+def logout() -> dict[str, Any]:
+    return {"ok": True}
+
+
+@app.post("/api/v1/orders")
+async def create_order(payload: OrderRequest, authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="请填写用于接收订单信息的邮箱")
+    if payload.plan not in PLANS:
+        raise HTTPException(status_code=400, detail="无效的产品版本")
+    if payload.agree is not True:
+        raise HTTPException(status_code=400, detail="请阅读并同意用户协议与隐私政策")
+    timestamp = now_iso()
+    order_id = str(uuid.uuid4())
+    order_no = f"BR-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
+    connection = connect_db()
+    try:
+        existing_user = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        with connection:
+            connection.execute(
+                """INSERT INTO orders
+                   (id, order_no, email, user_id, plan, amount_cents, currency, status, note, created_at, updated_at, linked_at)
+                   VALUES (?, ?, ?, ?, ?, ?, 'CNY', 'pending', ?, ?, ?, ?)""",
+                (order_id, order_no, email, existing_user["id"] if existing_user else None, payload.plan,
+                 PLANS[payload.plan]["amount_cents"], compact(payload.note, 500) or None, timestamp, timestamp,
+                 timestamp if existing_user else None),
+            )
+            connection.execute(
+                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'created', ?, ?)",
+                (str(uuid.uuid4()), order_id, json.dumps({"plan": payload.plan, "email": email, "session": bool(session)}, ensure_ascii=False), timestamp),
+            )
+        order = connection.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    finally:
+        connection.close()
+    try:
+        await send_email(email, f"BidRedact 订单确认 {order_no}", order_email_content(order))
+        email_sent = True
+        warning = None
+    except Exception as exc:
+        LOGGER.error("%s", exc)
+        email_sent = False
+        warning = "订单已创建，但确认邮件发送失败；请通过支持邮箱联系我们。"
+    return {"order": public_order(order), "email_sent": email_sent, "warning": warning}
+
+
+@app.post("/api/v1/orders/lookup")
+def lookup_order(payload: LookupRequest) -> dict[str, Any]:
+    email = normalize_email(payload.email)
+    order_no = compact(payload.order_no, 40).upper()
+    if not is_valid_email(email) or not order_no:
+        raise HTTPException(status_code=400, detail="请填写下单邮箱和订单号")
+    connection = connect_db()
+    try:
+        order = connection.execute("SELECT * FROM orders WHERE email = ? AND order_no = ?", (email, order_no)).fetchone()
+    finally:
+        connection.close()
+    if order is None:
+        raise HTTPException(status_code=404, detail="未找到匹配订单")
+    return {"order": public_order(order)}
+
+
+@app.get("/api/v1/orders/mine")
+def my_orders(authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 100",
+            (session["user_id"], session["email"]),
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"orders": [public_order(row) for row in rows]}
+
+
+@app.get("/api/v1/trials/me")
+def my_trial(authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    connection = connect_db()
+    try:
+        trial = connection.execute(
+            "SELECT * FROM trial_requests WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 1",
+            (session["user_id"], session["email"]),
+        ).fetchone()
+    finally:
+        connection.close()
+    return {"trial": public_trial(trial) if trial else None}
+
+
+@app.post("/api/v1/trials/request")
+def request_trial(authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    timestamp = now_iso()
+    trial_id = str(uuid.uuid4())
+    code = f"TRIAL-{''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', k=8))}"
+    connection = connect_db()
+    try:
+        trial = connection.execute(
+            "SELECT * FROM trial_requests WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 1",
+            (session["user_id"], session["email"]),
+        ).fetchone()
+        if trial:
+            return {"trial": public_trial(trial), "created": False}
+        with connection:
+            connection.execute(
+                """INSERT INTO trial_requests
+                   (id, user_id, email, code, status, plan, duration_days, created_at)
+                   VALUES (?, ?, ?, ?, 'pending', 'trial', 3, ?)""",
+                (trial_id, session["user_id"], session["email"], code, timestamp),
+            )
+        trial = connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial_id,)).fetchone()
+    finally:
+        connection.close()
+    return {"trial": public_trial(trial), "created": True}
+
+
+@app.post("/api/v1/invoices")
+async def request_invoice(payload: InvoiceRequest, authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    receive_email = normalize_email(payload.receive_email or email)
+    if not is_valid_email(email) or not is_valid_email(receive_email):
+        raise HTTPException(status_code=400, detail="请填写有效的下单邮箱和接收邮箱")
+    if payload.title_type not in {"personal", "company"}:
+        raise HTTPException(status_code=400, detail="发票抬头类型无效")
+    if payload.title_type == "company" and not re.fullmatch(r"[0-9A-Z]{18}", payload.taxpayer_id.strip().upper() or ""):
+        raise HTTPException(status_code=400, detail="单位抬头必须填写 18 位纳税人识别号")
+    if payload.agree is not True:
+        raise HTTPException(status_code=400, detail="请确认发票信息准确")
+    order_no = compact(payload.order_no, 40).upper()
+    invoice_no = f"INV-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
+    connection = connect_db()
+    try:
+        order = connection.execute(
+            "SELECT * FROM orders WHERE order_no = ? AND email = ?", (order_no, email)
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="未找到匹配订单")
+        if order["status"] != "paid":
+            raise HTTPException(status_code=400, detail="仅已支付订单可申请开票")
+        if connection.execute("SELECT id FROM invoices WHERE order_no = ?", (order_no,)).fetchone():
+            raise HTTPException(status_code=409, detail="该订单已提交开票申请")
+        with connection:
+            connection.execute(
+                """INSERT INTO invoices
+                   (id, invoice_no, order_no, user_id, email, amount_cents, currency, title_type, title,
+                    taxpayer_id, receive_email, phone, remark, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (
+                    str(uuid.uuid4()), invoice_no, order_no, order["user_id"], email, order["amount_cents"], order["currency"],
+                    payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
+                    receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None, timestamp := now_iso(), timestamp,
+                ),
+            )
+        invoice = connection.execute("SELECT * FROM invoices WHERE order_no = ?", (order_no,)).fetchone()
+    finally:
+        connection.close()
+    try:
+        await send_email(
+            receive_email,
+            f"遂新脱敏 发票申请确认 {invoice_no}",
+            f"订单 {order_no} 的数电票申请已提交。\n申请编号：{invoice_no}\n状态：待开具。\n我们会在开具完成后发送发票链接。",
+        )
+    except Exception as exc:
+        LOGGER.error("invoice email failed: %s", exc)
+    return {"invoice": public_invoice(invoice)}
+
+
+@app.get("/api/v1/invoices/mine")
+def my_invoices(authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM invoices WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 100",
+            (session["user_id"], session["email"]),
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"invoices": [public_invoice(row) for row in rows]}
+
+
+@app.post("/api/v1/admin/invoices/{invoice_no}")
+async def update_invoice(
+    invoice_no: str,
+    payload: AdminInvoiceRequest,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    require_admin_token(authorization)
+    clean_no = compact(invoice_no, 40).upper()
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        invoice = connection.execute("SELECT * FROM invoices WHERE invoice_no = ?", (clean_no,)).fetchone()
+        if invoice is None:
+            raise HTTPException(status_code=404, detail="invoice not found")
+        if payload.status == "issued" and not payload.invoice_number.strip():
+            raise HTTPException(status_code=400, detail="开具时必须填写数电票号码")
+        with connection:
+            connection.execute(
+                """UPDATE invoices SET status = ?, provider = ?, invoice_number = ?, invoice_url = ?,
+                   updated_at = ?, issued_at = CASE WHEN ? = 'issued' THEN ? ELSE issued_at END
+                   WHERE invoice_no = ?""",
+                (payload.status, compact(payload.provider, 60) or None, compact(payload.invoice_number, 80) or None,
+                 compact(payload.invoice_url, 500) or None, timestamp, payload.status, timestamp, clean_no),
+            )
+        updated = connection.execute("SELECT * FROM invoices WHERE invoice_no = ?", (clean_no,)).fetchone()
+    finally:
+        connection.close()
+    return {"invoice": public_invoice(updated)}
+
+
+@app.post("/api/v1/admin/trials/{trial_id}")
+async def update_trial(
+    trial_id: str,
+    payload: AdminTrialRequest,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    require_admin_token(authorization)
+    clean_id = compact(trial_id, 64)
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        trial = connection.execute("SELECT * FROM trial_requests WHERE id = ?", (clean_id,)).fetchone()
+        if trial is None:
+            raise HTTPException(status_code=404, detail="trial not found")
+        with connection:
+            connection.execute(
+                """UPDATE trial_requests SET status = ?, code = ?, duration_days = ?, expires_at = ?,
+                   issued_at = CASE WHEN ? = 'issued' THEN ? ELSE issued_at END WHERE id = ?""",
+                (payload.status, compact(payload.code, 60) or None, payload.duration_days,
+                 compact(payload.expires_at, 40) or None, payload.status, timestamp, clean_id),
+            )
+        updated = connection.execute("SELECT * FROM trial_requests WHERE id = ?", (clean_id,)).fetchone()
+    finally:
+        connection.close()
+    return {"trial": public_trial(updated)}
+
+
+@app.post("/api/v1/admin/orders/{order_no}")
+async def mark_order_paid(
+    order_no: str,
+    request: Request,
+    authorization: str = Header(default=""),
+    x_payment_provider: str = Header(default="", alias="X-Payment-Provider"),
+    x_payment_ref: str = Header(default="", alias="X-Payment-Ref"),
+) -> dict[str, Any]:
+    if not ADMIN_TOKEN or bearer_token(authorization) != ADMIN_TOKEN:
+        raise HTTPException(status_code=401, detail="unauthorized")
+    clean_no = compact(order_no, 40).upper()
+    connection = connect_db()
+    try:
+        order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (clean_no,)).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="order not found")
+        timestamp = now_iso()
+        with connection:
+            connection.execute(
+                """UPDATE orders SET status = 'paid', paid_at = ?, updated_at = ?, payment_provider = ?,
+                   payment_ref = ? WHERE id = ?""",
+                (timestamp, timestamp, compact(x_payment_provider, 40) or "manual", compact(x_payment_ref, 100) or None, order["id"]),
+            )
+            connection.execute(
+                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'paid', ?, ?)",
+                (str(uuid.uuid4()), order["id"], compact(x_payment_ref, 100) or None, timestamp),
+            )
+        updated = connection.execute("SELECT * FROM orders WHERE id = ?", (order["id"],)).fetchone()
+    finally:
+        connection.close()
+    try:
+        await send_email(updated["email"], f"BidRedact 订单确认 {updated['order_no']}", order_email_content(updated))
+    except Exception as exc:
+        LOGGER.error("%s", exc)
+    return {"order": public_order(updated)}

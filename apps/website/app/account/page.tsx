@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import {
   clearSessionToken,
   fetchCurrentUser,
+  fetchMyInvoices,
+  fetchMyTrial,
   fetchMyOrders,
   hasSessionToken,
   logout,
@@ -12,7 +14,11 @@ import {
   setSessionToken,
   verifyCode,
   type CurrentUser,
+  type Invoice,
   type Order,
+  requestInvoice,
+  requestTrial,
+  type Trial,
 } from "@/lib/api";
 
 function OrderCard({ order }: { order: Order }) {
@@ -30,6 +36,18 @@ function OrderCard({ order }: { order: Order }) {
 export default function AccountPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [trial, setTrial] = useState<Trial | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState("");
+  const [invoiceTitleType, setInvoiceTitleType] = useState<"personal" | "company">("company");
+  const [invoiceTitle, setInvoiceTitle] = useState("");
+  const [taxpayerId, setTaxpayerId] = useState("");
+  const [receiveEmail, setReceiveEmail] = useState("");
+  const [invoicePhone, setInvoicePhone] = useState("");
+  const [invoiceRemark, setInvoiceRemark] = useState("");
+  const [invoiceAgree, setInvoiceAgree] = useState(false);
+  const [invoiceStatus, setInvoiceStatus] = useState("");
+  const [invoiceError, setInvoiceError] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [showCode, setShowCode] = useState(false);
@@ -47,6 +65,10 @@ export default function AccountPage() {
       setUser(me.user);
       const result = await fetchMyOrders();
       setOrders(result.orders);
+      const invoiceResult = await fetchMyInvoices();
+      setInvoices(invoiceResult.invoices);
+      const trialResult = await fetchMyTrial();
+      setTrial(trialResult.trial);
     } catch {
       clearSessionToken();
       setUser(null);
@@ -63,6 +85,11 @@ export default function AccountPage() {
         if (cancelled) return;
         setUser(me.user);
         setOrders(result.orders);
+        const invoiceResult = await fetchMyInvoices();
+        const trialResult = await fetchMyTrial();
+        if (cancelled) return;
+        setInvoices(invoiceResult.invoices);
+        setTrial(trialResult.trial);
       } catch {
         if (!cancelled) clearSessionToken();
       }
@@ -93,7 +120,7 @@ export default function AccountPage() {
     try {
       const result = await verifyCode(email.trim(), code.trim());
       setSessionToken(result.token);
-      setAuthStatus(result.is_new_user ? "账号已创建。" : "登录成功。");
+      setAuthStatus(result.is_new_user ? "账号已创建，已登记 3 天试用资格。" : "登录成功。");
       setAuthError(false);
       await loadUser();
     } catch (error) {
@@ -120,6 +147,40 @@ export default function AccountPage() {
       setLookupResult({ order: result.order });
     } catch (error) {
       setLookupResult({ message: error instanceof Error ? error.message : "查询失败" });
+    }
+  };
+
+  const applyForTrial = async () => {
+    try {
+      const result = await requestTrial();
+      setTrial(result.trial);
+    } catch (error) {
+      setInvoiceStatus(error instanceof Error ? error.message : "试用申请失败");
+      setInvoiceError(true);
+    }
+  };
+
+  const submitInvoice = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setInvoiceStatus("提交中…");
+    setInvoiceError(false);
+    try {
+      const result = await requestInvoice({
+        order_no: invoiceOrder.trim(),
+        title_type: invoiceTitleType,
+        title: invoiceTitle.trim(),
+        taxpayer_id: taxpayerId.trim(),
+        receive_email: receiveEmail.trim() || user?.email || "",
+        phone: invoicePhone.trim(),
+        remark: invoiceRemark.trim(),
+        agree: invoiceAgree,
+      });
+      setInvoiceStatus(`发票申请已提交，申请编号 ${result.invoice.invoice_no}。`);
+      const invoiceResult = await fetchMyInvoices();
+      setInvoices(invoiceResult.invoices);
+    } catch (error) {
+      setInvoiceStatus(error instanceof Error ? error.message : "发票申请失败");
+      setInvoiceError(true);
     }
   };
 
@@ -154,6 +215,75 @@ export default function AccountPage() {
             <div className="order-list">
               {orders.length ? orders.map((order) => <OrderCard key={order.order_no} order={order} />) : <p>暂无订单。</p>}
             </div>
+          </section>
+        )}
+        {user && (
+          <section className="account-section">
+            <h2>3 天客户端试用</h2>
+            {trial ? (
+              <div className="legal-summary">
+                <b>当前状态：</b>{trial.status === "issued" ? "已发放激活码" : "资格已登记"}
+                {trial.code && <> · 激活码：<code>{trial.code}</code></>}
+                <p>{trial.message}</p>
+              </div>
+            ) : (
+              <p className="legal-updated">注册后可申请 3 天客户端试用。当前激活服务尚未上线，先登记资格。</p>
+            )}
+            {!trial && <button className="btn btn-primary" type="button" onClick={applyForTrial}>申请 3 天试用</button>}
+          </section>
+        )}
+        {user && (
+          <section className="account-section">
+            <h2>申请数电票</h2>
+            <p className="legal-updated">仅支持已支付订单。个人抬头需姓名；单位抬头需全称和 18 位纳税人识别号。</p>
+            <form onSubmit={submitInvoice}>
+              <label className="field"><span>订单号</span>
+                <input placeholder="BR-YYYYMMDD-000000" value={invoiceOrder} onChange={(event) => setInvoiceOrder(event.target.value)} />
+              </label>
+              <label className="field"><span>抬头类型</span>
+                <select value={invoiceTitleType} onChange={(event) => setInvoiceTitleType(event.target.value as "personal" | "company")}>
+                  <option value="company">单位</option>
+                  <option value="personal">个人</option>
+                </select>
+              </label>
+              <label className="field"><span>{invoiceTitleType === "company" ? "单位名称" : "个人姓名"}</span>
+                <input required maxLength={200} value={invoiceTitle} onChange={(event) => setInvoiceTitle(event.target.value)} />
+              </label>
+              {invoiceTitleType === "company" && (
+                <label className="field"><span>纳税人识别号</span>
+                  <input required maxLength={18} value={taxpayerId} onChange={(event) => setTaxpayerId(event.target.value.toUpperCase())} />
+                </label>
+              )}
+              <label className="field"><span>接收邮箱</span>
+                <input type="email" autoComplete="email" required value={receiveEmail} onChange={(event) => setReceiveEmail(event.target.value)} />
+              </label>
+              <label className="field"><span>手机号（用于接收开票通知，可选）</span>
+                <input maxLength={40} value={invoicePhone} onChange={(event) => setInvoicePhone(event.target.value)} />
+              </label>
+              <label className="field"><span>备注（可选）</span>
+                <textarea rows={3} maxLength={300} value={invoiceRemark} onChange={(event) => setInvoiceRemark(event.target.value)} />
+              </label>
+              <label className="check-inline">
+                <input type="checkbox" required checked={invoiceAgree} onChange={(event) => setInvoiceAgree(event.target.checked)} />
+                <span>我确认发票信息准确，并同意用于开具数电票。</span>
+              </label>
+              <button className="btn btn-primary wide" type="submit">提交开票申请</button>
+              <p className="legal-updated" style={{ color: invoiceError ? "#b91c1c" : undefined }}>{invoiceStatus}</p>
+            </form>
+            {invoices.length > 0 && (
+              <div className="order-list">
+                {invoices.map((invoice) => (
+                  <article className="order-card" key={invoice.invoice_no}>
+                    <b>{invoice.invoice_no}</b>
+                    <span>{invoice.order_no}</span>
+                    <span>{invoice.title}</span>
+                    <em className={invoice.status === "issued" ? "status-ok" : "status-wait"}>
+                      {invoice.status === "issued" ? "已开具" : invoice.status === "rejected" ? "已驳回" : "待开具"}
+                    </em>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         )}
         {!user && (

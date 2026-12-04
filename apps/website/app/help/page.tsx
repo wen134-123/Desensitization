@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "帮助中心",
   description:
-    "BidRedact 帮助中心：三档遮蔽强度怎么选、外发模式与内部版的区别、30 类敏感信息类别对照表与自定义词写法。",
+    "遂新脱敏帮助中心：三档遮蔽强度怎么选、外发模式与内部版的区别、30 类敏感信息类别对照表与自定义词写法。",
 };
 
 const strengthRows = [

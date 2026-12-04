@@ -9,6 +9,14 @@ __pycache__/
 .wrangler/
 feedback_config.json
 update_config.json
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+license_private_key.pem
+**/license_private_key.pem
 
 workspace/
 
