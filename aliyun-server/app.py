@@ -414,6 +414,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .muted { color: #64748b; }
     .status { padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3ebf5; margin-bottom: 14px; }
     .empty { padding: 40px; text-align: center; color: #64748b; }
+    .overlay { position: fixed; inset: 0; z-index: 10; background: rgba(15,35,60,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .dialog { background: #fff; border-radius: 16px; padding: 24px; width: min(440px, 100%); box-shadow: 0 24px 64px rgba(15,35,60,.24); }
+    .dialog h3 { margin: 0 0 14px; font-size: 17px; }
+    .dialog label { display: block; font-size: 13px; color: #40536f; margin-bottom: 12px; }
+    .dialog input { display: block; width: 100%; min-width: 0; margin-top: 6px; }
+    .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+    .error { color: #c0392b; font-size: 13px; margin: 4px 0 0; }
   </style>
 </head>
 <body>
@@ -443,7 +450,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     function shell() {
       document.getElementById("app").innerHTML = `
         <header>
-          <div><h1>遂新脱敏 · 数据库查看</h1><span class="muted">只读视图 · 不提供修改入口</span></div>
+          <div><h1>遂新脱敏 · 数据库查看</h1><span class="muted">只读视图 · 发票开具除外</span></div>
           <div><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
         </header>
         <main>
@@ -451,6 +458,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <div class="toolbar">
             <input id="search" placeholder="搜索本表字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter')refresh()">
             <button onclick="refresh()">搜索</button>
+            <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
             <span class="muted" id="count"></span>
           </div>
           <div id="result" class="card"></div>
@@ -460,6 +468,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function setActiveTab() {
       document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item.dataset.key === activeTable));
+      const exportBtn = document.getElementById("exportBtn");
+      if (exportBtn) exportBtn.hidden = activeTable !== "invoices";
+      const search = document.getElementById("search");
+      if (search) search.placeholder = activeTable === "invoices" ? "搜索本表字段...（输 pending 筛待开票）" : "搜索本表字段...";
     }
 
     function saveToken() {
@@ -489,7 +501,89 @@ ADMIN_UI_HTML = r"""<!doctype html>
       document.getElementById("count").textContent = `共 ${data.total ?? rows.length} 条`;
       if (!rows.length) { document.getElementById("result").innerHTML = '<div class="empty">暂无数据</div>'; return; }
       const labels = COLUMN_LABELS[data.table] || {};
-      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${row[c] ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      const isInvoice = data.table === "invoices";
+      const actionHead = isInvoice ? "<th>操作</th>" : "";
+      const actionCell = (row) => isInvoice
+        ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button>` : ""}</td>`
+        : "";
+      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${row[c] ?? ""}</td>`).join("")}${actionCell(row)}</tr>`).join("")}</tbody></table>`;
+    }
+
+    async function exportInvoices() {
+      const response = await fetch("/api/v1/admin/invoices/export.csv", {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      if (!response.ok) { alert("导出失败"); return; }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = response.headers.get("content-disposition")?.match(/filename="?([^";]+)"?/)?.[1] || "invoices.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function issueInvoice(invoiceNo) {
+      closeIssueModal();
+      document.body.insertAdjacentHTML("beforeend", `
+        <div class="overlay" id="issueOverlay">
+          <form class="dialog" id="issueForm">
+            <h3>开具发票 ${invoiceNo}</h3>
+            <label>数电票号码（必填）
+              <input id="invoiceNumber" maxlength="80" required autocomplete="off">
+            </label>
+            <label>发票链接（选填，数电票版式文件 URL）
+              <input id="invoiceUrl" maxlength="500" autocomplete="off">
+            </label>
+            <label>服务商（选填）
+              <input id="invoiceProvider" maxlength="60" value="数电普票" autocomplete="off">
+            </label>
+            <p class="error" id="issueError" hidden></p>
+            <div class="actions">
+              <button type="button" class="secondary" onclick="closeIssueModal()">取消</button>
+              <button type="submit">提交开具</button>
+            </div>
+          </form>
+        </div>`);
+      document.getElementById("invoiceNumber").focus();
+      document.getElementById("issueForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const invoiceNumber = document.getElementById("invoiceNumber").value.trim();
+        const errorBox = document.getElementById("issueError");
+        if (!invoiceNumber) {
+          errorBox.textContent = "数电票号码不能为空";
+          errorBox.hidden = false;
+          return;
+        }
+        const invoiceUrl = document.getElementById("invoiceUrl").value.trim();
+        const provider = document.getElementById("invoiceProvider").value.trim();
+        const response = await fetch(`/api/v1/admin/invoices/${encodeURIComponent(invoiceNo)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+          },
+          body: JSON.stringify({
+            status: "issued",
+            invoice_number: invoiceNumber,
+            invoice_url: invoiceUrl,
+            provider
+          })
+        });
+        if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        if (!response.ok) {
+          errorBox.textContent = (await response.json().catch(() => ({}))).error || "开具失败";
+          errorBox.hidden = false;
+          return;
+        }
+        closeIssueModal();
+        refresh();
+      });
+    }
+
+    function closeIssueModal() {
+      document.getElementById("issueOverlay")?.remove();
     }
 
     async function refresh() {
@@ -572,6 +666,13 @@ def export_rows() -> list[sqlite3.Row]:
 def csv_cell(value: Any) -> str:
     text = str(value if value is not None else "")
     return f'"{text.replace('"', '""')}"' if re.search(r'[",\r\n]', text) else text
+
+
+def csv_safe_cell(value: Any) -> str:
+    text = str(value if value is not None else "")
+    if text[:1] in ("=", "+", "-", "@", "\t"):
+        text = "'" + text
+    return csv_cell(text)
 
 
 def attachment_disposition(filename: str) -> str:
@@ -1147,6 +1248,39 @@ def my_invoices(authorization: str = Header(default="")) -> dict[str, Any]:
     return {"invoices": [public_invoice(row) for row in rows]}
 
 
+@app.get("/api/v1/admin/invoices/export.csv")
+def export_pending_invoices(_: None = Depends(require_admin_token)) -> Response:
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            """SELECT invoice_no, order_no, amount_cents, currency, title_type,
+                      title, taxpayer_id, receive_email, phone, remark, created_at
+               FROM invoices WHERE status = 'pending'
+               ORDER BY created_at ASC LIMIT 500"""
+        ).fetchall()
+    finally:
+        connection.close()
+    headers = ["申请编号", "订单号", "金额(元)", "抬头类型", "抬头名称",
+               "纳税人识别号", "接收邮箱", "手机号", "备注", "申请时间"]
+    lines = [",".join(headers)]
+    for row in rows:
+        amount = f"{row['amount_cents'] / 100:.2f}"
+        lines.append(",".join([
+            csv_safe_cell(row["invoice_no"]), csv_safe_cell(row["order_no"]), csv_safe_cell(amount),
+            csv_safe_cell("企业单位" if row["title_type"] == "company" else "个人"),
+            csv_safe_cell(row["title"]), csv_safe_cell(row["taxpayer_id"] or ""),
+            csv_safe_cell(row["receive_email"]), csv_safe_cell(row["phone"] or ""),
+            csv_safe_cell(row["remark"] or ""), csv_safe_cell(row["created_at"]),
+        ]))
+    body = "\ufeff" + "\r\n".join(lines) + "\r\n"
+    filename = f"bidredact-invoices-{datetime.now(timezone.utc).date().isoformat()}.csv"
+    return Response(
+        content=body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": attachment_disposition(filename), "Cache-Control": "no-store"},
+    )
+
+
 @app.post("/api/v1/admin/invoices/{invoice_no}")
 async def update_invoice(
     invoice_no: str,
@@ -1174,6 +1308,17 @@ async def update_invoice(
         updated = connection.execute("SELECT * FROM invoices WHERE invoice_no = ?", (clean_no,)).fetchone()
     finally:
         connection.close()
+    if payload.status == "issued" and invoice["status"] != "issued":
+        try:
+            await send_email(
+                updated["receive_email"],
+                f"遂新脱敏 电子发票已开具 {updated['invoice_no']}",
+                f"您的发票已开具完成。\n订单号：{updated['order_no']}\n数电票号码：{updated['invoice_number']}\n"
+                + (f"发票链接：{updated['invoice_url']}\n" if updated["invoice_url"] else "")
+                + "电子发票已由税务系统同步发送至本邮箱，也可登录电子税务局 App「税务数字账户」下载。",
+            )
+        except Exception as exc:
+            LOGGER.error("invoice issued email failed: %s", exc)
     return {"invoice": public_invoice(updated)}
 
 
