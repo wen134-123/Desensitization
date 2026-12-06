@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import { HelpTabs } from "@/components/help-tabs";
 
 export const metadata: Metadata = {
   title: "帮助中心",
@@ -66,11 +66,9 @@ const categories = [
 
 export default function HelpPage() {
   return (
-    <>
-      <section className="page-hero">
-        <div className="gradient-orb orb-page" aria-hidden="true" />
+    <div className="page-plain">
+      <section className="help-hero">
         <div className="container">
-          <span className="hero-eyebrow">帮助中心</span>
           <h1>用得明白，才敢往外发</h1>
           <p>
             这里回答三类最常见的问题：该选哪一档遮蔽强度、外发模式到底改了什么、以及每个类别到底对应什么内容。
@@ -78,16 +76,9 @@ export default function HelpPage() {
         </div>
       </section>
 
-      <section className="section-v2">
+      <section className="section-v2 help-main">
+        <HelpTabs />
         <div className="container">
-          <nav className="help-nav" aria-label="帮助目录">
-            <a href="#strength">三档遮蔽强度</a>
-            <a href="#external">外发模式与内部版</a>
-            <a href="#categories">类别名对照表</a>
-            <a href="#formats">格式支持</a>
-            <a href="#faq">常见问题</a>
-          </nav>
-
           <article className="help-article" id="strength">
             <h2>三档遮蔽强度怎么选</h2>
             <p className="help-lead">
@@ -196,6 +187,47 @@ export default function HelpPage() {
             </ul>
           </article>
 
+          <article className="help-article" id="support">
+            <h2>支持与版本回滚</h2>
+            <p className="help-lead">
+              使用问题、授权问题或版本异常，都可以通过邮件联系；为加快定位，请尽量提供下方的最小必要信息。
+            </p>
+            <div className="table-wrap">
+              <table className="doc-table">
+                <thead>
+                  <tr>
+                    <th>问题类型</th>
+                    <th>联系邮箱</th>
+                    <th>响应目标</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>一般使用问题</td><td><a href="mailto:15340997323@189.cn">15340997323@189.cn</a></td><td>1 个工作日</td></tr>
+                  <tr><td>激活 / 授权</td><td>邮件标题加 <code>[License]</code></td><td>1 个工作日</td></tr>
+                  <tr><td>邮箱登录 / 订单</td><td>邮件标题加 <code>[Order]</code></td><td>1 个工作日</td></tr>
+                  <tr><td>隐私请求</td><td>邮件标题加 <code>[Privacy]</code></td><td>5 个工作日</td></tr>
+                  <tr><td>安全漏洞</td><td>邮件标题加 <code>[SECURITY]</code></td><td>24 小时内确认</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <h3>提问时请提供</h3>
+            <ul>
+              <li>应用版本、操作系统版本、CPU 架构。</li>
+              <li>文件格式，以及是否包含表格、页眉页脚、批注。</li>
+              <li>操作步骤、提示截图或错误文本。</li>
+              <li>如有识别问题，请补充领域标签、期望结果和当前结果；不要直接发送真实敏感片段。</li>
+            </ul>
+            <h3>更新与回滚</h3>
+            <p>
+              每个版本发布前会记录版本号、发布说明、SHA-256、包大小、已知问题和回滚目标。客户端只下载更新清单中声明的安装包。
+            </p>
+            <ul>
+              <li>安装包无法启动、签名校验失败、导出损坏或授权误判时，会触发版本回滚。</li>
+              <li>回滚会先暂停新版清单，再把版本、下载地址和校验值切回上一个通过验证的版本。</li>
+              <li>修复后会重新执行发布检查和端到端验证，再重新开放更新。</li>
+            </ul>
+          </article>
+
           <article className="help-article" id="faq">
             <h2>常见问题</h2>
             <ul>
@@ -204,12 +236,9 @@ export default function HelpPage() {
               <li>还原需要什么：脱敏件 + 加密映射文件 + 口令，三者缺一不可。</li>
               <li>星号遮盖能还原吗：不能。需要还原请对该类别选择假名替换。</li>
             </ul>
-            <p>
-              其他问题见 <Link href="/support">支持与版本回滚</Link>，或直接邮件联系支持渠道。
-            </p>
           </article>
         </div>
       </section>
-    </>
+    </div>
   );
 }

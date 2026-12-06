@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DownloadButton } from "@/components/download-button";
-import { PricingCards } from "@/components/pricing-cards";
+import { PricingCards } from "../components/pricing-cards";
 import { ScenarioTabs } from "@/components/scenario-tabs";
 
 const capabilityCards = [
@@ -41,7 +41,7 @@ const scenarios = [
 ];
 
 const faqs = [
-  ["试用版有什么限制？", "试用无期限、无需注册；导出限制见下载页说明。"],
+  ["试用版有什么限制？", "注册邮箱账号后自动开通 3 天客户端试用，试用期内核心功能完整可用；到期后购买授权即可继续使用。"],
   ["我的标书会被上传吗？", "不会。识别与遮蔽全程本机；反馈上传默认关闭，开启也由你逐条授权。"],
   ["星号遮盖和假名替换怎么选？", "要还原选假名；确定不回改选星号。复核页按类别单独切换。"],
   ["「外发模式」是什么？", "内部版保留日期、支行名便于对账；勾选外发后这些也自动遮蔽——一套工具出两种口径的文件。"],
@@ -61,7 +61,7 @@ export default function Home() {
             <h1>文档发出去之前，<br />先把敏感信息收干净</h1>
             <p>30 类敏感信息识别，星号遮盖或假名替换。三档遮蔽强度：对内对账留字符，对外提交一键收紧。全程本机运行，文档不上传。</p>
             <div className="hero-actions">
-              <DownloadButton className="btn btn-accent" href="/download" label="免费下载 macOS" />
+              <DownloadButton className="btn btn-accent" href="/download" label="下载客户端" />
               <Link className="link-strong" href="/#features">看看三档强度</Link>
             </div>
           </div>
@@ -129,7 +129,6 @@ export default function Home() {
         <div className="container">
           <div className="section-head-v2"><span>适用场景</span><h2>四类高敏文档，同一套本地流程</h2></div>
           <ScenarioTabs />
-          <small className="scenario-note">以上场景均经过真实文档多轮复核实测，非能力宣称。</small>
         </div>
       </section>
 
@@ -137,7 +136,6 @@ export default function Home() {
         <div className="container">
           <div className="section-head-v2"><span>价格</span><h2>一次<em>买断</em>，按授权数选择</h2></div>
           <PricingCards />
-          <p className="price-note">更新到期后软件可继续使用 / 续更新 ¥99/年 / 试用限制见下载页说明。</p>
         </div>
       </section>
 
@@ -149,7 +147,7 @@ export default function Home() {
       </section>
 
       <section className="final-cta-v2">
-        <div className="container"><h2>先把下一份标书，交给自己人审一遍</h2><div className="cta-group"><DownloadButton className="btn btn-accent" href="/download" label="免费下载" /><Link className="btn btn-outline-blue" href="/support">联系我们</Link></div></div>
+        <div className="container"><h2>先把下一份标书，交给自己人审一遍</h2><div className="cta-group"><DownloadButton className="btn btn-accent" href="/download" label="免费下载" /><Link className="btn btn-outline-blue" href="/help#support">联系我们</Link></div></div>
       </section>
     </>
   );

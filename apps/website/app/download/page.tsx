@@ -4,42 +4,13 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "下载",
   description:
-    "下载遂新脱敏 macOS 版（v1.0.11），查看安装包格式、版本历史与试用说明；Windows 版筹备中。",
+    "下载遂新脱敏 macOS 版（v1.0.11），查看安装包格式与试用说明；Windows 版筹备中。",
 };
-
-const versions = [
-  {
-    tag: "v1.0.11",
-    date: "2026-12",
-    items: [
-      "严格合规档下，类别设为「不需脱敏」也会强制星号遮盖，避免漏遮",
-      "处理报告新增「遮蔽强度」字段，导出留痕可核对档位",
-      "识别新增 30 类细分（保证金、注册资本、套号、证照编号等）",
-    ],
-  },
-  {
-    tag: "v1.0.10",
-    date: "2026-11",
-    items: [
-      "新增星号遮盖三档：严格合规 / 平衡 / 可读对账",
-      "新增残差扫描：替换后二次兜底，长句拆段不再漏遮",
-      "新增 19 条 golden 回归用例，覆盖金融与法务常见票证号",
-    ],
-  },
-  {
-    tag: "v1.0.9",
-    date: "2026-11",
-    items: [
-      "外发模式：日期、银行支行、公共地名等低敏类别一键收紧",
-      "表格单元格残差补丁，表格内重复敏感值自动补遮",
-    ],
-  },
-];
 
 export default function DownloadPage() {
   return (
-    <>
-      <section className="page-hero">
+    <div className="page-plain">
+      <section className="page-hero download-hero">
         <div className="gradient-orb orb-page" aria-hidden="true" />
         <div className="container">
           <span className="hero-eyebrow">v1.0.11 · 2026-12</span>
@@ -55,7 +26,7 @@ export default function DownloadPage() {
           <article className="platform-card ready">
             <span className="download-tag">macOS</span>
             <h2>遂新脱敏 for macOS</h2>
-            <p>支持 Apple Silicon 与 Intel；试用无期限、无需注册。</p>
+            <p>支持 Apple Silicon 与 Intel；注册账号后自动开通 3 天试用。</p>
             <dl className="platform-meta">
               <div><dt>版本</dt><dd>v1.0.11</dd></div>
               <div><dt>格式</dt><dd>.dmg 拖拽安装</dd></div>
@@ -82,7 +53,7 @@ export default function DownloadPage() {
               <li>支持 .docx / .txt / .md</li>
               <li>上线前会提前公告并给出校验值</li>
             </ul>
-            <Link className="btn btn-outline-blue" href="/support">获取发布通知</Link>
+            <Link className="btn btn-outline-blue" href="/help#support">获取发布通知</Link>
           </article>
         </div>
       </section>
@@ -95,45 +66,18 @@ export default function DownloadPage() {
           </div>
           <div className="steps-3">
             <article className="step-card">
-              <h3>试用无期限</h3>
-              <p>无需注册账号即可安装使用，核心流程（上传、识别、复核、导出）完整可用。</p>
+              <h3>注册即送 3 天试用</h3>
+              <p>用邮箱注册后自动开通 3 天客户端试用，识别、复核、导出等核心流程完整可用。</p>
             </article>
             <article className="step-card">
-              <h3>当前不限制导出次数</h3>
-              <p>Beta 阶段不限制导出次数。正式版如调整试用口径，会提前在本页公告，不会静默变更。</p>
+              <h3>试用期内不限导出次数</h3>
+              <p>3 天试用期内不限制导出次数；到期后购买授权即可继续使用全部功能。</p>
             </article>
             <article className="step-card">
               <h3>买断制授权</h3>
               <p>激活码绑定机器码，更新期内可持续升级；到期后软件仍可继续使用，只是不再获得新版本。</p>
             </article>
           </div>
-        </div>
-      </section>
-
-      <section className="section-v2" style={{ paddingTop: 0 }}>
-        <div className="container">
-          <div className="section-head-v2">
-            <span>版本历史</span>
-            <h2>最近三个版本做了什么</h2>
-          </div>
-          <div>
-            {versions.map((version) => (
-              <div className="version-item" key={version.tag}>
-                <div>
-                  <b>{version.tag}</b>
-                  <p>{version.date}</p>
-                </div>
-                <ul>
-                  {version.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <p className="scenario-note">
-            更早版本与回滚策略见 <Link href="/support">支持与版本回滚</Link>。
-          </p>
         </div>
       </section>
 
@@ -154,11 +98,11 @@ export default function DownloadPage() {
             </article>
             <article className="step-card">
               <h3>输入激活码</h3>
-              <p>试用可直接使用；购买后在激活页输入激活码即可绑定本机。详见 <Link href="/activate">激活指引</Link>。</p>
+              <p>注册后凭自动发放的试用激活码即可使用；购买后输入正式激活码绑定本机。详见 <Link href="/activate">激活指引</Link>。</p>
             </article>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

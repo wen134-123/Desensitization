@@ -3,7 +3,7 @@
 ## 推荐：分两阶段上线
 
 ### Beta 阶段（当前）
-1. 用户在 `/checkout` 填写邮箱并创建 `pending` 订单。
+1. 用户在 `/buy` 选择套餐、填写邮箱并创建 `pending` 订单。
 2. 你通过支付宝/微信/银行转账收款。
 3. 用管理接口把订单标记为已支付：
 
@@ -69,7 +69,7 @@ npx wrangler secret put STRIPE_WEBHOOK_SECRET
 2. Worker 调 Stripe `checkout.sessions.create`：
    - `mode=payment`
    - `success_url=https://yourdomain.com/account?paid=1`
-   - `cancel_url=https://yourdomain.com/checkout?canceled=1`
+   - `cancel_url=https://yourdomain.com/buy?canceled=1`
    - `client_reference_id=BR-订单号`
 3. 返回 `checkout_url` 给前端。
 4. Stripe Webhook 验签。

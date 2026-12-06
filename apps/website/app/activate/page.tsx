@@ -26,7 +26,7 @@ export default function ActivatePage() {
           <div className="steps-3">
             <article className="step-card">
               <h3>安装并打开客户端</h3>
-              <p>从 <Link href="/download">下载页</Link> 安装后打开遂新脱敏，未激活也能进入试用模式先验证效果。</p>
+              <p>从 <Link href="/download">下载页</Link> 安装后打开遂新脱敏，用注册后自动发放的试用激活码即可先验证效果。</p>
             </article>
             <article className="step-card">
               <h3>输入激活码</h3>
@@ -77,7 +77,7 @@ export default function ActivatePage() {
             </details>
             <details>
               <summary>提示「授权已过期」</summary>
-              <p>更新期到期后仍可继续使用旧版本；如需新版本，购买续更新（¥99/年）。</p>
+              <p>更新期到期后仍可继续使用旧版本；如需新版本，购买续更新（¥99.00/年）。</p>
             </details>
             <details>
               <summary>断网后提示授权异常</summary>
@@ -96,7 +96,7 @@ export default function ActivatePage() {
           <div className="help-article">
             <h2>还需要帮助？</h2>
             <p>
-              激活与授权问题可联系 license@bidredact.example，请附上订单号与机器码（客户端「帮助 - 关于」可复制）。
+              激活与授权问题可联系 <a href="mailto:15340997323@189.cn">15340997323@189.cn</a>，请附上订单号与机器码（客户端「帮助 - 关于」可复制）。
               更多问题见 <Link href="/help">帮助中心</Link>。
             </p>
           </div>

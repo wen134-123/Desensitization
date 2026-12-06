@@ -1,54 +1,33 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { PurchasePanel } from "./purchase-panel";
 
 export const metadata: Metadata = {
   title: "购买",
   description:
-    "遂新脱敏买断制授权：单设备 ¥139（原价 ¥199，立减60）、双设备 ¥219（原价 ¥398，立减179）。无需注册账号，支付后凭订单号激活。",
+    "遂新脱敏买断制授权：单设备 ¥139.00（原价 ¥199.00，立减60.00）、双设备 ¥219.00（原价 ¥398.00，立减179.00）。无需注册账号，填写邮箱即可下单。",
 };
 
 export default function BuyPage() {
   return (
-    <>
-      <section className="page-hero">
+    <div className="page-plain">
+      <section className="page-hero buy-hero">
         <div className="gradient-orb orb-page" aria-hidden="true" />
         <div className="container">
           <span className="hero-eyebrow">一次买断 · 无订阅绑定</span>
           <h1>购买授权</h1>
           <p>
-            不设账号体系，支付完成后用订单号 + 邮箱即可激活。更新期内持续获得新版本，到期后软件继续可用。
+            不设账号体系，填写邮箱即可下单。支付完成后用订单号 + 邮箱激活。更新期内持续获得新版本，到期后软件继续可用。
           </p>
         </div>
       </section>
 
-      <section className="section-v2">
+      <section className="section-v2 price-section-v2">
         <div className="container">
-          <div className="price-grid-v2">
-            <article className="promo">
-              <h3>单设备授权</h3>
-              <div className="amount-v2"><em>¥</em>139.00</div>
-              <div className="amount-was">-¥199.00-</div>
-              <ul>
-                <li>1 台设备</li>
-                <li>更新期内持续更新</li>
-                <li>电子发票</li>
-              </ul>
-              <Link className="btn btn-accent" href="/checkout?plan=single">购买单设备授权</Link>
-            </article>
-            <article className="featured">
-              <span>推荐</span>
-              <h3>双设备授权</h3>
-              <div className="amount-v2"><em>¥</em>219</div>
-              <div className="amount-was">-¥398.00-</div>
-              <ul>
-                <li>2 台设备</li>
-                <li>更新期内持续更新</li>
-                <li>优先支持</li>
-              </ul>
-              <Link className="btn btn-accent" href="/checkout?plan=dual">购买双设备授权</Link>
-            </article>
-          </div>
-          <p className="price-note">更新到期后软件可继续使用 / 续更新 ¥99/年 / 支持支付宝与微信支付</p>
+          <Suspense fallback={<div className="buy-loading">正在加载购买选项…</div>}>
+            <PurchasePanel />
+          </Suspense>
         </div>
       </section>
 
@@ -60,12 +39,12 @@ export default function BuyPage() {
           </div>
           <div className="steps-3">
             <article className="step-card">
-              <h3>填写邮箱并支付</h3>
-              <p>不需要注册账号，只留一个能收发票和激活信息的邮箱；支付完成后页面会显示订单号。</p>
+              <h3>填写邮箱并提交订单</h3>
+              <p>不需要注册账号，只留一个能收发票和激活信息的邮箱；提交后页面会显示订单号。</p>
             </article>
             <article className="step-card">
               <h3>获取激活码</h3>
-              <p>支付成功后凭邮箱 + 订单号在「我的订单」查看激活码，也可通过订单邮件获取。</p>
+              <p>订单确认后凭邮箱 + 订单号在「我的订单」查看激活码，也可通过订单邮件获取。</p>
             </article>
             <article className="step-card">
               <h3>在本机激活</h3>
@@ -101,6 +80,6 @@ export default function BuyPage() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

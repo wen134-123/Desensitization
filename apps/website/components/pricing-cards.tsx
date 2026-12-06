@@ -40,7 +40,7 @@ export function PricingCards() {
         })}
       </div>
       <div className="price-cta">
-        <Link className="btn btn-accent" href={`/checkout?plan=${plan}`}>立即购买</Link>
+        <Link className="btn btn-accent" href={`/buy?plan=${plan}`}>立即购买</Link>
       </div>
     </>
   );

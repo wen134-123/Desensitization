@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import random
 import re
@@ -44,6 +45,7 @@ MAX_BODY_BYTES = 2 * 1024 * 1024
 CODE_TTL_SECONDS = 600
 SESSION_TTL_SECONDS = 14 * 24 * 60 * 60
 MAX_CODE_ATTEMPTS = 5
+TRIAL_DAYS = 3
 
 VALID_DOMAINS = {
     "bidding_finance", "legal", "finance_audit", "trade_cross_border",
@@ -232,8 +234,59 @@ def public_trial(trial: sqlite3.Row) -> dict[str, Any]:
         "expires_at": trial["expires_at"],
         "created_at": trial["created_at"],
         "issued_at": trial["issued_at"],
-        "message": "激活码已发放，请在客户端输入激活。" if trial["status"] == "issued" else "试用资格已登记；激活服务上线后会自动发放激活码。",
+        "days_left": trial_days_left(trial["expires_at"]),
+        "message": (
+            "试用激活码已发放，请在客户端输入激活。"
+            if trial["status"] == "issued"
+            else "试用资格已登记；激活服务上线后会自动发放激活码。"
+        ),
     }
+
+
+def trial_days_left(expires_at: str | None) -> int:
+    if not expires_at:
+        return 0
+    try:
+        expires = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+    except ValueError:
+        return 0
+    seconds = (expires - datetime.now(timezone.utc)).total_seconds()
+    return max(0, math.ceil(seconds / 86400))
+
+
+def new_trial_code() -> str:
+    return f"TRIAL-{uuid.uuid4().hex[:10].upper()}"
+
+
+def trial_expires_at(timestamp: str, days: int = TRIAL_DAYS) -> str:
+    issued = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    return (issued + timedelta(days=days)).astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def ensure_trial(connection: sqlite3.Connection, user_id: str, email: str, timestamp: str) -> sqlite3.Row:
+    """注册或登录后自动发放 TRIAL_DAYS 天试用；已发放的记录保持不变"""
+    trial = connection.execute(
+        "SELECT * FROM trial_requests WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 1",
+        (user_id, email),
+    ).fetchone()
+    if trial and trial["status"] != "pending":
+        return trial
+    expires_at = trial_expires_at(timestamp)
+    if trial:
+        connection.execute(
+            """UPDATE trial_requests SET status = 'issued', code = COALESCE(code, ?), duration_days = ?,
+               expires_at = COALESCE(expires_at, ?), issued_at = COALESCE(issued_at, ?) WHERE id = ?""",
+            (new_trial_code(), TRIAL_DAYS, expires_at, timestamp, trial["id"]),
+        )
+        return connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial["id"],)).fetchone()
+    trial_id = str(uuid.uuid4())
+    connection.execute(
+        """INSERT INTO trial_requests
+           (id, user_id, email, code, status, plan, duration_days, created_at, issued_at, expires_at)
+           VALUES (?, ?, ?, ?, 'issued', 'trial', ?, ?, ?, ?)""",
+        (trial_id, user_id, email, new_trial_code(), TRIAL_DAYS, timestamp, timestamp, expires_at),
+    )
+    return connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial_id,)).fetchone()
 
 
 class FeedbackRecord(BaseModel):
@@ -1017,13 +1070,7 @@ async def auth_verify(payload: VerifyRequest) -> dict[str, Any]:
             "UPDATE orders SET user_id = ?, linked_at = ? WHERE email = ? AND user_id IS NULL",
             (user["id"], timestamp, email),
         )
-        connection.execute(
-            """INSERT INTO trial_requests
-               (id, user_id, email, status, plan, duration_days, created_at)
-               VALUES (?, ?, ?, 'pending', 'trial', 3, ?)
-               ON CONFLICT(user_id) DO NOTHING""",
-            (str(uuid.uuid4()), user["id"], email, timestamp),
-        )
+        trial = ensure_trial(connection, user["id"], email, timestamp)
         connection.commit()
         linked_orders = cursor.rowcount
     finally:
@@ -1034,6 +1081,7 @@ async def auth_verify(payload: VerifyRequest) -> dict[str, Any]:
         "user": {"id": user["id"], "email": user["email"]},
         "is_new_user": record["purpose"] == "signup",
         "linked_orders": linked_orders,
+        "trial": public_trial(trial),
     }
 
 
@@ -1157,27 +1205,17 @@ def request_trial(authorization: str = Header(default="")) -> dict[str, Any]:
     if not session:
         raise HTTPException(status_code=401, detail="未登录")
     timestamp = now_iso()
-    trial_id = str(uuid.uuid4())
-    code = f"TRIAL-{''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', k=8))}"
     connection = connect_db()
     try:
-        trial = connection.execute(
+        existing = connection.execute(
             "SELECT * FROM trial_requests WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 1",
             (session["user_id"], session["email"]),
         ).fetchone()
-        if trial:
-            return {"trial": public_trial(trial), "created": False}
         with connection:
-            connection.execute(
-                """INSERT INTO trial_requests
-                   (id, user_id, email, code, status, plan, duration_days, created_at)
-                   VALUES (?, ?, ?, ?, 'pending', 'trial', 3, ?)""",
-                (trial_id, session["user_id"], session["email"], code, timestamp),
-            )
-        trial = connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial_id,)).fetchone()
+            trial = ensure_trial(connection, session["user_id"], session["email"], timestamp)
     finally:
         connection.close()
-    return {"trial": public_trial(trial), "created": True}
+    return {"trial": public_trial(trial), "created": existing is None}
 
 
 @app.post("/api/v1/invoices")

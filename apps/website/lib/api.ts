@@ -44,6 +44,7 @@ export type Trial = {
   expires_at?: string;
   created_at: string;
   issued_at?: string;
+  days_left: number;
   message: string;
 };
 
@@ -93,6 +94,7 @@ export function verifyCode(email: string, code: string) {
     token: string;
     is_new_user: boolean;
     linked_orders: number;
+    trial?: Trial;
   }>("/api/v1/auth/verify", {
     method: "POST",
     body: JSON.stringify({ email, code }),

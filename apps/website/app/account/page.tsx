@@ -120,7 +120,7 @@ export default function AccountPage() {
     try {
       const result = await verifyCode(email.trim(), code.trim());
       setSessionToken(result.token);
-      setAuthStatus(result.is_new_user ? "账号已创建，已登记 3 天试用资格。" : "登录成功。");
+      setAuthStatus(result.is_new_user ? "账号已创建，已自动开通 3 天试用。" : "登录成功。");
       setAuthError(false);
       await loadUser();
     } catch (error) {
@@ -155,7 +155,7 @@ export default function AccountPage() {
       const result = await requestTrial();
       setTrial(result.trial);
     } catch (error) {
-      setInvoiceStatus(error instanceof Error ? error.message : "试用申请失败");
+      setInvoiceStatus(error instanceof Error ? error.message : "试用开通失败");
       setInvoiceError(true);
     }
   };
@@ -222,14 +222,18 @@ export default function AccountPage() {
             <h2>3 天客户端试用</h2>
             {trial ? (
               <div className="legal-summary">
-                <b>当前状态：</b>{trial.status === "issued" ? "已发放激活码" : "资格已登记"}
+                <b>当前状态：</b>{trial.status === "issued" ? "已开通" : "资格已登记"}
+                {trial.expires_at && (
+                  <> · 到期时间：{new Date(trial.expires_at).toLocaleDateString("zh-CN")}
+                    （{trial.days_left > 0 ? `剩余 ${trial.days_left} 天` : "已到期"}）</>
+                )}
                 {trial.code && <> · 激活码：<code>{trial.code}</code></>}
                 <p>{trial.message}</p>
               </div>
             ) : (
-              <p className="legal-updated">注册后可申请 3 天客户端试用。当前激活服务尚未上线，先登记资格。</p>
+              <p className="legal-updated">注册后会立即开通 3 天客户端试用，无需额外申请。</p>
             )}
-            {!trial && <button className="btn btn-primary" type="button" onClick={applyForTrial}>申请 3 天试用</button>}
+            {!trial && <button className="btn btn-primary" type="button" onClick={applyForTrial}>领取 3 天试用</button>}
           </section>
         )}
         {user && (

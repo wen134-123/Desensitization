@@ -88,6 +88,9 @@ export function AuthModal({
         <div className="modal-eyebrow">邮箱验证码登录</div>
         <h2>{mode === "login" ? "登录遂新脱敏" : "注册新账号"}</h2>
         <p className="modal-subtitle">{mode === "login" ? "输入邮箱获取一次性验证码，登录后可查看订单与授权。" : "输入邮箱创建账号，历史订单将按邮箱自动关联。"}</p>
+        {mode === "register" && (
+          <p className="modal-hint">注册成功后自动获得 3 天客户端试用。</p>
+        )}
         <label className="field">
           <span>邮箱</span>
           <input
@@ -111,11 +114,11 @@ export function AuthModal({
           </label>
         )}
         {!showCode ? (
-          <button className="btn btn-primary wide" type="button" disabled={busy} onClick={sendCode}>
+          <button className="btn btn-accent wide" type="button" disabled={busy} onClick={sendCode}>
             发送验证码
           </button>
         ) : (
-          <button className="btn btn-primary wide" type="button" disabled={busy} onClick={verify}>
+          <button className="btn btn-accent wide" type="button" disabled={busy} onClick={verify}>
             验证并登录
           </button>
         )}
