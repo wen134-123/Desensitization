@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "购买",
   description:
-    "遂新脱敏买断制授权：单设备 ¥199、双设备 ¥299。无需注册账号，支付后凭订单号激活。",
+    "遂新脱敏买断制授权：单设备 ¥139（原价 ¥199，立减60）、双设备 ¥219（原价 ¥398，立减179）。无需注册账号，支付后凭订单号激活。",
 };
 
 export default function BuyPage() {
@@ -24,20 +24,22 @@ export default function BuyPage() {
       <section className="section-v2">
         <div className="container">
           <div className="price-grid-v2">
-            <article>
+            <article className="promo">
               <h3>单设备授权</h3>
-              <div className="amount-v2"><em>¥</em>199</div>
+              <div className="amount-v2"><em>¥</em>139.00</div>
+              <div className="amount-was">-¥199.00-</div>
               <ul>
                 <li>1 台设备</li>
                 <li>更新期内持续更新</li>
                 <li>电子发票</li>
               </ul>
-              <Link className="btn btn-outline-blue" href="/checkout?plan=single">购买单设备授权</Link>
+              <Link className="btn btn-accent" href="/checkout?plan=single">购买单设备授权</Link>
             </article>
             <article className="featured">
               <span>推荐</span>
               <h3>双设备授权</h3>
-              <div className="amount-v2"><em>¥</em>299</div>
+              <div className="amount-v2"><em>¥</em>219</div>
+              <div className="amount-was">-¥398.00-</div>
               <ul>
                 <li>2 台设备</li>
                 <li>更新期内持续更新</li>

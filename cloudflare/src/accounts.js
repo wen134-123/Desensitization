@@ -6,8 +6,8 @@ const CORS_HEADERS = {
 };
 
 const PLANS = {
-  single: { label: "单设备版", amount_cents: 19900, devices: 1 },
-  dual: { label: "双设备版", amount_cents: 29900, devices: 2 },
+  single: { label: "单设备版", amount_cents: 13900, devices: 1 },
+  dual: { label: "双设备版", amount_cents: 21900, devices: 2 },
 };
 
 const CODE_TTL_SECONDS = 600;

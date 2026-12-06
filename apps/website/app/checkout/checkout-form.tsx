@@ -47,8 +47,8 @@ export function CheckoutForm() {
           <form className="account-section" onSubmit={submit}>
             <label className="field"><span>产品版本</span>
               <select value={selectedPlan} onChange={(event) => setPlan(event.target.value as "single" | "dual")}>
-                <option value="single">单设备版 · ¥199 · 1 台设备</option>
-                <option value="dual">双设备版 · ¥299 · 2 台设备</option>
+                <option value="single">单设备版 · ¥139 · 1 台设备</option>
+                <option value="dual">双设备版 · ¥219 · 2 台设备</option>
               </select>
             </label>
             <label className="field"><span>接收邮箱</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>

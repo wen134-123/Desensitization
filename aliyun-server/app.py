@@ -53,8 +53,8 @@ VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
 VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
 PLANS = {
-    "single": {"label": "单设备版", "amount_cents": 19900, "devices": 1},
-    "dual": {"label": "双设备版", "amount_cents": 29900, "devices": 2},
+    "single": {"label": "单设备版", "amount_cents": 13900, "devices": 1},
+    "dual": {"label": "双设备版", "amount_cents": 21900, "devices": 2},
 }
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
