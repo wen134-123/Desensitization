@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 const plans = [
-  { key: "single", title: "单设备授权", price: "139.00", note: "-¥199.00-", discount: "立减60.00元" },
-  { key: "dual", title: "双设备授权", price: "219.00", note: "-¥398.00-", discount: "立减179.00元" },
+  { key: "single", title: "单设备授权", price: "0.01", note: "", discount: "" },
+  { key: "dual", title: "双设备授权", price: "0.02", note: "", discount: "" },
 ];
 
 export function PricingCards() {
@@ -33,7 +33,7 @@ export function PricingCards() {
             >
               <h3>{item.title}</h3>
               <div className="amount-v2"><em>¥</em>{item.price}</div>
-              <div className="amount-was">{item.note}</div>
+              {item.note && <div className="amount-was">{item.note}</div>}
               {checked && item.discount && <div className="price-ribbon">{item.discount}</div>}
             </article>
           );

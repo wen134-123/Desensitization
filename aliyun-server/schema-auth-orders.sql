@@ -107,3 +107,40 @@ CREATE TABLE IF NOT EXISTS order_events (
 
 CREATE INDEX IF NOT EXISTS idx_order_events_order
   ON order_events(order_id, created_at);
+
+CREATE TABLE IF NOT EXISTS activations (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  order_no TEXT NOT NULL,
+  activation_code TEXT NOT NULL,
+  machine_id TEXT NOT NULL,
+  version TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_activations_order_machine
+  ON activations(order_no, machine_id);
+CREATE INDEX IF NOT EXISTS idx_activations_code
+  ON activations(activation_code);
+
+CREATE TABLE IF NOT EXISTS refund_requests (
+  id TEXT PRIMARY KEY,
+  refund_no TEXT NOT NULL UNIQUE,
+  order_id TEXT NOT NULL,
+  order_no TEXT NOT NULL,
+  email TEXT NOT NULL COLLATE NOCASE,
+  amount_cents INTEGER NOT NULL,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  handled_at TEXT,
+  handled_note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_refund_requests_order
+  ON refund_requests(order_no);
+CREATE INDEX IF NOT EXISTS idx_refund_requests_status
+  ON refund_requests(status, created_at);

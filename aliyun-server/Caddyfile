@@ -1,5 +1,5 @@
 {$BIDREACT_DOMAIN} {
-	@backend path /api/v1/* /manifest.json /download/* /healthz /admin
+	@backend path /api/v1/* /api/activate /api/heartbeat /manifest.json /download/* /healthz /admin
 
 	handle @backend {
 		reverse_proxy backend:8000

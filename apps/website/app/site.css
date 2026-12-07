@@ -20,6 +20,29 @@
   font-display: swap;
 }
 
+/* 金额数字字体：Barlow Semi Condensed（SIL OFL 1.1，可商用） */
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("/fonts/BarlowSemiCondensed-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("/fonts/BarlowSemiCondensed-800.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("/fonts/BarlowSemiCondensed-900.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 body {
@@ -149,6 +172,20 @@ button, input, textarea, select { font: inherit; }
   border-radius: 14px;
 }
 .order-card span, .order-card em { font-size: 13.5px; color: var(--muted); }
+.order-state { grid-column: 1 / -1; font-size: 12.5px !important; }
+.order-time { grid-column: 1 / -1; font-size: 12px !important; color: #8a93a3 !important; }
+@media (max-width: 720px) {
+  .order-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 16px; }
+  .order-card .order-no { flex: 1 1 100%; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .order-card .order-email { flex: 1 1 100%; font-size: 12.5px; word-break: break-all; }
+  .order-card .order-amount { flex: 0 0 auto; font-size: 13px; font-weight: 750; color: #22314a; }
+  .order-card .order-status { margin-left: auto; }
+  .order-card .order-code { flex: 1 1 100%; font-size: 12.5px; word-break: break-all; }
+  .order-card .order-state { flex: 1 1 100%; font-size: 12.5px; }
+  .order-card .order-time { flex: 1 1 100%; font-size: 12px; }
+  .order-actions { flex: 1 1 100%; margin-top: 8px; }
+  .order-actions .btn { flex: 1 1 0; justify-content: center; }
+}
 .hidden { display: none !important; }
 
 .auth-actions { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -645,7 +682,7 @@ mark { padding: 1px 4px; border-radius: 5px; }
 .price-grid-v2 article { position: relative; padding: 32px; text-align: center; border-radius: 22px; background: #fff; border: 1px solid #e6edf7; box-shadow: 0 18px 46px rgba(21,46,85,.08); }
 .price-grid-v2 .featured { border-color: rgba(43,111,255,.35); box-shadow: 0 24px 65px rgba(43,111,255,.15); }
 .price-grid-v2 h3 { margin: 0; color: var(--muted); font-size: 15px; }
-.amount-v2 { margin: 18px 0 22px; font-size: 50px; font-weight: 900; color: var(--ink); }
+.amount-v2 { margin: 18px 0 22px; font-family: "Barlow Semi Condensed", "PingFang SC", sans-serif; font-size: 50px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .amount-v2 em { font-size: 24px; font-style: normal; margin-right: 3px; }
 .price-grid-v2 ul { margin: 0 0 26px; padding: 0; list-style: none; display: grid; gap: 9px; color: #5b6b85; }
 .price-note { max-width: 640px; margin: 22px auto 0; text-align: center; color: var(--muted); font-size: 13px; }
@@ -688,6 +725,32 @@ mark { padding: 1px 4px; border-radius: 5px; }
 .sha-line b { color: var(--blue-600); }
 .sha-line code { color: #41536f; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .btn[disabled] { opacity: .55; cursor: not-allowed; transform: none !important; }
+.btn-accent[disabled], .btn-primary[disabled], .btn-ghost[disabled] {
+  background: #dfe3e8; border-color: #dfe3e8; color: #fff;
+  opacity: 1; box-shadow: none; cursor: not-allowed;
+}
+
+.order-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.order-actions .btn { padding: 8px 18px; font-size: 13.5px; }
+.pay-qr { display: flex; gap: 24px; align-items: center; margin-top: 18px; padding: 20px; border-radius: 16px; background: #f7f9fc; border: 1px solid #e6edf7; }
+.pay-qr svg { flex: none; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid #e6edf7; }
+.pay-qr-side { display: grid; gap: 8px; }
+.pay-qr-side b { font-size: 15.5px; }
+.pay-qr-side p { margin: 0; color: #52627a; font-size: 13.5px; }
+.pay-qr-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.pay-qr-tip { font-size: 12.5px !important; color: #7b8aa0 !important; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--blue-600); font: inherit; font-weight: 800; cursor: pointer; }
+.buy-status.status-ok,
+.buy-status.status-error,
+.buy-status.status-info {
+  margin-top: 14px; padding: 10px 14px; border-radius: 10px; font-weight: 800; font-size: 14px;
+}
+.buy-status.status-ok { color: #15803d; background: #eefbf1; border: 1px solid #cdeed7; }
+.buy-status.status-error { color: #b91c1c; background: #fef2f2; border: 1px solid #f6d4d4; }
+.buy-status.status-info { color: #1d4ed8; background: #eff5ff; border: 1px solid #d7e4fb; }
+@media (max-width: 720px) {
+  .pay-qr { flex-direction: column; align-items: flex-start; }
+}
 
 .steps-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; counter-reset: step; }
 .step-card { position: relative; padding: 28px 26px 26px; border-radius: 20px; background: var(--card-tint); border: 1px solid #e6edf7; box-shadow: 0 16px 40px rgba(21,46,85,.07); counter-increment: step; }
@@ -790,8 +853,20 @@ mark { padding: 1px 4px; border-radius: 5px; }
     min-height: min(calc(100vw / 2.20), calc(100vh - 116px));
     background: url("/hero-banner.webp") center 0px / cover no-repeat, #f4f9ff;
   }
+  /* 底部渐隐遮住图片硬边，并覆盖后续区块因负边距产生的重叠区 */
+  .hero-v2::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 180px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(244, 249, 255, 0) 0%, #f4f9ff 75%, #f4f9ff 100%);
+  }
   /* 插画占图片右侧 55%，文字列收到 42% 以内避免压图 */
-  .hero-grid-v2 { grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
+  .hero-grid-v2 { z-index: 2; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
 }
 @media (min-width: 1440px) {
   .hero-grid-v2 { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); }
@@ -1049,7 +1124,7 @@ mark { padding: 1px 4px; border-radius: 5px; }
 .price-grid-v2 h3 { color: #111827; font-size: 15px; font-weight: 700; }
 .price-grid-v2 .amount-v2 { margin: 4px 0 1px; color: #111827; font-size: 46px; line-height: 1.06; font-weight: 800; letter-spacing: -.02em; }
 .price-grid-v2 .amount-v2 em { font-size: 22px; }
-.price-grid-v2 .amount-was { margin: 0; color: #9aa7ba; font-size: 14px; line-height: 1.4; text-decoration: line-through; }
+.price-grid-v2 .amount-was { margin: 0; color: #9aa7ba; font-size: 14px; line-height: 1.4; text-decoration: line-through; font-family: "Barlow Semi Condensed", "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
 /* 选中与未选中共用内容布局和底部预留空间，确保标题、价格及间距完全一致 */
 .price-section-v2 .price-grid-v2 article {
   display: flex;
@@ -1080,6 +1155,8 @@ mark { padding: 1px 4px; border-radius: 5px; }
   color: #a9772a;
   font-size: 15px;
   font-weight: 700;
+  font-family: "Barlow Semi Condensed", "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
   background:
     url("/支付装饰@2x.png") center bottom / 100% 100% no-repeat,
     linear-gradient(180deg, #fdf0d2, #f8e2b3);

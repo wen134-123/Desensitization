@@ -6,7 +6,7 @@ import { PurchasePanel } from "./purchase-panel";
 export const metadata: Metadata = {
   title: "购买",
   description:
-    "遂新脱敏买断制授权：单设备 ¥139.00（原价 ¥199.00，立减60.00）、双设备 ¥219.00（原价 ¥398.00，立减179.00）。无需注册账号，填写邮箱即可下单。",
+    "遂新脱敏买断制授权：单设备 ¥0.01、双设备 ¥0.02（限时测试价），支持支付宝在线支付。填写邮箱即可下单。",
 };
 
 export default function BuyPage() {
@@ -67,7 +67,7 @@ export default function BuyPage() {
             </details>
             <details>
               <summary>支持退款吗？</summary>
-              <p>激活前可申请退款；激活后因授权已绑定机器码，原则上不支持退款，请先用试用版验证效果。</p>
+              <p>未激活的订单支持付款后 7 天内在「我的订单」申请退款；已激活订单因授权已绑定机器码，不支持自助退款，请联系支持邮箱。</p>
             </details>
             <details>
               <summary>换电脑怎么办？</summary>

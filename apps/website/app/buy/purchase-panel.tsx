@@ -1,44 +1,101 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createOrder, type Order } from "@/lib/api";
+import { QRCodeSVG } from "qrcode.react";
+import { checkRepurchase, createOrder, createPayment, createQrPayment, lookupOrder, type Order } from "@/lib/api";
 
 const plans = [
   {
     key: "single" as const,
     title: "单设备授权",
-    price: "139.00",
-    was: "-¥199.00-",
-    ribbon: "立减60.00元",
+    price: "0.01",
+    was: "",
+    ribbon: "",
     features: ["1 台设备", "购买后享1年免费更新"],
   },
   {
     key: "dual" as const,
     title: "双设备授权",
-    price: "219.00",
-    was: "-¥398.00-",
-    ribbon: "立减179.00元",
+    price: "0.02",
+    was: "",
+    ribbon: "",
     features: ["2 台设备", "购买后享1年免费更新"],
   },
 ];
 
 export function PurchasePanel() {
   const router = useRouter();
-  const planParam = useSearchParams().get("plan");
-  const initialPlan = planParam === "dual" ? "dual" : "single";
+  const searchParams = useSearchParams();
+  const initialPlan = searchParams.get("plan") === "dual" ? "dual" : "single";
+  const returnedOrder = searchParams.get("order");
   const [plan, setPlan] = useState<"single" | "dual">(initialPlan);
   const [email, setEmail] = useState("");
   const [organization, setOrganization] = useState("");
   const [note, setNote] = useState("");
   const [agree, setAgree] = useState(false);
   const [status, setStatus] = useState("");
+  const [tone, setTone] = useState<"info" | "ok" | "error">("info");
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [payBusy, setPayBusy] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
+  const [repurchase, setRepurchase] = useState<string>("");
+  const [isMobile, setIsMobile] = useState(false);
+  const [qrCode, setQrCode] = useState("");
+  const [qrError, setQrError] = useState("");
+  const [qrBusy, setQrBusy] = useState(false);
 
   const selected = plans.find((item) => item.key === plan) ?? plans[0];
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+
+  useEffect(() => {
+    setIsMobile(/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent));
+  }, []);
+
+  const loadQr = async (target: Order) => {
+    setQrBusy(true);
+    setQrError("");
+    try {
+      const result = await createQrPayment(target.order_no, target.email);
+      if (result.paid) {
+        setOrder({ ...target, status: "paid" });
+        setQrCode("");
+        return;
+      }
+      setQrCode(result.qr_code);
+    } catch (qrFail) {
+      setQrCode("");
+      setQrError(qrFail instanceof Error ? qrFail.message : "二维码支付暂不可用");
+    } finally {
+      setQrBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!order || order.status === "paid" || isMobile) return;
+    void loadQr(order);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.order_no, isMobile]);
+
+  useEffect(() => {
+    if (!order || order.status === "paid" || !qrCode) return;
+    const timer = setInterval(async () => {
+      try {
+        const result = await lookupOrder(order.email, order.order_no);
+        if (result.order.status === "paid") {
+          setOrder(result.order);
+          setQrCode("");
+          setTone("ok");
+          setStatus("支付成功，激活码已生成。");
+        }
+      } catch {
+        // 轮询失败静默重试
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [order, qrCode]);
 
   const selectPlan = (key: "single" | "dual") => {
     setPlan(key);
@@ -49,17 +106,91 @@ export function PurchasePanel() {
     event.preventDefault();
     setStatus("");
     setIsError(false);
+    if (!repurchase) {
+      try {
+        const check = await checkRepurchase(email.trim());
+        if (check.has_paid) {
+          const first = check.plans[0];
+          setRepurchase(first ? `${first.label} · 已支付 ${first.count} 笔` : "已有已支付订单");
+          setIsError(false);
+          setTone("info");
+          setStatus("该邮箱已有已支付订单，确认要再买一份吗？仅是接着付老订单的话，请到「我的订单」完成未支付订单。");
+          return;
+        }
+      } catch {
+        // 重复购买校验失败不阻塞下单
+      }
+    }
     setBusy(true);
     try {
       const combinedNote = [organization.trim(), note.trim()].filter(Boolean).join(" | ");
-      const result = await createOrder({ plan, email: email.trim(), note: combinedNote, agree });
+      const result = await createOrder({ plan, email: email.trim(), note: combinedNote, agree, force_new: Boolean(repurchase) });
       setOrder(result.order);
+      setRepurchase("");
+      setQrCode("");
+      setQrError("");
+      setTone(result.reused ? "info" : "ok");
       setStatus(result.email_sent ? "确认邮件已发送；请保存订单号。" : result.warning || "订单已创建；请保存订单号。");
     } catch (submitError) {
       setIsError(true);
+      setTone("error");
       setStatus(submitError instanceof Error ? submitError.message : "下单失败");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const pay = async () => {
+    if (!order) return;
+    setStatus("");
+    setIsError(false);
+    setPayBusy(true);
+    try {
+      const result = await createPayment(order.order_no, order.email);
+      if (result.paid) {
+        setOrder({ ...order, status: "paid" });
+        setTone("ok");
+        setStatus("该订单已支付，无需重复付款。");
+        return;
+      }
+      const win = window.open(result.pay_url, "_blank");
+      if (!win) {
+        window.location.href = result.pay_url;
+        return;
+      }
+      win.opener = null;
+      setTone("info");
+      setStatus("已在新标签页打开支付宝收银台；支付完成后回到本页点击「刷新支付状态」。");
+    } catch (payError) {
+      setIsError(true);
+      setTone("error");
+      setStatus(payError instanceof Error ? payError.message : "发起支付失败");
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
+  const refresh = async () => {
+    if (!order) return;
+    setStatus("");
+    setIsError(false);
+    setPayBusy(true);
+    try {
+      const result = await lookupOrder(order.email, order.order_no);
+      setOrder(result.order);
+      if (result.order.status === "paid") {
+        setTone("ok");
+        setStatus("支付已确认，激活码已生成，可下载客户端并激活。");
+      } else {
+        setTone("error");
+        setStatus("暂未收到支付结果，请稍候再刷新。");
+      }
+    } catch (refreshError) {
+      setIsError(true);
+      setTone("error");
+      setStatus(refreshError instanceof Error ? refreshError.message : "查询失败");
+    } finally {
+      setPayBusy(false);
     }
   };
 
@@ -74,7 +205,7 @@ export function PurchasePanel() {
               role="radio"
               aria-checked={checked}
               tabIndex={0}
-              className={`${item.key === "dual" ? "featured" : "promo"}${checked ? " selected has-ribbon" : ""}`}
+              className={`${item.key === "dual" ? "featured" : "promo"}${checked ? " selected" : ""}${checked && item.ribbon ? " has-ribbon" : ""}`}
               onClick={() => selectPlan(item.key)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -85,11 +216,11 @@ export function PurchasePanel() {
             >
               <h3>{item.title}</h3>
               <div className="amount-v2"><em>¥</em>{item.price}</div>
-              <div className="amount-was">{item.was}</div>
+              {item.was && <div className="amount-was">{item.was}</div>}
               <ul>
                 {item.features.map((feature) => <li key={feature}>{feature}</li>)}
               </ul>
-              {checked && <div className="price-ribbon">{item.ribbon}</div>}
+              {checked && item.ribbon && <div className="price-ribbon">{item.ribbon}</div>}
             </article>
           );
         })}
@@ -100,10 +231,13 @@ export function PurchasePanel() {
           <>
             <h3>填写邮箱，完成下单</h3>
             <p>选择授权数量后填写接收邮箱。已注册账号会按邮箱自动关联订单。</p>
-            <div className="legal-summary"><b>试运行阶段：</b>当前未接入在线支付。这里创建待确认订单，不扣款、不假装支付成功。</div>
+            <div className="legal-summary"><b>支持支付宝在线支付：</b>可直接扫码支付；二维码不可用时会自动回退到支付宝网页收银台，支付成功即自动确认订单。</div>
+            {returnedOrder && (
+              <div className="legal-summary"><b>订单 {returnedOrder}：</b>支付流程已返回，通常数秒内自动确认；也可在 <Link href="/account">个人中心</Link> 查看状态。</div>
+            )}
             <form className="account-section" onSubmit={submit}>
               <div className="buy-fields">
-                <label className="field"><span>接收邮箱</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+                <label className="field"><span>接收邮箱</span><input type="email" autoComplete="email" required value={email} onChange={(event) => { setEmail(event.target.value); setRepurchase(""); }} /></label>
                 <label className="field"><span>公司/团队（可选）</span><input maxLength={120} value={organization} onChange={(event) => setOrganization(event.target.value)} /></label>
                 <label className="field full"><span>使用场景或备注（可选）</span><textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></label>
               </div>
@@ -112,8 +246,8 @@ export function PurchasePanel() {
                 <span>我已阅读并同意 <Link href="/terms">用户协议</Link> 与 <Link href="/privacy">隐私政策</Link>。</span>
               </label>
               <div className="buy-submit">
-                <button className="btn btn-accent" type="submit" disabled={busy}>
-                  {busy ? "提交中…" : `提交订单 · ¥${selected.price}`}
+                <button className="btn btn-accent" type="submit" disabled={busy || !emailValid || !agree}>
+                  {busy ? "提交中…" : repurchase ? `确认再买一份 · ¥${selected.price}` : `提交订单 · ¥${selected.price}`}
                 </button>
                 <span className="buy-summary-line">{selected.title} · 购买后享1年免费更新</span>
               </div>
@@ -122,17 +256,57 @@ export function PurchasePanel() {
           </>
         ) : (
           <section className="account-section">
-            <h2>订单已创建</h2>
+            <h2>{order.status === "paid" ? "支付成功" : "订单已创建"}</h2>
             <div className="order-list">
               <article className="order-card">
-                <b>{order.order_no}</b>
-                <span>{order.email}</span>
-                <span>{(order.amount_cents / 100).toFixed(2)} {order.currency}</span>
-                <em className="status-wait">待确认</em>
+                <b className="order-no">{order.order_no}</b>
+                <span className="order-email">{order.email}</span>
+                <span className="order-amount">{(order.amount_cents / 100).toFixed(2)} {order.currency}</span>
+                {order.status === "paid"
+                  ? <em className="order-status status-ok">已支付</em>
+                  : <em className="order-status status-wait">未支付</em>}
               </article>
             </div>
-            <p className="buy-status">{status}</p>
-            <p className="buy-status">确认完成后我们会发送下载链接与激活指引，也可在 <Link href="/account">个人中心</Link> 查看订单。</p>
+            {order.status === "paid" && order.activation_code && (              <div className="legal-summary">
+                <b>激活码：</b><code style={{ userSelect: "all", fontWeight: 800 }}>{order.activation_code}</code>
+                <p>打开客户端 → 输入该激活码完成绑定，激活后可在本机离线使用。</p>
+              </div>
+            )}
+            {order.status !== "paid" && !isMobile && qrCode && (
+              <div className="pay-qr">
+                <QRCodeSVG value={qrCode} size={180} level="M" />
+                <div className="pay-qr-side">
+                  <b>请用支付宝 App 扫码支付</b>
+                  <p>应付 ¥{(order.amount_cents / 100).toFixed(2)} · 支付成功后本页会自动更新</p>
+                  <div className="pay-qr-actions">
+                    <button className="btn btn-ghost" type="button" onClick={() => void loadQr(order)} disabled={qrBusy}>
+                      {qrBusy ? "刷新中…" : "刷新二维码"}
+                    </button>
+                    <button className="btn btn-accent" type="button" onClick={refresh} disabled={payBusy}>我已支付，立即查询</button>
+                  </div>
+                  <p className="pay-qr-tip">
+                    扫码后用手机支付宝完成付款。扫不了？<button className="link-btn" type="button" onClick={pay}>改用网页收银台支付</button>
+                  </p>
+                </div>
+              </div>
+            )}
+            {order.status !== "paid" && (!qrCode || isMobile) && (
+              <>
+                {qrError && !isMobile && <p className="buy-status" style={{ color: "#b91c1c" }}>{qrError}</p>}
+                <div className="buy-submit">
+                  <button className="btn btn-accent" type="button" onClick={pay} disabled={payBusy}>
+                    {payBusy ? "处理中…" : `去支付宝支付 · ¥${(order.amount_cents / 100).toFixed(2)}`}
+                  </button>
+                  <button className="btn btn-ghost" type="button" onClick={refresh} disabled={payBusy}>刷新支付状态</button>
+                </div>
+              </>
+            )}
+            {status && <p className={`buy-status status-${tone}`}>{status}</p>}
+            {order.status !== "paid" ? (
+              <p className="buy-status">支付完成后订单会自动确认，也可在 <Link href="/account">个人中心</Link> 查看状态或继续支付。</p>
+            ) : (
+              <p className="buy-status">可在 <Link href="/account">个人中心</Link> 查看订单、激活码，并申请开票。</p>
+            )}
           </section>
         )}
       </div>

@@ -1,8 +1,6 @@
 "use client";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "https://bidredact-feedback.correhcj8.workers.dev";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 const TOKEN_KEY = "bidredact_session_token";
 
 export type Order = {
@@ -11,7 +9,26 @@ export type Order = {
   plan: string;
   amount_cents: number;
   currency: string;
-  status: "pending" | "paid" | "cancelled";
+  status: "pending" | "paid" | "cancelled" | "refunded";
+  created_at?: string;
+  paid_at?: string | null;
+  activation_code?: string | null;
+  activated_devices?: number;
+  last_activated_at?: string | null;
+  refund_status?: "pending" | "approved" | "rejected" | null;
+  refund_no?: string | null;
+};
+
+export type Refund = {
+  refund_no: string;
+  order_no: string;
+  email: string;
+  amount_cents: number;
+  reason?: string;
+  status: "pending" | "approved" | "rejected";
+  handled_note?: string;
+  created_at: string;
+  handled_at?: string;
 };
 
 export type CurrentUser = {
@@ -77,7 +94,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error((data as { error?: string }).error || "请求失败");
+    throw new Error((data as { error?: string; detail?: string }).error || (data as { detail?: string }).detail || "请求失败");
   }
   return data as T;
 }
@@ -149,8 +166,9 @@ export function createOrder(input: {
   email: string;
   note?: string;
   agree: boolean;
+  force_new?: boolean;
 }) {
-  return request<{ order: Order; email_sent: boolean; warning?: string }>(
+  return request<{ order: Order; email_sent: boolean; warning?: string; reused?: boolean }>(
     "/api/v1/orders",
     { method: "POST", body: JSON.stringify(input) },
   );
@@ -160,5 +178,33 @@ export function lookupOrder(email: string, orderNo: string) {
   return request<{ order: Order }>("/api/v1/orders/lookup", {
     method: "POST",
     body: JSON.stringify({ email, order_no: orderNo }),
+  });
+}
+
+export function createPayment(orderNo: string, email: string) {
+  return request<{ pay_url: string; paid: boolean }>(`/api/v1/orders/${orderNo}/pay`, {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function createQrPayment(orderNo: string, email: string) {
+  return request<{ qr_code: string; paid: boolean; expires_in?: number }>(`/api/v1/orders/${orderNo}/qr`, {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function checkRepurchase(email: string) {
+  return request<{ has_paid: boolean; plans: { plan: string; label: string; count: number }[] }>(
+    "/api/v1/orders/repurchase-check",
+    { method: "POST", body: JSON.stringify({ email }) },
+  );
+}
+
+export function requestRefund(input: { order_no: string; email: string; reason?: string }) {
+  return request<{ refund: Refund; created: boolean }>("/api/v1/orders/refund-request", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
 }

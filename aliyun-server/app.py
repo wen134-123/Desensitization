@@ -10,20 +10,28 @@ import math
 import os
 import random
 import re
+import secrets
 import sqlite3
 import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from email.utils import formatdate
 from pathlib import Path
 from typing import Any, Iterator, Literal
+from urllib.parse import quote
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from alipay_client import client_from_env
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("BIDREACT_DATA_DIR", "/var/lib/bidredact")).resolve()
@@ -46,6 +54,7 @@ CODE_TTL_SECONDS = 600
 SESSION_TTL_SECONDS = 14 * 24 * 60 * 60
 MAX_CODE_ATTEMPTS = 5
 TRIAL_DAYS = 3
+REFUND_WINDOW_DAYS = 7
 
 VALID_DOMAINS = {
     "bidding_finance", "legal", "finance_audit", "trade_cross_border",
@@ -55,8 +64,8 @@ VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
 VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
 PLANS = {
-    "single": {"label": "单设备版", "amount_cents": 13900, "devices": 1},
-    "dual": {"label": "双设备版", "amount_cents": 21900, "devices": 2},
+    "single": {"label": "单设备版", "amount_cents": 1, "devices": 1},
+    "dual": {"label": "双设备版", "amount_cents": 2, "devices": 2},
 }
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -67,6 +76,47 @@ CORS_HEADERS = {
 
 LOGGER = logging.getLogger("bidredact")
 logging.basicConfig(level=LOG_LEVEL)
+
+try:
+    ALIPAY_CLIENT = client_from_env()
+except Exception as exc:  # 密钥配置错误不应阻塞其他接口
+    LOGGER.error("支付宝配置无效：%s", exc)
+    ALIPAY_CLIENT = None
+
+LICENSE_APP_ID = "bid-redact"
+LICENSE_VERSION = 1
+LICENSE_SIGN_KEY = None
+_license_key_raw = os.environ.get("LICENSE_PRIVATE_KEY", "").strip()
+if _license_key_raw:
+    try:
+        _pem = _license_key_raw.replace("\\n", "\n")
+        if "BEGIN" not in _pem:
+            _pem = base64.b64decode(_pem).decode("utf-8")
+        LICENSE_SIGN_KEY = serialization.load_pem_private_key(_pem.encode("utf-8"), password=None)
+    except Exception as exc:
+        LOGGER.error("授权签发私钥无效：%s", exc)
+        LICENSE_SIGN_KEY = None
+
+
+def canonical_license_bytes(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def issue_license(order: sqlite3.Row, machine: str) -> dict[str, Any]:
+    if LICENSE_SIGN_KEY is None:
+        raise HTTPException(status_code=503, detail="授权签发未配置，请联系支持邮箱")
+    payload = {
+        "app": LICENSE_APP_ID,
+        "version": LICENSE_VERSION,
+        "machine": machine,
+        "plan": PLANS.get(order["plan"], {}).get("label", order["plan"]),
+        "customer": order["email"],
+        "license_id": order["order_no"],
+        "issued_at": now_iso(),
+        "expires_at": "",
+    }
+    signature = LICENSE_SIGN_KEY.sign(canonical_license_bytes(payload))
+    return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
 
 
 def now_iso() -> str:
@@ -181,15 +231,20 @@ def order_email_content(order: sqlite3.Row) -> str:
         first = "支付确认成功。"
     else:
         first = "订单已创建。"
-    return "\n".join([
+    lines = [
         first,
         "",
         f"订单号：{order['order_no']}",
         f"产品：{PLANS.get(order['plan'], {}).get('label', order['plan'])}",
         f"金额：¥{order['amount_cents'] / 100:.2f}",
+    ]
+    if order["status"] == "paid" and order["activation_code"]:
+        lines.append(f"激活码：{order['activation_code']}")
+    lines.extend([
         "下载链接与激活指引请在登录后查看订单。",
         "如非本人下单，请忽略本邮件。",
     ])
+    return "\n".join(lines)
 
 
 def public_order(order: sqlite3.Row) -> dict[str, Any]:
@@ -202,6 +257,40 @@ def public_order(order: sqlite3.Row) -> dict[str, Any]:
         "status": order["status"],
         "created_at": order["created_at"],
         "paid_at": order["paid_at"],
+        "activation_code": order["activation_code"],
+    }
+
+
+def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]:
+    """订单的激活与退款附加状态"""
+    devices = connection.execute(
+        "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order_no,)
+    ).fetchone()["total"]
+    last_activation = connection.execute(
+        "SELECT MAX(created_at) AS last_at FROM activations WHERE order_no = ?", (order_no,)
+    ).fetchone()["last_at"]
+    refund = connection.execute(
+        "SELECT status, refund_no FROM refund_requests WHERE order_no = ?", (order_no,)
+    ).fetchone()
+    return {
+        "activated_devices": devices,
+        "last_activated_at": last_activation,
+        "refund_status": refund["status"] if refund else None,
+        "refund_no": refund["refund_no"] if refund else None,
+    }
+
+
+def public_refund(refund: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "refund_no": refund["refund_no"],
+        "order_no": refund["order_no"],
+        "email": refund["email"],
+        "amount_cents": refund["amount_cents"],
+        "reason": refund["reason"],
+        "status": refund["status"],
+        "handled_note": refund["handled_note"],
+        "created_at": refund["created_at"],
+        "handled_at": refund["handled_at"],
     }
 
 
@@ -256,6 +345,15 @@ def trial_days_left(expires_at: str | None) -> int:
 
 def new_trial_code() -> str:
     return f"TRIAL-{uuid.uuid4().hex[:10].upper()}"
+
+
+ACTIVATION_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def new_activation_code() -> str:
+    """生成 License 激活码：SX-XXXX-XXXX-XXXX，去掉 0/O/1/I 等易混字符"""
+    body = "".join(secrets.choice(ACTIVATION_ALPHABET) for _ in range(12))
+    return f"SX-{body[:4]}-{body[4:8]}-{body[8:]}"
 
 
 def trial_expires_at(timestamp: str, days: int = TRIAL_DAYS) -> str:
@@ -324,11 +422,50 @@ class OrderRequest(BaseModel):
     email: str = Field(default="", max_length=254)
     note: str = Field(default="", max_length=500)
     agree: bool = False
+    force_new: bool = False
 
 
 class LookupRequest(BaseModel):
     email: str
     order_no: str = Field(max_length=40)
+
+
+class PayRequest(BaseModel):
+    email: str = Field(default="", max_length=254)
+    channel: Literal["pc", "wap"] | None = None
+
+
+class RepurchaseRequest(BaseModel):
+    email: str = Field(default="", max_length=254)
+
+
+class ActivationRequest(BaseModel):
+    code: str = Field(default="", max_length=40)
+    machine_id: str = Field(default="", max_length=120)
+    version: str = Field(default="", max_length=40)
+
+
+class ClientActivateRequest(BaseModel):
+    code: str = Field(default="", max_length=40)
+    machine_code: str = Field(default="", max_length=120)
+    app_version: str = Field(default="", max_length=40)
+
+
+class HeartbeatRequest(BaseModel):
+    license_id: str = Field(default="", max_length=40)
+    machine_code: str = Field(default="", max_length=120)
+    app_version: str = Field(default="", max_length=40)
+
+
+class RefundRequestPayload(BaseModel):
+    order_no: str = Field(default="", max_length=40)
+    email: str = Field(default="", max_length=254)
+    reason: str = Field(default="", max_length=500)
+
+
+class RefundDecision(BaseModel):
+    status: Literal["approved", "rejected"]
+    note: str = Field(default="", max_length=300)
 
 
 class InvoiceRequest(BaseModel):
@@ -1124,6 +1261,17 @@ async def create_order(payload: OrderRequest, authorization: str = Header(defaul
     connection = connect_db()
     try:
         existing_user = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        pending = connection.execute(
+            """SELECT * FROM orders
+               WHERE email = ? AND plan = ? AND status = 'pending' AND amount_cents = ? AND created_at >= ?
+               ORDER BY created_at DESC LIMIT 1""",
+            (email, payload.plan, PLANS[payload.plan]["amount_cents"],
+             (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat().replace("+00:00", "Z")),
+        ).fetchone()
+        if pending is not None and not payload.force_new:
+            # 24 小时内同邮箱同版本已有未支付订单：直接复用，避免堆叠废单
+            return {"order": public_order(pending), "email_sent": False, "reused": True,
+                    "warning": "该邮箱已有一笔未支付订单，已为你继续使用该订单，可直接支付。"}
         with connection:
             connection.execute(
                 """INSERT INTO orders
@@ -1160,11 +1308,373 @@ def lookup_order(payload: LookupRequest) -> dict[str, Any]:
     connection = connect_db()
     try:
         order = connection.execute("SELECT * FROM orders WHERE email = ? AND order_no = ?", (email, order_no)).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="未找到匹配订单")
+        payload = public_order(order)
+        payload.update(order_state(connection, order_no))
+    finally:
+        connection.close()
+    return {"order": payload}
+
+
+MOBILE_AGENT = re.compile(r"Android|iPhone|iPad|iPod|Mobile|HarmonyOS", re.I)
+
+
+def site_base_url(request: Request) -> str:
+    configured = os.environ.get("SITE_BASE_URL", "").strip().rstrip("/")
+    if configured:
+        return configured
+    return str(request.base_url).rstrip("/")
+
+
+def confirm_order_paid(connection: sqlite3.Connection, order: sqlite3.Row, provider: str, reference: str | None) -> sqlite3.Row:
+    timestamp = now_iso()
+    with connection:
+        connection.execute(
+            """UPDATE orders SET status = 'paid', paid_at = ?, updated_at = ?, payment_provider = ?, payment_ref = ?,
+               activation_code = COALESCE(activation_code, ?)
+               WHERE id = ? AND status != 'paid'""",
+            (timestamp, timestamp, provider, reference, new_activation_code(), order["id"]),
+        )
+        connection.execute(
+            "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'paid', ?, ?)",
+            (str(uuid.uuid4()), order["id"], reference, timestamp),
+        )
+    return connection.execute("SELECT * FROM orders WHERE id = ?", (order["id"],)).fetchone()
+
+
+@app.post("/api/v1/orders/{order_no}/pay")
+def pay_order(
+    order_no: str,
+    payload: PayRequest,
+    request: Request,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    clean_no = compact(order_no, 40).upper()
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    connection = connect_db()
+    try:
+        order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (clean_no,)).fetchone()
     finally:
         connection.close()
     if order is None:
-        raise HTTPException(status_code=404, detail="未找到匹配订单")
-    return {"order": public_order(order)}
+        raise HTTPException(status_code=404, detail="未找到订单")
+    if session is None and email != order["email"]:
+        raise HTTPException(status_code=403, detail="请使用下单邮箱或登录账号发起支付")
+    if order["status"] == "paid":
+        return {"paid": True, "pay_url": ""}
+    if ALIPAY_CLIENT is None:
+        raise HTTPException(status_code=503, detail="支付宝支付尚未配置，请稍后再试或联系支持邮箱")
+    wap = payload.channel == "wap" or (
+        payload.channel is None and bool(MOBILE_AGENT.search(request.headers.get("user-agent", "")))
+    )
+    base = site_base_url(request)
+    pay_url = ALIPAY_CLIENT.pay_url(
+        order_no=order["order_no"],
+        total_amount=f"{order['amount_cents'] / 100:.2f}",
+        subject=f"遂新脱敏 {PLANS.get(order['plan'], {}).get('label', order['plan'])} 授权",
+        notify_url=f"{base}/api/v1/payments/alipay/notify",
+        return_url=f"{base}/api/v1/payments/alipay/return",
+        wap=wap,
+    )
+    return {"paid": False, "pay_url": pay_url}
+
+
+@app.post("/api/v1/orders/repurchase-check")
+def repurchase_check(payload: RepurchaseRequest, authorization: str = Header(default="")) -> dict[str, Any]:
+    """下单前软提示：该邮箱是否已经买过（只返回次数，不泄露订单号）"""
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="请填写用于接收订单信息的邮箱")
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT plan, COUNT(*) AS total FROM orders WHERE email = ? AND status = 'paid' GROUP BY plan",
+            (email,),
+        ).fetchall()
+    finally:
+        connection.close()
+    plans = [{"plan": row["plan"], "label": PLANS.get(row["plan"], {}).get("label", row["plan"]), "count": row["total"]} for row in rows]
+    return {"has_paid": bool(plans), "plans": plans}
+
+
+@app.post("/api/v1/orders/{order_no}/qr")
+def create_order_qr(
+    order_no: str,
+    payload: PayRequest,
+    request: Request,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    """页面内扫码支付：当面付预下单，返回二维码内容"""
+    clean_no = compact(order_no, 40).upper()
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    connection = connect_db()
+    try:
+        order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (clean_no,)).fetchone()
+    finally:
+        connection.close()
+    if order is None:
+        raise HTTPException(status_code=404, detail="未找到订单")
+    if session is None and email != order["email"]:
+        raise HTTPException(status_code=403, detail="请使用下单邮箱或登录账号发起支付")
+    if order["status"] == "paid":
+        return {"paid": True, "qr_code": ""}
+    if ALIPAY_CLIENT is None:
+        raise HTTPException(status_code=503, detail="支付宝支付尚未配置，请稍后再试或联系支持邮箱")
+    base = site_base_url(request)
+    # 线上商户无法使用当面付（线下产品），二维码里放的是「手机网站支付」的收银台链接，
+    # 用户用支付宝 App 扫码后会在 App 内直接打开手机收银台完成付款
+    qr_target = ALIPAY_CLIENT.pay_url(
+        order_no=order["order_no"],
+        total_amount=f"{order['amount_cents'] / 100:.2f}",
+        subject=f"遂新脱敏 {PLANS.get(order['plan'], {}).get('label', order['plan'])} 授权",
+        notify_url=f"{base}/api/v1/payments/alipay/notify",
+        return_url=f"{base}/api/v1/payments/alipay/return",
+        wap=True,
+    )
+    return {"paid": False, "qr_code": qr_target}
+
+
+@app.post("/api/v1/activations")
+def activate_license(payload: ActivationRequest) -> dict[str, Any]:
+    """客户端激活上报：记录激活时间与机器码，用于「是否已激活」判断"""
+    code = payload.code.strip().upper()
+    machine = compact(payload.machine_id, 120)
+    if not code or not machine:
+        return {"ok": False, "error": "请提供激活码与机器码"}
+    connection = connect_db()
+    try:
+        order = connection.execute(
+            "SELECT * FROM orders WHERE activation_code = ? AND status = 'paid'", (code,)
+        ).fetchone()
+        if order is None:
+            return {"ok": False, "error": "激活码无效或订单未支付"}
+        limit = PLANS.get(order["plan"], {}).get("devices", 1)
+        machines = {
+            row["machine_id"]
+            for row in connection.execute("SELECT machine_id FROM activations WHERE order_no = ?", (order["order_no"],))
+        }
+        if machine in machines:
+            return {"ok": True, "order_no": order["order_no"], "devices_used": len(machines),
+                    "devices_limit": limit, "already_active": True}
+        if len(machines) >= limit:
+            return {"ok": False, "error": f"该激活码已绑定 {limit} 台设备，如需换机请先解绑",
+                    "devices_used": len(machines), "devices_limit": limit}
+        timestamp = now_iso()
+        with connection:
+            connection.execute(
+                """INSERT INTO activations (id, order_id, order_no, activation_code, machine_id, version, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid.uuid4()), order["id"], order["order_no"], code, machine,
+                 compact(payload.version, 40) or None, timestamp),
+            )
+            connection.execute(
+                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'activated', ?, ?)",
+                (str(uuid.uuid4()), order["id"], machine, timestamp),
+            )
+        return {"ok": True, "order_no": order["order_no"], "devices_used": len(machines) + 1, "devices_limit": limit}
+    finally:
+        connection.close()
+
+
+@app.post("/api/v1/orders/refund-request")
+def request_refund(payload: RefundRequestPayload, authorization: str = Header(default="")) -> dict[str, Any]:
+    """未激活订单在 7 天内可提交退款申请（人工审核）"""
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    order_no = compact(payload.order_no, 40).upper()
+    if not is_valid_email(email) or not order_no:
+        raise HTTPException(status_code=400, detail="请填写下单邮箱与订单号")
+    connection = connect_db()
+    try:
+        order = connection.execute(
+            "SELECT * FROM orders WHERE order_no = ? AND email = ?", (order_no, email)
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="未找到匹配订单")
+        if order["status"] != "paid":
+            raise HTTPException(status_code=400, detail="仅已支付订单可申请退款")
+        devices = connection.execute(
+            "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order_no,)
+        ).fetchone()["total"]
+        if devices:
+            raise HTTPException(status_code=400, detail="激活码已在设备上激活，不支持自助退款，请联系支持邮箱")
+        existing = connection.execute("SELECT * FROM refund_requests WHERE order_no = ?", (order_no,)).fetchone()
+        if existing is not None:
+            return {"refund": public_refund(existing), "created": False}
+        paid_at = datetime.fromisoformat(str(order["paid_at"]).replace("Z", "+00:00"))
+        if (datetime.now(timezone.utc) - paid_at).days >= REFUND_WINDOW_DAYS:
+            raise HTTPException(status_code=400, detail=f"已超过 {REFUND_WINDOW_DAYS} 天退款申请期，请联系支持邮箱")
+        timestamp = now_iso()
+        refund_no = f"RF-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
+        with connection:
+            connection.execute(
+                """INSERT INTO refund_requests
+                   (id, refund_no, order_id, order_no, email, amount_cents, reason, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (str(uuid.uuid4()), refund_no, order["id"], order_no, email, order["amount_cents"],
+                 compact(payload.reason, 500) or None, timestamp, timestamp),
+            )
+            connection.execute(
+                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refund_requested', ?, ?)",
+                (str(uuid.uuid4()), order["id"], refund_no, timestamp),
+            )
+        refund = connection.execute("SELECT * FROM refund_requests WHERE refund_no = ?", (refund_no,)).fetchone()
+    finally:
+        connection.close()
+    return {"refund": public_refund(refund), "created": True}
+
+
+@app.post("/api/v1/admin/refunds/{refund_no}")
+def decide_refund(
+    refund_no: str,
+    payload: RefundDecision,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    if not ADMIN_TOKEN or bearer_token(authorization) != ADMIN_TOKEN:
+        raise HTTPException(status_code=401, detail="unauthorized")
+    clean_no = compact(refund_no, 40).upper()
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        refund = connection.execute("SELECT * FROM refund_requests WHERE refund_no = ?", (clean_no,)).fetchone()
+        if refund is None:
+            raise HTTPException(status_code=404, detail="未找到退款申请")
+        order = connection.execute("SELECT * FROM orders WHERE id = ?", (refund["order_id"],)).fetchone()
+        with connection:
+            connection.execute(
+                "UPDATE refund_requests SET status = ?, handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
+                (payload.status, timestamp, compact(payload.note, 300) or None, timestamp, refund["id"]),
+            )
+            if payload.status == "approved" and order is not None:
+                connection.execute(
+                    "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
+                    (timestamp, order["id"]),
+                )
+                connection.execute(
+                    "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refunded', ?, ?)",
+                    (str(uuid.uuid4()), order["id"], clean_no, timestamp),
+                )
+        updated = connection.execute("SELECT * FROM refund_requests WHERE id = ?", (refund["id"],)).fetchone()
+    finally:
+        connection.close()
+    return {"refund": public_refund(updated)}
+
+
+@app.post("/api/activate")
+def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
+    """客户端激活：签发离线可校验的 Ed25519 许可证，并记录激活设备"""
+    code = payload.code.strip().upper()
+    machine = compact(payload.machine_code, 120)
+    if not code or not machine:
+        raise HTTPException(status_code=400, detail="请提供激活码与机器码")
+    connection = connect_db()
+    try:
+        order = connection.execute(
+            "SELECT * FROM orders WHERE activation_code = ? AND status = 'paid'", (code,)
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="激活码无效或订单未支付")
+        limit = PLANS.get(order["plan"], {}).get("devices", 1)
+        machines = {
+            row["machine_id"]
+            for row in connection.execute("SELECT machine_id FROM activations WHERE order_no = ?", (order["order_no"],))
+        }
+        if machine not in machines:
+            if len(machines) >= limit:
+                raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
+            timestamp = now_iso()
+            with connection:
+                connection.execute(
+                    """INSERT INTO activations (id, order_id, order_no, activation_code, machine_id, version, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (str(uuid.uuid4()), order["id"], order["order_no"], code, machine,
+                     compact(payload.app_version, 40) or None, timestamp),
+                )
+                connection.execute(
+                    "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'activated', ?, ?)",
+                    (str(uuid.uuid4()), order["id"], machine, timestamp),
+                )
+        return {"license": issue_license(order, machine)}
+    finally:
+        connection.close()
+
+
+@app.post("/api/heartbeat")
+def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
+    """客户端心跳：校验许可证与设备绑定，返回续签许可证"""
+    connection = connect_db()
+    try:
+        order_no = compact(payload.license_id, 40).upper()
+        machine = compact(payload.machine_code, 120)
+        order = connection.execute(
+            "SELECT * FROM orders WHERE order_no = ? AND status = 'paid'", (order_no,)
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="订单不存在或未支付")
+        bound = connection.execute(
+            "SELECT 1 FROM activations WHERE order_no = ? AND machine_id = ?", (order_no, machine)
+        ).fetchone()
+        if bound is None:
+            raise HTTPException(status_code=403, detail="许可证与设备不匹配")
+        return {"license": issue_license(order, machine)}
+    finally:
+        connection.close()
+
+
+@app.post("/api/v1/payments/alipay/notify", include_in_schema=False)
+async def alipay_notify(request: Request) -> Response:
+    try:
+        form = await request.form()
+    except Exception as exc:
+        LOGGER.warning("支付宝异步通知解析失败：%s", exc)
+        return PlainTextResponse("failure", status_code=400)
+    params = {key: str(value) for key, value in form.items()}
+    if ALIPAY_CLIENT is None or not ALIPAY_CLIENT.verify(params):
+        LOGGER.warning("支付宝异步通知验签失败")
+        return PlainTextResponse("failure", status_code=400)
+    if params.get("app_id") != ALIPAY_CLIENT.app_id:
+        LOGGER.warning("支付宝异步通知 app_id 不匹配")
+        return PlainTextResponse("failure", status_code=400)
+    if params.get("trade_status") not in {"TRADE_SUCCESS", "TRADE_FINISHED"}:
+        return PlainTextResponse("success")
+    order_no = (params.get("out_trade_no") or "").strip().upper()
+    connection = connect_db()
+    try:
+        order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+        if order is None:
+            LOGGER.warning("支付宝异步通知未找到订单 %s", order_no)
+            return PlainTextResponse("failure", status_code=404)
+        if order["status"] == "paid":
+            return PlainTextResponse("success")
+        try:
+            paid_amount = Decimal(params.get("total_amount") or "0")
+        except InvalidOperation:
+            return PlainTextResponse("failure", status_code=400)
+        if paid_amount != Decimal(order["amount_cents"]) / 100:
+            LOGGER.warning("支付宝异步通知金额不符 %s: %s", order_no, params.get("total_amount"))
+            return PlainTextResponse("failure", status_code=400)
+        updated = confirm_order_paid(connection, order, "alipay", params.get("trade_no"))
+    finally:
+        connection.close()
+    try:
+        await send_email(updated["email"], f"BidRedact 订单确认 {updated['order_no']}", order_email_content(updated))
+    except Exception as exc:
+        LOGGER.error("%s", exc)
+    return PlainTextResponse("success")
+
+
+@app.get("/api/v1/payments/alipay/return", include_in_schema=False)
+def alipay_return(request: Request) -> Response:
+    params = dict(request.query_params)
+    order_no = (params.get("out_trade_no") or "").strip().upper()
+    if ALIPAY_CLIENT is None or not ALIPAY_CLIENT.verify(params):
+        LOGGER.warning("支付宝同步返回验签失败 %s", order_no)
+    target = f"/buy?order={quote(order_no)}" if order_no else "/buy"
+    return RedirectResponse(url=target, status_code=303)
 
 
 @app.get("/api/v1/orders/mine")
@@ -1178,9 +1688,14 @@ def my_orders(authorization: str = Header(default="")) -> dict[str, Any]:
             "SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 100",
             (session["user_id"], session["email"]),
         ).fetchall()
+        orders = []
+        for row in rows:
+            item = public_order(row)
+            item.update(order_state(connection, row["order_no"]))
+            orders.append(item)
     finally:
         connection.close()
-    return {"orders": [public_order(row) for row in rows]}
+    return {"orders": orders}
 
 
 @app.get("/api/v1/trials/me")
@@ -1407,8 +1922,8 @@ async def mark_order_paid(
         with connection:
             connection.execute(
                 """UPDATE orders SET status = 'paid', paid_at = ?, updated_at = ?, payment_provider = ?,
-                   payment_ref = ? WHERE id = ?""",
-                (timestamp, timestamp, compact(x_payment_provider, 40) or "manual", compact(x_payment_ref, 100) or None, order["id"]),
+                   payment_ref = ?, activation_code = COALESCE(activation_code, ?) WHERE id = ?""",
+                (timestamp, timestamp, compact(x_payment_provider, 40) or "manual", compact(x_payment_ref, 100) or None, new_activation_code(), order["id"]),
             )
             connection.execute(
                 "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'paid', ?, ?)",

@@ -81,6 +81,9 @@ export function AuthModal({
 
   if (!open) return null;
 
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const codeValid = /^\d{6}$/.test(code.trim());
+
   return (
     <div className="site-modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="site-modal-card">
@@ -114,11 +117,11 @@ export function AuthModal({
           </label>
         )}
         {!showCode ? (
-          <button className="btn btn-accent wide" type="button" disabled={busy} onClick={sendCode}>
+          <button className="btn btn-accent wide" type="button" disabled={busy || !emailValid} onClick={sendCode}>
             发送验证码
           </button>
         ) : (
-          <button className="btn btn-accent wide" type="button" disabled={busy} onClick={verify}>
+          <button className="btn btn-accent wide" type="button" disabled={busy || !codeValid} onClick={verify}>
             验证并登录
           </button>
         )}
