@@ -31,6 +31,10 @@ update_config = ROOT / "update_config.json"
 if update_config.is_file():
     datas.append((str(update_config), "."))
 
+license_config = ROOT / "license_config.json"
+if license_config.is_file():
+    datas.append((str(license_config), "."))
+
 ner_dir = ROOT / "models" / "ner"
 if ner_dir.is_dir():
     datas.append((str(ner_dir), "models/ner"))

@@ -16,7 +16,7 @@ datas = [
     (str(ROOT / "vocab.txt"), "."),
 ]
 
-for config_name in ("feedback_config.json", "update_config.json"):
+for config_name in ("feedback_config.json", "update_config.json", "license_config.json"):
     config_path = ROOT / config_name
     if config_path.is_file():
         datas.append((str(config_path), "."))

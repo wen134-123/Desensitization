@@ -85,14 +85,31 @@ except Exception as exc:  # 密钥配置错误不应阻塞其他接口
 
 LICENSE_APP_ID = "bid-redact"
 LICENSE_VERSION = 1
+# 买断制没有到期时间，但客户端只接受可解析的时间，故签远期时间表示永久
+LICENSE_PERMANENT_EXPIRES = "2099-12-31T23:59:59+00:00"
+LICENSE_SERVER_URL = (os.environ.get("SITE_BASE_URL") or "").strip().rstrip("/")
 LICENSE_SIGN_KEY = None
+
+
+class DeviceLimitExceeded(Exception):
+    """激活设备数超限，用于事务内回滚"""
+
+
 _license_key_raw = os.environ.get("LICENSE_PRIVATE_KEY", "").strip()
 if _license_key_raw:
     try:
         _pem = _license_key_raw.replace("\\n", "\n")
         if "BEGIN" not in _pem:
             _pem = base64.b64decode(_pem).decode("utf-8")
-        LICENSE_SIGN_KEY = serialization.load_pem_private_key(_pem.encode("utf-8"), password=None)
+        _key_obj = serialization.load_pem_private_key(_pem.encode("utf-8"), password=None)
+        if not isinstance(_key_obj, Ed25519PrivateKey):
+            raise ValueError("LICENSE_PRIVATE_KEY 必须是 Ed25519 私钥")
+        # 配对自检：与随容器分发的公钥必须匹配，避免用户激活时才失败
+        _pub_path = ROOT / "license_public_key.pem"
+        if _pub_path.exists():
+            _probe = _key_obj.sign(b"pairing-check")
+            serialization.load_pem_public_key(_pub_path.read_bytes()).verify(_probe, b"pairing-check")
+        LICENSE_SIGN_KEY = _key_obj
     except Exception as exc:
         LOGGER.error("授权签发私钥无效：%s", exc)
         LICENSE_SIGN_KEY = None
@@ -113,7 +130,27 @@ def issue_license(order: sqlite3.Row, machine: str) -> dict[str, Any]:
         "customer": order["email"],
         "license_id": order["order_no"],
         "issued_at": now_iso(),
-        "expires_at": "",
+        "expires_at": LICENSE_PERMANENT_EXPIRES,
+        "server": LICENSE_SERVER_URL,
+    }
+    signature = LICENSE_SIGN_KEY.sign(canonical_license_bytes(payload))
+    return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
+
+
+def issue_trial_license(trial: sqlite3.Row, machine: str) -> dict[str, Any]:
+    """试用许可证：真实 3 天到期，到期后客户端自然判过期"""
+    if LICENSE_SIGN_KEY is None:
+        raise HTTPException(status_code=503, detail="授权签发未配置，请联系支持邮箱")
+    payload = {
+        "app": LICENSE_APP_ID,
+        "version": LICENSE_VERSION,
+        "machine": machine,
+        "plan": "试用版",
+        "customer": trial["email"],
+        "license_id": trial["code"],
+        "issued_at": now_iso(),
+        "expires_at": trial["expires_at"] or trial_expires_at(trial["created_at"], TRIAL_DAYS),
+        "server": LICENSE_SERVER_URL,
     }
     signature = LICENSE_SIGN_KEY.sign(canonical_license_bytes(payload))
     return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
@@ -1154,7 +1191,7 @@ async def auth_request_code(payload: CodeRequest, request: Request) -> dict[str,
     finally:
         connection.close()
     try:
-        await send_email(email, "BidRedact 登录验证码", f"你的 BidRedact 验证码是：{code}\n\n10 分钟内有效。如果不是你本人操作，请忽略这封邮件。")
+        await send_email(email, "遂新脱敏 登录验证码", f"你的遂新脱敏验证码是：{code}\n\n10 分钟内有效。如果不是你本人操作，请忽略这封邮件。")
     except Exception as exc:
         LOGGER.error("%s", exc)
         detail = "验证码邮件发送失败，请稍后重试"
@@ -1289,7 +1326,7 @@ async def create_order(payload: OrderRequest, authorization: str = Header(defaul
     finally:
         connection.close()
     try:
-        await send_email(email, f"BidRedact 订单确认 {order_no}", order_email_content(order))
+        await send_email(email, f"遂新脱敏 订单确认 {order_no}", order_email_content(order))
         email_sent = True
         warning = None
     except Exception as exc:
@@ -1333,7 +1370,7 @@ def confirm_order_paid(connection: sqlite3.Connection, order: sqlite3.Row, provi
         connection.execute(
             """UPDATE orders SET status = 'paid', paid_at = ?, updated_at = ?, payment_provider = ?, payment_ref = ?,
                activation_code = COALESCE(activation_code, ?)
-               WHERE id = ? AND status != 'paid'""",
+               WHERE id = ? AND status = 'pending'""",
             (timestamp, timestamp, provider, reference, new_activation_code(), order["id"]),
         )
         connection.execute(
@@ -1360,10 +1397,12 @@ def pay_order(
         connection.close()
     if order is None:
         raise HTTPException(status_code=404, detail="未找到订单")
-    if session is None and email != order["email"]:
+    if email != order["email"]:
         raise HTTPException(status_code=403, detail="请使用下单邮箱或登录账号发起支付")
     if order["status"] == "paid":
         return {"paid": True, "pay_url": ""}
+    if order["status"] != "pending":
+        raise HTTPException(status_code=409, detail="订单当前状态不可支付，请重新下单")
     if ALIPAY_CLIENT is None:
         raise HTTPException(status_code=503, detail="支付宝支付尚未配置，请稍后再试或联系支持邮箱")
     wap = payload.channel == "wap" or (
@@ -1407,7 +1446,7 @@ def create_order_qr(
     request: Request,
     authorization: str = Header(default=""),
 ) -> dict[str, Any]:
-    """页面内扫码支付：当面付预下单，返回二维码内容"""
+    """页面内扫码支付：二维码内容是手机网站支付的收银台链接"""
     clean_no = compact(order_no, 40).upper()
     session = read_session(authorization)
     email = normalize_email(session["email"] if session else payload.email)
@@ -1418,10 +1457,12 @@ def create_order_qr(
         connection.close()
     if order is None:
         raise HTTPException(status_code=404, detail="未找到订单")
-    if session is None and email != order["email"]:
+    if email != order["email"]:
         raise HTTPException(status_code=403, detail="请使用下单邮箱或登录账号发起支付")
     if order["status"] == "paid":
         return {"paid": True, "qr_code": ""}
+    if order["status"] != "pending":
+        raise HTTPException(status_code=409, detail="订单当前状态不可支付，请重新下单")
     if ALIPAY_CLIENT is None:
         raise HTTPException(status_code=503, detail="支付宝支付尚未配置，请稍后再试或联系支持邮箱")
     base = site_base_url(request)
@@ -1451,7 +1492,24 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
             "SELECT * FROM orders WHERE activation_code = ? AND status = 'paid'", (code,)
         ).fetchone()
         if order is None:
-            return {"ok": False, "error": "激活码无效或订单未支付"}
+            # 试用码：激活后绑定单机，重复激活幂等
+            trial = connection.execute(
+                "SELECT * FROM trial_requests WHERE code = ? AND status IN ('issued', 'activated')", (code,)
+            ).fetchone()
+            if trial is None:
+                return {"ok": False, "error": "激活码无效或订单未支付"}
+            if trial["activated_machine"] == machine:
+                return {"ok": True, "order_no": trial["code"], "devices_used": 1,
+                        "devices_limit": 1, "already_active": True, "trial": True}
+            if trial["activated_machine"]:
+                return {"ok": False, "error": "试用码已绑定其他设备，请联系支持邮箱解绑"}
+            timestamp = now_iso()
+            with connection:
+                connection.execute(
+                    "UPDATE trial_requests SET activated_at = ?, activated_machine = ? WHERE id = ?",
+                    (timestamp, machine, trial["id"]),
+                )
+            return {"ok": True, "order_no": trial["code"], "devices_used": 1, "devices_limit": 1, "trial": True}
         limit = PLANS.get(order["plan"], {}).get("devices", 1)
         machines = {
             row["machine_id"]
@@ -1464,17 +1522,29 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
             return {"ok": False, "error": f"该激活码已绑定 {limit} 台设备，如需换机请先解绑",
                     "devices_used": len(machines), "devices_limit": limit}
         timestamp = now_iso()
-        with connection:
-            connection.execute(
-                """INSERT INTO activations (id, order_id, order_no, activation_code, machine_id, version, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (str(uuid.uuid4()), order["id"], order["order_no"], code, machine,
-                 compact(payload.version, 40) or None, timestamp),
-            )
-            connection.execute(
-                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'activated', ?, ?)",
-                (str(uuid.uuid4()), order["id"], machine, timestamp),
-            )
+        try:
+            with connection:
+                connection.execute(
+                    """INSERT INTO activations (id, order_id, order_no, activation_code, machine_id, version, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (str(uuid.uuid4()), order["id"], order["order_no"], code, machine,
+                     compact(payload.version, 40) or None, timestamp),
+                )
+                used = connection.execute(
+                    "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order["order_no"],)
+                ).fetchone()["total"]
+                if used > limit:
+                    raise DeviceLimitExceeded()
+                connection.execute(
+                    "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'activated', ?, ?)",
+                    (str(uuid.uuid4()), order["id"], machine, timestamp),
+                )
+        except DeviceLimitExceeded:
+            return {"ok": False, "error": f"该激活码已绑定 {limit} 台设备，如需换机请先解绑",
+                    "devices_limit": limit}
+        except sqlite3.IntegrityError:
+            return {"ok": True, "order_no": order["order_no"], "devices_used": len(machines),
+                    "devices_limit": limit, "already_active": True}
         return {"ok": True, "order_no": order["order_no"], "devices_used": len(machines) + 1, "devices_limit": limit}
     finally:
         connection.close()
@@ -1543,6 +1613,8 @@ def decide_refund(
         refund = connection.execute("SELECT * FROM refund_requests WHERE refund_no = ?", (clean_no,)).fetchone()
         if refund is None:
             raise HTTPException(status_code=404, detail="未找到退款申请")
+        if refund["status"] != "pending":
+            raise HTTPException(status_code=409, detail="该退款申请已处理，不可重复操作")
         order = connection.execute("SELECT * FROM orders WHERE id = ?", (refund["order_id"],)).fetchone()
         with connection:
             connection.execute(
@@ -1577,7 +1649,22 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
             "SELECT * FROM orders WHERE activation_code = ? AND status = 'paid'", (code,)
         ).fetchone()
         if order is None:
-            raise HTTPException(status_code=404, detail="激活码无效或订单未支付")
+            # 试用码：绑定单机，重复激活幂等
+            trial = connection.execute(
+                "SELECT * FROM trial_requests WHERE code = ? AND status IN ('issued', 'activated')", (code,)
+            ).fetchone()
+            if trial is None:
+                raise HTTPException(status_code=404, detail="激活码无效或订单未支付")
+            if trial["activated_machine"] and trial["activated_machine"] != machine:
+                raise HTTPException(status_code=409, detail="试用码已绑定其他设备，请联系支持邮箱解绑")
+            if not trial["activated_machine"]:
+                timestamp = now_iso()
+                with connection:
+                    connection.execute(
+                        "UPDATE trial_requests SET activated_at = ?, activated_machine = ? WHERE id = ?",
+                        (timestamp, machine, trial["id"]),
+                    )
+            return {"license": issue_trial_license(trial, machine)}
         limit = PLANS.get(order["plan"], {}).get("devices", 1)
         machines = {
             row["machine_id"]
@@ -1587,17 +1674,27 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
             if len(machines) >= limit:
                 raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
             timestamp = now_iso()
-            with connection:
-                connection.execute(
-                    """INSERT INTO activations (id, order_id, order_no, activation_code, machine_id, version, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (str(uuid.uuid4()), order["id"], order["order_no"], code, machine,
-                     compact(payload.app_version, 40) or None, timestamp),
-                )
-                connection.execute(
-                    "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'activated', ?, ?)",
-                    (str(uuid.uuid4()), order["id"], machine, timestamp),
-                )
+            try:
+                with connection:
+                    connection.execute(
+                        """INSERT INTO activations (id, order_id, order_no, activation_code, machine_id, version, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (str(uuid.uuid4()), order["id"], order["order_no"], code, machine,
+                         compact(payload.app_version, 40) or None, timestamp),
+                    )
+                    used = connection.execute(
+                        "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order["order_no"],)
+                    ).fetchone()["total"]
+                    if used > limit:
+                        raise DeviceLimitExceeded()
+                    connection.execute(
+                        "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'activated', ?, ?)",
+                        (str(uuid.uuid4()), order["id"], machine, timestamp),
+                    )
+            except DeviceLimitExceeded:
+                raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
+            except sqlite3.IntegrityError:
+                pass  # 并发下同一机器已写入，视为已激活
         return {"license": issue_license(order, machine)}
     finally:
         connection.close()
@@ -1614,7 +1711,13 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
             "SELECT * FROM orders WHERE order_no = ? AND status = 'paid'", (order_no,)
         ).fetchone()
         if order is None:
-            raise HTTPException(status_code=404, detail="订单不存在或未支付")
+            trial = connection.execute(
+                "SELECT * FROM trial_requests WHERE code = ? AND status IN ('issued', 'activated') AND activated_machine = ?",
+                (order_no, machine),
+            ).fetchone()
+            if trial is None:
+                raise HTTPException(status_code=404, detail="订单不存在或未支付")
+            return {"license": issue_trial_license(trial, machine)}
         bound = connection.execute(
             "SELECT 1 FROM activations WHERE order_no = ? AND machine_id = ?", (order_no, machine)
         ).fetchone()
@@ -1661,7 +1764,7 @@ async def alipay_notify(request: Request) -> Response:
     finally:
         connection.close()
     try:
-        await send_email(updated["email"], f"BidRedact 订单确认 {updated['order_no']}", order_email_content(updated))
+        await send_email(updated["email"], f"遂新脱敏 订单确认 {updated['order_no']}", order_email_content(updated))
     except Exception as exc:
         LOGGER.error("%s", exc)
     return PlainTextResponse("success")
@@ -1933,7 +2036,7 @@ async def mark_order_paid(
     finally:
         connection.close()
     try:
-        await send_email(updated["email"], f"BidRedact 订单确认 {updated['order_no']}", order_email_content(updated))
+        await send_email(updated["email"], f"遂新脱敏 订单确认 {updated['order_no']}", order_email_content(updated))
     except Exception as exc:
         LOGGER.error("%s", exc)
     return {"order": public_order(updated)}
