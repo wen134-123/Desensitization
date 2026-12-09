@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   provider TEXT,
   invoice_number TEXT,
   invoice_url TEXT,
+  reject_reason TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   issued_at TEXT

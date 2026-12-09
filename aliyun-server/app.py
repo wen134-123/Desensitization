@@ -157,7 +157,18 @@ def issue_license(order: sqlite3.Row, machine: str, connection: sqlite3.Connecti
     # 订阅订单：按订阅记录签发真实到期时间，并关闭宽限期
     subscription = ensure_subscription(connection, order) if connection is not None else None
     if subscription is not None:
-        payload["expires_at"] = subscription["expires_at"]
+        expires_at = subscription["expires_at"]
+        if connection is not None:
+            # 同一邮箱的续费订单会叠加到期时间；重新激活旧激活码时不能把授权降级回旧订单的到期时间
+            latest = connection.execute(
+                "SELECT MAX(expires_at) AS latest FROM subscriptions WHERE email = ? COLLATE NOCASE",
+                (order["email"],),
+            ).fetchone()
+            latest_expires = parse_iso(latest["latest"]) if latest is not None else None
+            current_expires = parse_iso(expires_at)
+            if latest_expires is not None and (current_expires is None or latest_expires > current_expires):
+                expires_at = latest["latest"]
+        payload["expires_at"] = expires_at
         payload["duration_days"] = int(subscription["duration_days"])
         payload["bonus_days"] = int(subscription["bonus_days"])
         payload["grace_days"] = 0
@@ -276,6 +287,11 @@ def init_db() -> None:
     try:
         for schema_file in ("schema.sql", "schema-auth-orders.sql", "schema-feedback-privacy.sql"):
             connection.executescript((ROOT / schema_file).read_text(encoding="utf-8"))
+        invoice_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(invoices)").fetchall()
+        }
+        if invoice_columns and "reject_reason" not in invoice_columns:
+            connection.execute("ALTER TABLE invoices ADD COLUMN reject_reason TEXT")
         connection.commit()
     finally:
         connection.close()
@@ -452,6 +468,7 @@ def public_invoice(invoice: sqlite3.Row) -> dict[str, Any]:
         "status": invoice["status"],
         "invoice_number": invoice["invoice_number"],
         "invoice_url": invoice["invoice_url"],
+        "reject_reason": invoice["reject_reason"],
         "created_at": invoice["created_at"],
         "issued_at": invoice["issued_at"],
     }
@@ -656,6 +673,7 @@ class AdminInvoiceRequest(BaseModel):
     invoice_number: str = Field(default="", max_length=80)
     invoice_url: str = Field(default="", max_length=500)
     provider: str = Field(default="", max_length=60)
+    note: str = Field(default="", max_length=300)
 
 
 class AdminTrialRequest(BaseModel):
@@ -725,6 +743,7 @@ ADMIN_COLUMN_LABELS = {
         "title_type": "抬头类型", "title": "抬头", "taxpayer_id": "纳税人识别号",
         "receive_email": "接收邮箱", "phone": "手机号", "remark": "备注", "status": "状态",
         "provider": "开票服务商", "invoice_number": "数电票号码", "invoice_url": "发票链接",
+        "reject_reason": "驳回原因",
         "created_at": "申请时间", "updated_at": "更新时间", "issued_at": "开具时间",
     },
     "subscriptions": {
@@ -893,7 +912,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       };
       const actionHead = isInvoice || isRefund || isFeedback ? "<th>操作</th>" : "";
       const actionCell = (row) => isInvoice
-        ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button>` : ""}</td>`
+        ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button> <button class="secondary" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
           ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="decideRefund('${row.refund_no}','approved')">批准</button> <button class="secondary" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
           : isFeedback
@@ -1017,6 +1036,27 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function closeIssueModal() {
       document.getElementById("issueOverlay")?.remove();
+    }
+
+    async function rejectInvoice(invoiceNo) {
+      const reason = window.prompt(`驳回发票申请 ${invoiceNo}\n请填写驳回原因（会发送给用户，便于其修改后重新提交）：`, "");
+      if (reason === null) return;
+      if (!reason.trim()) { alert("驳回原因不能为空"); return; }
+      const response = await fetch(`/api/v1/admin/invoices/${encodeURIComponent(invoiceNo)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({ status: "rejected", note: reason.trim() })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      if (!response.ok) {
+        alert((await response.json().catch(() => ({}))).detail || "驳回失败");
+        return;
+      }
+      alert("已驳回，用户可在个人中心修改信息后重新提交");
+      refresh();
     }
 
     async function refresh() {
@@ -1317,14 +1357,18 @@ def admin_db_rows(
     connection = connect_db()
     try:
         columns = [row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()]
-        where_sql = ""
+        clauses: list[str] = []
         params: list[Any] = []
+        if table == "orders":
+            # 后台订单列表不展示未支付订单
+            clauses.append("status != 'pending'")
         if search:
             escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            where_sql = " WHERE " + " OR ".join(
+            clauses.append("(" + " OR ".join(
                 f'CAST("{column}" AS TEXT) LIKE ? ESCAPE \'\\\'' for column in columns
-            )
-            params = [f"%{escaped}%"] * len(columns)
+            ) + ")")
+            params.extend([f"%{escaped}%"] * len(columns))
+        where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         total = connection.execute(f'SELECT COUNT(*) FROM "{table}"{where_sql}', params).fetchone()[0]
         rows = connection.execute(
             f'SELECT * FROM "{table}"{where_sql} ORDER BY rowid DESC LIMIT ? OFFSET ?',
@@ -2051,11 +2095,12 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
             row["machine_id"]
             for row in connection.execute("SELECT machine_id FROM activations WHERE order_no = ?", (order["order_no"],))
         }
-        if machine not in machines and len(machines) >= limit:
+        already_activated = machine in machines
+        if not already_activated and len(machines) >= limit:
             raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
         # 先签发再落库：签发失败（如私钥未配置）不应留下「已激活」记录
         license_data = issue_license(order, machine, connection)
-        if machine not in machines:
+        if not already_activated:
             timestamp = now_iso()
             try:
                 with connection:
@@ -2078,7 +2123,7 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
                 raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
             except sqlite3.IntegrityError:
                 pass  # 并发下同一机器已写入，视为已激活
-        return {"license": license_data}
+        return {"license": license_data, "already_activated": already_activated}
     finally:
         connection.close()
 
@@ -2171,7 +2216,7 @@ def my_orders(authorization: str = Header(default="")) -> dict[str, Any]:
     connection = connect_db()
     try:
         rows = connection.execute(
-            "SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 100",
+            "SELECT * FROM orders WHERE (user_id = ? OR email = ?) AND status != 'pending' ORDER BY created_at DESC LIMIT 100",
             (session["user_id"], session["email"]),
         ).fetchall()
         orders = []
@@ -2304,6 +2349,7 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
         raise HTTPException(status_code=400, detail="请确认发票信息准确")
     order_no = compact(payload.order_no, 40).upper()
     invoice_no = f"INV-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
+    resubmitted = False
     connection = connect_db()
     try:
         order = connection.execute(
@@ -2315,20 +2361,40 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
             raise HTTPException(status_code=400, detail="仅已支付订单可申请开票")
         if connection.execute("SELECT 1 FROM activations WHERE order_no = ? LIMIT 1", (order_no,)).fetchone() is None:
             raise HTTPException(status_code=400, detail="激活码未使用（下载客户端后可激活使用），不支持开票")
-        if connection.execute("SELECT id FROM invoices WHERE order_no = ?", (order_no,)).fetchone():
-            raise HTTPException(status_code=409, detail="该订单已提交开票申请")
-        with connection:
-            connection.execute(
-                """INSERT INTO invoices
-                   (id, invoice_no, order_no, user_id, email, amount_cents, currency, title_type, title,
-                    taxpayer_id, receive_email, phone, remark, status, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
-                (
-                    str(uuid.uuid4()), invoice_no, order_no, order["user_id"], email, order["amount_cents"], order["currency"],
-                    payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
-                    receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None, timestamp := now_iso(), timestamp,
-                ),
-            )
+        existing = connection.execute("SELECT * FROM invoices WHERE order_no = ?", (order_no,)).fetchone()
+        if existing is not None:
+            if existing["status"] == "issued":
+                raise HTTPException(status_code=409, detail="该订单发票已开具，如需重新开票请联系支持邮箱")
+            if existing["status"] == "pending":
+                raise HTTPException(status_code=409, detail="该订单已提交开票申请，请等待处理结果")
+            # 驳回后允许修改信息重新提交，沿用原申请编号
+            invoice_no = existing["invoice_no"]
+            resubmitted = True
+            with connection:
+                connection.execute(
+                    """UPDATE invoices SET title_type = ?, title = ?, taxpayer_id = ?, receive_email = ?,
+                       phone = ?, remark = ?, status = 'pending', reject_reason = NULL, provider = NULL,
+                       invoice_number = NULL, invoice_url = NULL, issued_at = NULL, updated_at = ?
+                       WHERE id = ?""",
+                    (
+                        payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
+                        receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None,
+                        now_iso(), existing["id"],
+                    ),
+                )
+        else:
+            with connection:
+                connection.execute(
+                    """INSERT INTO invoices
+                       (id, invoice_no, order_no, user_id, email, amount_cents, currency, title_type, title,
+                        taxpayer_id, receive_email, phone, remark, status, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                    (
+                        str(uuid.uuid4()), invoice_no, order_no, order["user_id"], email, order["amount_cents"], order["currency"],
+                        payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
+                        receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None, timestamp := now_iso(), timestamp,
+                    ),
+                )
         invoice = connection.execute("SELECT * FROM invoices WHERE order_no = ?", (order_no,)).fetchone()
     finally:
         connection.close()
@@ -2336,7 +2402,7 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
         await send_email(
             receive_email,
             f"遂新脱敏 发票申请确认 {invoice_no}",
-            f"订单 {order_no} 的数电票申请已提交。\n申请编号：{invoice_no}\n状态：待开具。\n我们会在开具完成后发送发票链接。",
+            f"订单 {order_no} 的数电票申请已{'重新' if resubmitted else ''}提交。\n申请编号：{invoice_no}\n状态：待开具。\n我们会在开具完成后发送发票链接。",
         )
     except Exception as exc:
         LOGGER.error("invoice email failed: %s", exc)
@@ -2408,13 +2474,17 @@ async def update_invoice(
             raise HTTPException(status_code=404, detail="invoice not found")
         if payload.status == "issued" and not payload.invoice_number.strip():
             raise HTTPException(status_code=400, detail="开具时必须填写数电票号码")
+        if payload.status == "rejected" and not payload.note.strip():
+            raise HTTPException(status_code=400, detail="驳回时必须填写驳回原因")
         with connection:
             connection.execute(
                 """UPDATE invoices SET status = ?, provider = ?, invoice_number = ?, invoice_url = ?,
+                   reject_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
                    updated_at = ?, issued_at = CASE WHEN ? = 'issued' THEN ? ELSE issued_at END
                    WHERE invoice_no = ?""",
                 (payload.status, compact(payload.provider, 60) or None, compact(payload.invoice_number, 80) or None,
-                 compact(payload.invoice_url, 500) or None, timestamp, payload.status, timestamp, clean_no),
+                 compact(payload.invoice_url, 500) or None, payload.status, compact(payload.note, 300) or None,
+                 timestamp, payload.status, timestamp, clean_no),
             )
         updated = connection.execute("SELECT * FROM invoices WHERE invoice_no = ?", (clean_no,)).fetchone()
     finally:
@@ -2430,6 +2500,17 @@ async def update_invoice(
             )
         except Exception as exc:
             LOGGER.error("invoice issued email failed: %s", exc)
+    if payload.status == "rejected" and invoice["status"] != "rejected":
+        try:
+            await send_email(
+                updated["receive_email"],
+                f"遂新脱敏 发票申请需修改 {updated['invoice_no']}",
+                f"您的发票申请未通过审核。\n订单号：{updated['order_no']}\n申请编号：{updated['invoice_no']}\n"
+                f"驳回原因：{updated['reject_reason'] or '开票信息不完整'}\n"
+                "请登录官网「个人中心 - 我的订单」修改开票信息后重新提交。",
+            )
+        except Exception as exc:
+            LOGGER.error("invoice rejected email failed: %s", exc)
     return {"invoice": public_invoice(updated)}
 
 
