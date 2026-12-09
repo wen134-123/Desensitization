@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DisabledButton } from "@/components/disabled-button";
 import { fetchMyUserFeedback, hasSessionToken, submitUserFeedback, type UserFeedback } from "@/lib/api";
 
@@ -27,6 +27,18 @@ export default function FeedbackPage() {
   const [status, setStatus] = useState("");
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = (message: string) => {
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 3000);
+  };
+
+  useEffect(() => () => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+  }, []);
 
   useEffect(() => {
     if (!hasSessionToken()) return;
@@ -57,8 +69,9 @@ export default function FeedbackPage() {
       setFeedbacks((items) => [result.feedback, ...items]);
       setContent("");
       setContact("");
-      setStatus("反馈已提交，感谢你的意见。");
+      setStatus("");
       setIsError(false);
+      showToast("反馈已提交，感谢你的意见。");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "反馈提交失败");
       setIsError(true);
@@ -147,6 +160,7 @@ export default function FeedbackPage() {
           </aside>
         </div>
       </section>
+      {toast && <div className="site-toast" role="status">{toast}</div>}
     </div>
   );
 }

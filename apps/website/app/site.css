@@ -1433,6 +1433,7 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .order-code-head .order-code-label { font-size: 14px !important; font-weight: 800; color: #3f3a2f; }
 .order-code-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .order-code-row code { font-size: 22px; font-weight: 800; letter-spacing: .05em; color: #8a5f0f; user-select: all; word-break: break-all; }
+.order-code-row code.order-code-used { text-decoration: line-through; text-decoration-thickness: 2px; color: #9c8a66; }
 .copy-code {
   display: inline-flex;
   align-items: center;
@@ -1451,6 +1452,11 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .order-code-block .order-actions { margin: 0; }
 .order-actions.order-actions-foot { margin: 0; padding: 0 24px 20px; }
 .order-refund { padding: 0 24px 18px; }
+.order-invoice { padding: 0 24px 18px; }
+.invoice-details { border-top: 1px dashed #e8dcc4; padding-top: 10px; font-size: 12.5px; color: #5b6472; }
+.invoice-details summary { cursor: pointer; font-weight: 700; color: #1f5ae0; }
+.invoice-details p { margin: 6px 0 0; word-break: break-all; }
+.invoice-details a { color: #1f5ae0; }
 .refund-details { border-top: 1px dashed #e8dcc4; padding-top: 10px; font-size: 12.5px; color: #5b6472; }
 .refund-details summary { cursor: pointer; font-weight: 700; color: #8a6a1f; }
 .refund-details p { margin: 6px 0 0; }
@@ -1511,12 +1517,15 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
   .order-code-block { padding: 16px 18px 18px; }
   .order-code-row code { font-size: 19px; }
   .order-refund { padding: 0 18px 16px; }
+  .order-invoice { padding: 0 18px 16px; }
   .refund-modal { padding: 22px 18px 18px; }
 }
 
 /* 订单按钮、提示与弹窗层级 */
 .btn-dark { background: #2f2f2f; border-color: #2f2f2f; color: #fff; }
 .btn-dark:hover { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+.btn-outline { background: #fff; border-color: var(--primary); color: var(--primary); }
+.btn-outline:hover { background: #f0f6ff; border-color: var(--primary-dark); color: var(--primary-dark); }
 .order-actions.order-actions-main { margin: 0; }
 .order-actions .btn { padding: 9px 18px; border-radius: 10px; font-size: 14px; }
 .order-btn-refund { background: transparent; border-color: transparent; color: #333; }
@@ -1596,6 +1605,17 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 }
 .account-license p { margin: 0; }
 .account-license span { color: #64748b; }
+.trial-code {
+  margin-left: 2px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #eaf1ff;
+  color: #1e4f9f;
+  font-size: 13px;
+  font-weight: 700;
+  user-select: all;
+  word-break: break-all;
+}
 
 /* 意见反馈独立页：左右布局 */
 .feedback-page { background: #fff; min-height: calc(100vh - 64px); }
@@ -1620,6 +1640,25 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .feedback-login-tip { display: grid; gap: 14px; color: #4a5b74; }
 .feedback-empty { color: #94a3b8; }
 .feedback-panel .feedback-list { max-height: 640px; overflow: auto; padding-right: 4px; }
+@media (min-width: 901px) {
+  .feedback-panel {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100vh - 96px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .feedback-panel h2 { flex: none; }
+  .feedback-panel form,
+  .feedback-panel .feedback-list {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .feedback-panel .feedback-list { max-height: none; }
+}
 @media (max-width: 900px) {
   .feedback-layout { grid-template-columns: 1fr; }
   .feedback-panel .feedback-list { max-height: none; overflow: visible; }

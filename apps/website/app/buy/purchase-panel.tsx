@@ -26,7 +26,8 @@ export function PurchasePanel() {
   const [busy, setBusy] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
-  const [repurchase, setRepurchase] = useState<string>("");
+  const [repurchaseInfo, setRepurchaseInfo] = useState("");
+  const [repurchaseOpen, setRepurchaseOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [qrCode, setQrCode] = useState("");
   const [qrError, setQrError] = useState("");
@@ -97,37 +98,24 @@ export function PurchasePanel() {
     router.replace(`/buy?plan=${planKey(device, key)}`, { scroll: false });
   };
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setStatus("");
-    setIsError(false);
-    if (!repurchase) {
-      try {
-        const check = await checkRepurchase(email.trim());
-        if (check.has_paid) {
-          const first = check.plans[0];
-          setRepurchase(first ? `${first.label} · 已支付 ${first.count} 笔` : "已有已支付订单");
-          setIsError(false);
-          setTone("info");
-          setStatus("该邮箱已有已支付订单，确认要再买一份吗？仅是接着付老订单的话，请到「我的订单」完成未支付订单。");
-          return;
-        }
-      } catch {
-        // 重复购买校验失败不阻塞下单
-      }
-    }
+  const doCreate = async (forceNew: boolean) => {
     setBusy(true);
     try {
       const combinedNote = [organization.trim(), note.trim()].filter(Boolean).join(" | ");
-      const result = await createOrder({ plan, email: email.trim(), note: combinedNote, agree, force_new: Boolean(repurchase) });
+      const result = await createOrder({ plan, email: email.trim(), note: combinedNote, agree, force_new: forceNew });
       setOrder(result.order);
-      setRepurchase("");
       setQrCode("");
       setQrError("");
-      setTone(result.reused ? "info" : "ok");
-      setStatus(result.reused
-        ? "该邮箱 24 小时内已有未支付订单，已为你继续使用，请直接完成支付。"
-        : (result.warning || "订单已创建（待支付）；完成支付后，激活码会显示在本页并发送到邮箱。"));
+      if (result.order.status === "paid") {
+        setTone("ok");
+        setStatus("支付成功，激活码已生成。");
+        return;
+      }
+      setTone("info");
+      setStatus(isMobile
+        ? "订单已创建，正在为你打开支付宝收银台…"
+        : "订单已创建，请使用支付宝扫码支付。");
+      if (isMobile) void startPayment(result.order);
     } catch (submitError) {
       setIsError(true);
       setTone("error");
@@ -137,17 +125,40 @@ export function PurchasePanel() {
     }
   };
 
-  const pay = async () => {
-    if (!order) return;
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStatus("");
+    setIsError(false);
+    try {
+      const check = await checkRepurchase(email.trim());
+      if (check.has_paid) {
+        const first = check.plans[0];
+        setRepurchaseInfo(first ? `${first.label} · 已支付 ${first.count} 笔` : "该邮箱已有已支付订单");
+        setRepurchaseOpen(true);
+        return;
+      }
+    } catch {
+      // 重复购买校验失败不阻塞下单
+    }
+    await doCreate(false);
+  };
+
+  const startPayment = async (target?: Order) => {
+    const current = target ?? order;
+    if (!current) return;
     setStatus("");
     setIsError(false);
     setPayBusy(true);
     try {
-      const result = await createPayment(order.order_no, order.email);
+      const result = await createPayment(current.order_no, current.email);
       if (result.paid) {
-        setOrder({ ...order, status: "paid" });
+        setOrder({ ...current, status: "paid" });
         setTone("ok");
         setStatus("该订单已支付，无需重复付款。");
+        return;
+      }
+      if (isMobile) {
+        window.location.href = result.pay_url;
         return;
       }
       const win = window.open(result.pay_url, "_blank");
@@ -240,13 +251,12 @@ export function PurchasePanel() {
           <>
             <h3>填写邮箱，完成下单</h3>
             <p>选择设备数量与订阅时长后填写接收邮箱。已注册账号会按邮箱自动关联订单，续费时长自动叠加。</p>
-            <div className="legal-summary"><b>支持支付宝在线支付：</b>可直接扫码支付；二维码不可用时会自动回退到支付宝网页收银台，支付成功即自动确认订单。</div>
             {returnedOrder && (
               <div className="legal-summary"><b>订单 {returnedOrder}：</b>支付流程已返回，通常数秒内自动确认；也可在 <Link href="/account">个人中心</Link> 查看状态。</div>
             )}
             <form className="account-section" onSubmit={submit}>
               <div className="buy-fields">
-                <label className="field"><span>接收邮箱</span><input type="email" autoComplete="email" required value={email} onChange={(event) => { setEmail(event.target.value); setRepurchase(""); }} /></label>
+                <label className="field"><span>接收邮箱</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
                 <label className="field"><span>公司/团队（可选）</span><input maxLength={120} value={organization} onChange={(event) => setOrganization(event.target.value)} /></label>
                 <label className="field full"><span>使用场景或备注（可选）</span><textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></label>
               </div>
@@ -261,7 +271,7 @@ export function PurchasePanel() {
                   disabled={busy || !emailValid || !agree}
                   disabledReason={busy ? "正在提交，请稍候" : !emailValid ? "请先填写有效的接收邮箱" : "请先阅读并同意用户协议与隐私政策"}
                 >
-                  {busy ? "提交中…" : repurchase ? `确认再买一份 · ¥${selected.price}` : `提交订单 · ¥${selected.price}`}
+                  {busy ? "提交中…" : `提交订单 · ¥${selected.price}`}
                 </DisabledButton>
                 <span className="buy-summary-line">{selected.title} · 订阅期内免费更新</span>
               </div>
@@ -273,12 +283,18 @@ export function PurchasePanel() {
             <h2>{order.status === "paid" ? "支付成功" : "订单已创建"}</h2>
             <div className="order-list">
               <article className="order-card">
-                <b className="order-no">{order.order_no}</b>
-                <span className="order-email">{order.email}</span>
-                <span className="order-amount">{(order.amount_cents / 100).toFixed(2)} {order.currency}</span>
-                {order.status === "paid"
-                  ? <em className="order-status status-done">已支付</em>
-                  : <em className="order-status status-pending">待支付</em>}
+                <div className="order-card-main">
+                  <div className="order-card-head">
+                    <b className="order-amount">{(order.amount_cents / 100).toFixed(2)} {order.currency}</b>
+                    {order.status === "paid"
+                      ? <em className="order-status status-done">已支付</em>
+                      : <em className="order-status status-pending">支付中</em>}
+                  </div>
+                  <div className="order-info">
+                    <p><span>订单号码：</span><b>{order.order_no}</b></p>
+                    <p><span>下单邮箱：</span><b>{order.email}</b></p>
+                  </div>
+                </div>
               </article>
             </div>
             {order.status === "paid" && order.activation_code && (              <div className="legal-summary">
@@ -313,7 +329,7 @@ export function PurchasePanel() {
                     </DisabledButton>
                   </div>
                   <p className="pay-qr-tip">
-                    扫码后用手机支付宝完成付款。扫不了？<button className="link-btn" type="button" onClick={pay}>改用网页收银台支付</button>
+                    扫码后用手机支付宝完成付款。扫不了？<button className="link-btn" type="button" onClick={() => void startPayment()}>改用网页收银台支付</button>
                   </p>
                 </div>
               </div>
@@ -325,7 +341,7 @@ export function PurchasePanel() {
                   <DisabledButton
                     className="btn btn-accent"
                     type="button"
-                    onClick={pay}
+                    onClick={() => void startPayment()}
                     disabled={payBusy}
                     disabledReason="正在发起支付，请稍候"
                   >
@@ -345,13 +361,41 @@ export function PurchasePanel() {
             )}
             {status && <p className={`buy-status status-${tone}`}>{status}</p>}
             {order.status !== "paid" ? (
-              <p className="buy-status">支付完成后订单会自动确认，也可在 <Link href="/account">个人中心</Link> 查看状态或继续支付。</p>
+              <p className="buy-status">支付完成后订单会自动确认，激活码会显示在本页并发送到邮箱。</p>
             ) : (
               <p className="buy-status">可在 <Link href="/account">个人中心</Link> 查看订单、激活码，并申请开票。</p>
             )}
           </section>
         )}
       </div>
+      {repurchaseOpen && (
+        <div
+          className="modal-mask"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setRepurchaseOpen(false);
+          }}
+        >
+          <div className="refund-modal" role="dialog" aria-modal="true" aria-labelledby="repurchaseTitle">
+            <button className="modal-close" type="button" aria-label="关闭" onClick={() => setRepurchaseOpen(false)}>×</button>
+            <h2 id="repurchaseTitle">确认再次购买</h2>
+            <p className="refund-order">{repurchaseInfo}</p>
+            <p className="refund-warn">该邮箱已有已支付订单，确认要再买一份吗？</p>
+            <div className="order-actions">
+              <button
+                className="btn btn-primary"
+                type="button"
+                onClick={() => {
+                  setRepurchaseOpen(false);
+                  void doCreate(true);
+                }}
+              >
+                确认购买
+              </button>
+              <button className="btn btn-ghost" type="button" onClick={() => setRepurchaseOpen(false)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

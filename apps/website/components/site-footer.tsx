@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export function SiteFooter() {
+  const pathname = usePathname();
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
@@ -31,11 +35,13 @@ export function SiteFooter() {
           <Link href="/release-checklist">发布清单</Link>
           <a href="mailto:15340997323@189.cn">联系邮箱</a>
         </nav>
-        <div className="footer-col-qr">
-          <b>关注</b>
-          <div className="qr-slot">公众号二维码<br />正式运营后开放</div>
-          <span style={{ color: "#6b7280", fontSize: 12 }}>更新公告与使用技巧</span>
-        </div>
+        {pathname === "/" && (
+          <div className="footer-col-qr">
+            <b>关注</b>
+            <div className="qr-slot">公众号二维码<br />正式运营后开放</div>
+            <span style={{ color: "#6b7280", fontSize: 12 }}>更新公告与使用技巧</span>
+          </div>
+        )}
       </div>
       <div className="container footer-mobile-accordion">
         <details>

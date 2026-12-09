@@ -11,7 +11,6 @@ import {
   hasSessionToken,
   logout,
   lookupOrder,
-  createPayment,
   requestCode,
   setSessionToken,
   verifyCode,
@@ -20,7 +19,6 @@ import {
   type Order,
   requestInvoice,
   requestRefund,
-  requestTrial,
   type Trial,
 } from "@/lib/api";
 
@@ -45,7 +43,6 @@ function fmtDate(value?: string | null) {
 }
 
 function orderStatusMeta(order: Order) {
-  if (order.status === "pending") return { className: "status-pending", label: "待支付" };
   if (order.status === "cancelled") return { className: "status-muted", label: "已取消" };
   if (order.status === "refunded") return { className: "status-muted", label: "已退款" };
   if (order.refund_status === "pending") return { className: "status-pending", label: "退款审核中" };
@@ -54,14 +51,20 @@ function orderStatusMeta(order: Order) {
   return { className: "status-muted", label: order.status };
 }
 
+function invoiceStatusLabel(status: Invoice["status"]) {
+  if (status === "issued") return "已开具";
+  if (status === "rejected") return "已驳回";
+  return "待开具";
+}
+
 function OrderCard({
   order,
-  onPay,
+  invoice,
   onInvoice,
   onRefund,
 }: {
   order: Order;
-  onPay?: () => void;
+  invoice?: Invoice;
   onInvoice?: () => void;
   onRefund?: () => void;
 }) {
@@ -86,20 +89,29 @@ function OrderCard({
     window.setTimeout(() => setCopied(false), 1600);
   };
 
-  const hasActions = Boolean(onPay || onInvoice || onRefund);
-  const invoiceDisabled = paid && !activated;
+  const hasActions = Boolean(onInvoice || onRefund);
+  const invoiceBlocked = invoice?.status === "pending" || (!invoice && paid && !activated);
+  const invoiceLabel = invoice?.status === "issued"
+    ? "重新开票"
+    : invoice?.status === "pending"
+      ? "开票处理中"
+      : invoice?.status === "rejected"
+        ? "重新申请开票"
+        : "申请开票";
+  const invoiceDisabledReason = invoice?.status === "pending"
+    ? "开票申请已提交，请等待处理结果"
+    : "激活码未使用（下载客户端后可激活使用），不支持开票";
   const actionButtons = (
     <>
-      {onPay && <button className="btn btn-dark" type="button" onClick={onPay}>去支付</button>}
       {onInvoice && (
         <DisabledButton
           className="btn btn-dark order-btn-invoice"
           type="button"
-          disabled={invoiceDisabled}
-          disabledReason="激活码未使用（下载客户端后可激活使用），不支持开票"
+          disabled={invoiceBlocked}
+          disabledReason={invoiceDisabledReason}
           onClick={onInvoice}
         >
-          申请开票
+          {invoiceLabel}
         </DisabledButton>
       )}
       {onRefund && <button className="btn order-btn-refund" type="button" onClick={onRefund}>申请退款</button>}
@@ -131,7 +143,7 @@ function OrderCard({
             </em>
           </div>
           <div className="order-code-row">
-            <code>{order.activation_code}</code>
+            <code className={activated ? "order-code-used" : undefined}>{order.activation_code}</code>
             <button className={`copy-code${copied ? " copied" : ""}`} type="button" onClick={copyCode} aria-label="复制激活码" title={copied ? "已复制" : "复制激活码"}>
               {copied ? (
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
@@ -140,6 +152,24 @@ function OrderCard({
               )}
             </button>
           </div>
+        </div>
+      )}
+      {invoice && (
+        <div className="order-invoice">
+          <details className="invoice-details">
+            <summary>开票信息 · {invoiceStatusLabel(invoice.status)}</summary>
+            <p>申请编号：{invoice.invoice_no}</p>
+            <p>抬头：{invoice.title}（{invoice.title_type === "company" ? "单位" : "个人"}）</p>
+            {invoice.taxpayer_id && <p>纳税人识别号：{invoice.taxpayer_id}</p>}
+            <p>接收邮箱：{invoice.receive_email}</p>
+            <p>申请时间：{fmtTime(invoice.created_at)}</p>
+            {invoice.invoice_number && <p>数电票号码：{invoice.invoice_number}</p>}
+            {invoice.invoice_url && (
+              <p>发票链接：<a href={invoice.invoice_url} target="_blank" rel="noreferrer">{invoice.invoice_url}</a></p>
+            )}
+            {invoice.issued_at && <p>开具时间：{fmtTime(invoice.issued_at)}</p>}
+            {invoice.status === "rejected" && invoice.reject_reason && <p>驳回原因：{invoice.reject_reason}</p>}
+          </details>
         </div>
       )}
       {order.refund_status && (
@@ -231,7 +261,7 @@ export default function AccountPage() {
       const me = await fetchCurrentUser();
       setUser(me.user);
       const result = await fetchMyOrders();
-      setOrders(result.orders);
+      setOrders(result.orders.filter((item) => item.status !== "pending"));
       const invoiceResult = await fetchMyInvoices();
       setInvoices(invoiceResult.invoices);
       const trialResult = await fetchMyTrial();
@@ -251,7 +281,7 @@ export default function AccountPage() {
         const result = await fetchMyOrders();
         if (cancelled) return;
         setUser(me.user);
-        setOrders(result.orders);
+        setOrders(result.orders.filter((item) => item.status !== "pending"));
         const invoiceResult = await fetchMyInvoices();
         const trialResult = await fetchMyTrial();
         if (cancelled) return;
@@ -311,19 +341,13 @@ export default function AccountPage() {
   const findOrder = async () => {
     try {
       const result = await lookupOrder(lookupEmail.trim(), lookupOrderNo.trim());
+      if (result.order.status === "pending") {
+        setLookupResult({ message: "该订单尚未支付，请返回购买页重新发起付款。" });
+        return;
+      }
       setLookupResult({ order: result.order });
     } catch (error) {
       setLookupResult({ message: error instanceof Error ? error.message : "查询失败" });
-    }
-  };
-
-  const applyForTrial = async () => {
-    try {
-      const result = await requestTrial();
-      setTrial(result.trial);
-    } catch (error) {
-      setInvoiceStatus(error instanceof Error ? error.message : "试用开通失败");
-      setInvoiceError(true);
     }
   };
 
@@ -359,41 +383,28 @@ export default function AccountPage() {
     }
   };
 
-  const openInvoice = (order: Order) => {
+  const openInvoice = (order: Order, existing?: Invoice) => {
     setInvoiceTarget({ order_no: order.order_no, email: order.email, amount_cents: order.amount_cents });
-    setReceiveEmail(user?.email || order.email);
-    setInvoiceTitle("");
-    setTaxpayerId("");
-    setInvoicePhone("");
-    setInvoiceRemark("");
+    setInvoiceTitleType(existing?.title_type ?? "company");
+    setInvoiceTitle(existing?.title ?? "");
+    setTaxpayerId(existing?.taxpayer_id ?? "");
+    setReceiveEmail(existing?.receive_email || user?.email || order.email);
+    setInvoicePhone(existing?.phone ?? "");
+    setInvoiceRemark(existing?.remark ?? "");
     setInvoiceAgree(false);
     setInvoiceStatus("");
     setInvoiceError(false);
   };
 
-  const invoiceFor = (order: Order) => {
+  const invoiceFor = (order: Order, existing?: Invoice) => {
+    if (existing?.status === "issued") {
+      showToast("该订单发票已开具，如需重新开票请联系 15340997323@189.cn");
+      return;
+    }
     if (order.activated_devices) {
-      openInvoice(order);
+      openInvoice(order, existing);
     } else {
       showToast("激活码未使用（下载客户端后可激活使用），不支持开票");
-    }
-  };
-
-  const payFor = async (order: Order) => {
-    setOrderMsg("");
-    setOrderMsgTone("error");
-    try {
-      const result = await createPayment(order.order_no, order.email);
-      if (result.paid) {
-        setOrderMsg("该订单已支付。");
-        if (user) await loadUser();
-        return;
-      }
-      const win = window.open(result.pay_url, "_blank");
-      if (!win) window.location.href = result.pay_url;
-      else win.opener = null;
-    } catch (error) {
-      setOrderMsg(error instanceof Error ? error.message : "发起支付失败");
     }
   };
 
@@ -421,8 +432,9 @@ export default function AccountPage() {
         remark: invoiceRemark.trim(),
         agree: invoiceAgree,
       });
-      setInvoiceStatus(`发票申请已提交，申请编号 ${result.invoice.invoice_no}。`);
       setInvoiceTarget(null);
+      setInvoiceStatus("");
+      showToast(`发票申请已提交，申请编号 ${result.invoice.invoice_no}`);
       if (user) {
         const invoiceResult = await fetchMyInvoices();
         setInvoices(invoiceResult.invoices);
@@ -434,6 +446,7 @@ export default function AccountPage() {
   };
 
   const license = user?.license;
+  const invoiceByOrder = new Map(invoices.map((invoice) => [invoice.order_no, invoice]));
   return (
     <div className="page-plain account-page">
       <div className="container narrow account-container">
@@ -467,6 +480,7 @@ export default function AccountPage() {
                 {trial.status === "activated" ? "已激活" : trial.status === "issued" ? "已开通" : "已登记"}
                 {trial.expires_at && ` · 到期 ${fmtDate(trial.expires_at)}`}
                 {` · ${trial.days_left > 0 ? `剩余 ${trial.days_left} 天` : "已到期"}`}
+                {trial.code && <> · 激活码：<code className="trial-code">{trial.code}</code></>}
               </p>
             )}
             <button className="btn btn-ghost" type="button" onClick={signOut}>退出登录</button>
@@ -514,8 +528,8 @@ export default function AccountPage() {
                     <OrderCard
                       key={order.order_no}
                       order={order}
-                      onPay={order.status === "pending" ? () => void payFor(order) : undefined}
-                      onInvoice={order.status === "paid" ? () => invoiceFor(order) : undefined}
+                      invoice={invoiceByOrder.get(order.order_no)}
+                      onInvoice={order.status === "paid" ? () => invoiceFor(order, invoiceByOrder.get(order.order_no)) : undefined}
                       onRefund={order.status === "paid" && !order.refund_status && !order.activated_devices ? () => openRefund(order) : undefined}
                     />
                   ))
@@ -523,74 +537,66 @@ export default function AccountPage() {
             </div>
           </section>
         )}
-        {user && (
-          <section className="account-section">
-            <h2>3 天客户端试用</h2>
-            {trial ? (
-              <div className="legal-summary">
-                <b>当前状态：</b>{trial.status === "activated" ? "已激活" : trial.status === "issued" ? "已开通" : "资格已登记"}
-                {trial.expires_at && (
-                  <> · 到期时间：{fmtDate(trial.expires_at)}
-                    （{trial.days_left > 0 ? `剩余 ${trial.days_left} 天` : "已到期"}）</>
-                )}
-                {trial.code && <> · 激活码：<code>{trial.code}</code></>}
-                <p>{trial.message}</p>
-              </div>
-            ) : (
-              <p className="legal-updated">注册后会立即开通 3 天客户端试用，无需额外申请。</p>
-            )}
-            {!trial && <button className="btn btn-primary" type="button" onClick={applyForTrial}>领取 3 天试用</button>}
-          </section>
-        )}
         {invoiceTarget && (
-          <section className="account-section">
-            <h2>申请数电票</h2>
-            <p className="legal-updated">
-              订单 {invoiceTarget.order_no} · ¥{(invoiceTarget.amount_cents / 100).toFixed(2)}
-              （金额与订单号已自动带入，个人抬头需姓名；单位抬头需全称和 18 位纳税人识别号）
-            </p>
-            <form onSubmit={submitInvoice}>
-              <label className="field"><span>抬头类型</span>
-                <select value={invoiceTitleType} onChange={(event) => setInvoiceTitleType(event.target.value as "personal" | "company")}>
-                  <option value="company">单位</option>
-                  <option value="personal">个人</option>
-                </select>
-              </label>
-              <label className="field"><span>{invoiceTitleType === "company" ? "单位名称" : "个人姓名"}</span>
-                <input required maxLength={200} value={invoiceTitle} onChange={(event) => setInvoiceTitle(event.target.value)} />
-              </label>
-              {invoiceTitleType === "company" && (
-                <label className="field"><span>纳税人识别号</span>
-                  <input required maxLength={18} value={taxpayerId} onChange={(event) => setTaxpayerId(event.target.value.toUpperCase())} />
-                </label>
-              )}
-              <label className="field"><span>接收邮箱</span>
-                <input type="email" autoComplete="email" required value={receiveEmail} onChange={(event) => setReceiveEmail(event.target.value)} />
-              </label>
-              <label className="field"><span>手机号（用于接收开票通知，可选）</span>
-                <input maxLength={40} value={invoicePhone} onChange={(event) => setInvoicePhone(event.target.value)} />
-              </label>
-              <label className="field"><span>备注（可选）</span>
-                <textarea rows={3} maxLength={300} value={invoiceRemark} onChange={(event) => setInvoiceRemark(event.target.value)} />
-              </label>
-              <label className="check-inline">
-                <input type="checkbox" required checked={invoiceAgree} onChange={(event) => setInvoiceAgree(event.target.checked)} />
-                <span>我确认发票信息准确，并同意用于开具数电票。</span>
-              </label>
-              <div className="order-actions">
-                <DisabledButton
-                  className="btn btn-primary"
-                  type="submit"
-                  disabled={!invoiceReady}
-                  disabledReason={invoiceDisabledReason || "请完善开票信息"}
-                >
-                  提交开票申请
-                </DisabledButton>
-                <button className="btn btn-ghost" type="button" onClick={() => setInvoiceTarget(null)}>取消</button>
+          <div
+            className="modal-mask"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setInvoiceTarget(null);
+            }}
+          >
+            <div className="refund-modal invoice-modal" role="dialog" aria-modal="true" aria-labelledby="invoiceTitle">
+              <button className="modal-close" type="button" aria-label="关闭" onClick={() => setInvoiceTarget(null)}>×</button>
+              <h2 id="invoiceTitle">申请数电票</h2>
+              <p className="refund-order">订单 {invoiceTarget.order_no}</p>
+              <div className="refund-amount">
+                <span>开票金额</span>
+                <b>¥{(invoiceTarget.amount_cents / 100).toFixed(2)}</b>
               </div>
-              <p className="legal-updated" style={{ color: invoiceError ? "#b91c1c" : undefined }}>{invoiceStatus}</p>
-            </form>
-          </section>
+              <form onSubmit={submitInvoice}>
+                <label className="field"><span>抬头类型</span>
+                  <select value={invoiceTitleType} onChange={(event) => setInvoiceTitleType(event.target.value as "personal" | "company")}>
+                    <option value="company">单位</option>
+                    <option value="personal">个人</option>
+                  </select>
+                </label>
+                <label className="field"><span>{invoiceTitleType === "company" ? "单位名称" : "个人姓名"}</span>
+                  <input required maxLength={200} value={invoiceTitle} onChange={(event) => setInvoiceTitle(event.target.value)} />
+                </label>
+                {invoiceTitleType === "company" && (
+                  <label className="field"><span>纳税人识别号</span>
+                    <input required maxLength={18} value={taxpayerId} onChange={(event) => setTaxpayerId(event.target.value.toUpperCase())} />
+                  </label>
+                )}
+                <label className="field"><span>接收邮箱</span>
+                  <input type="email" autoComplete="email" required value={receiveEmail} onChange={(event) => setReceiveEmail(event.target.value)} />
+                </label>
+                <label className="field"><span>手机号（用于接收开票通知，可选）</span>
+                  <input maxLength={40} value={invoicePhone} onChange={(event) => setInvoicePhone(event.target.value)} />
+                </label>
+                <label className="field"><span>备注（可选）</span>
+                  <textarea rows={3} maxLength={300} value={invoiceRemark} onChange={(event) => setInvoiceRemark(event.target.value)} />
+                </label>
+                <label className="check-inline">
+                  <input type="checkbox" required checked={invoiceAgree} onChange={(event) => setInvoiceAgree(event.target.checked)} />
+                  <span>我确认发票信息准确，并同意用于开具数电票。</span>
+                </label>
+                {invoiceStatus && (
+                  <p className="legal-updated" style={{ color: invoiceError ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{invoiceStatus}</p>
+                )}
+                <div className="order-actions">
+                  <DisabledButton
+                    className="btn btn-primary"
+                    type="submit"
+                    disabled={!invoiceReady}
+                    disabledReason={invoiceDisabledReason || "请完善开票信息"}
+                  >
+                    提交开票申请
+                  </DisabledButton>
+                  <button className="btn btn-ghost" type="button" onClick={() => setInvoiceTarget(null)}>取消</button>
+                </div>
+              </form>
+            </div>
+          </div>
         )}
         {refundTarget && (
           <div
@@ -618,29 +624,12 @@ export default function AccountPage() {
                   <p className="legal-updated" style={{ color: refundErr ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{refundMsg}</p>
                 )}
                 <div className="order-actions">
-                  <button className="btn btn-dark" type="submit">提交退款申请</button>
-                  <button className="btn btn-dark" type="button" onClick={() => setRefundTarget(null)}>取消</button>
+                  <button className="btn btn-outline" type="submit">提交退款申请</button>
+                  <button className="btn btn-ghost" type="button" onClick={() => setRefundTarget(null)}>取消</button>
                 </div>
               </form>
             </div>
           </div>
-        )}
-        {user && invoices.length > 0 && (
-          <section className="account-section">
-            <h2>我的发票</h2>
-            <div className="order-list">
-              {invoices.map((invoice) => (
-                <article className="order-card invoice-card" key={invoice.invoice_no}>
-                  <b>{invoice.invoice_no}</b>
-                  <span>{invoice.order_no}</span>
-                  <span>{invoice.title}</span>
-                  <em className={`order-status ${invoice.status === "issued" ? "status-done" : invoice.status === "rejected" ? "status-alert" : "status-pending"}`}>
-                    {invoice.status === "issued" ? "已开具" : invoice.status === "rejected" ? "已驳回" : "待开具"}
-                  </em>
-                </article>
-              ))}
-            </div>
-          </section>
         )}
         {!user && (
           <section className="account-section">
@@ -664,7 +653,6 @@ export default function AccountPage() {
               {lookupResult.order && (
                 <OrderCard
                   order={lookupResult.order}
-                  onPay={lookupResult.order.status === "pending" ? () => void payFor(lookupResult.order!) : undefined}
                   onInvoice={lookupResult.order.status === "paid" ? () => invoiceFor(lookupResult.order!) : undefined}
                   onRefund={
                     lookupResult.order.status === "paid" && !lookupResult.order.refund_status && !lookupResult.order.activated_devices

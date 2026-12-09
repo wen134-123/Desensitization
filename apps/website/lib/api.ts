@@ -60,9 +60,12 @@ export type Invoice = {
   title: string;
   taxpayer_id?: string;
   receive_email: string;
+  phone?: string;
+  remark?: string;
   status: "pending" | "issued" | "rejected";
   invoice_number?: string;
   invoice_url?: string;
+  reject_reason?: string | null;
   created_at: string;
   issued_at?: string;
 };
