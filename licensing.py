@@ -397,12 +397,20 @@ def activate(code: str, server_url: str = "", app_version: str = "") -> tuple[bo
     if status_code != 200:
         return False, str(data.get("detail") or "激活失败，请检查激活码")
     license_data = data.get("license")
-    ok, message, _payload = verify_license(license_data, machine_code())
+    ok, message, payload = verify_license(license_data, machine_code())
     if not ok:
         return False, f"服务器返回的许可证无效：{message}"
     write_license(license_data)
     _write_state({"last_heartbeat": iso(utcnow()), "last_error": ""})
-    return True, "激活成功"
+    days_text = ""
+    try:
+        expires = parse_time(str((payload or {}).get("expires_at", "")))
+        days_text = f"，当前授权剩余 {_days_left(expires, utcnow())} 天"
+    except (TypeError, ValueError):
+        days_text = ""
+    if data.get("already_activated"):
+        return True, f"该激活码已在本机激活，已同步最新授权{days_text}"
+    return True, f"激活成功，已绑定本机{days_text}"
 
 
 def heartbeat_if_due(app_version: str = "") -> Optional[LicenseStatus]:

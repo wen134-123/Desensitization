@@ -326,7 +326,7 @@
       });
     }).then(function (status) {
       applyLicense(status);
-      toast("激活成功，已绑定本机");
+      toast(status.activation_message || "激活成功，已绑定本机");
       checkHealth();
     }).catch(function (err) {
       setAlert($("licenseMsg"), err.message || "激活失败", "error");

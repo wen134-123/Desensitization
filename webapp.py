@@ -43,7 +43,7 @@ import licensing
 import ner_filters
 import redactor
 
-APP_VERSION = "1.0.18"
+APP_VERSION = "1.0.19"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
@@ -396,7 +396,9 @@ async def license_activate(req: ActivateRequest):
     status = licensing.get_status()
     if not status.valid:
         raise HTTPException(400, status.message or "激活后校验失败")
-    return status.to_dict()
+    result = status.to_dict()
+    result["activation_message"] = message
+    return result
 
 
 @app.on_event("startup")
