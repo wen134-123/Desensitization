@@ -6,7 +6,7 @@ import { PurchasePanel } from "./purchase-panel";
 export const metadata: Metadata = {
   title: "购买",
   description:
-    "遂新脱敏买断制授权：单设备 ¥0.01、双设备 ¥0.02（限时测试价），支持支付宝在线支付。填写邮箱即可下单。",
+    "遂新脱敏订阅制授权：1 个月 / 3 个月 / 半年 / 1 年，支持单设备与双设备（限时测试价），支付宝在线支付。填写邮箱即可下单。",
 };
 
 export default function BuyPage() {
@@ -15,10 +15,10 @@ export default function BuyPage() {
       <section className="page-hero buy-hero">
         <div className="gradient-orb orb-page" aria-hidden="true" />
         <div className="container">
-          <span className="hero-eyebrow">一次买断 · 无订阅绑定</span>
+          <span className="hero-eyebrow">订阅制授权 · 到期可续费</span>
           <h1>购买授权</h1>
           <p>
-            不设账号体系，填写邮箱即可下单。支付完成后用订单号 + 邮箱激活。更新期内持续获得新版本，到期后软件继续可用。
+            不设账号体系，填写邮箱即可下单。支付完成后用订单号 + 邮箱激活。订阅期内持续获得新版本，续费时长自动叠加到原到期时间。
           </p>
         </div>
       </section>

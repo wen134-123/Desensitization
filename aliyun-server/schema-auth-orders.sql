@@ -124,6 +124,25 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_activations_order_machine
 CREATE INDEX IF NOT EXISTS idx_activations_code
   ON activations(activation_code);
 
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  order_no TEXT NOT NULL UNIQUE,
+  user_id TEXT,
+  email TEXT NOT NULL COLLATE NOCASE,
+  plan TEXT NOT NULL,
+  duration_days INTEGER NOT NULL,
+  bonus_days INTEGER NOT NULL DEFAULT 0,
+  starts_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_subscriptions_email
+  ON subscriptions(email, expires_at);
+
 CREATE TABLE IF NOT EXISTS refund_requests (
   id TEXT PRIMARY KEY,
   refund_no TEXT NOT NULL UNIQUE,

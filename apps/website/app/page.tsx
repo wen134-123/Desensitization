@@ -134,7 +134,7 @@ export default function Home() {
 
       <section className="section-v2 price-section-v2" id="pricing">
         <div className="container">
-          <div className="section-head-v2"><span>价格</span><h2>一次<em>买断</em>，按授权数选择</h2></div>
+          <div className="section-head-v2"><span>价格</span><h2>按<em>订阅时长</em>选择，到期可续费</h2></div>
           <PricingCards />
         </div>
       </section>

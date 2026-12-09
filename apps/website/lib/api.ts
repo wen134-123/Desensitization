@@ -17,6 +17,7 @@ export type Order = {
   last_activated_at?: string | null;
   refund_status?: "pending" | "approved" | "rejected" | null;
   refund_no?: string | null;
+  refund_note?: string | null;
 };
 
 export type Refund = {
@@ -162,7 +163,7 @@ export function requestTrial() {
 }
 
 export function createOrder(input: {
-  plan: "single" | "dual";
+  plan: string;
   email: string;
   note?: string;
   agree: boolean;
@@ -203,8 +204,8 @@ export function checkRepurchase(email: string) {
 }
 
 export function requestRefund(input: { order_no: string; email: string; reason?: string }) {
-  return request<{ refund: Refund; created: boolean }>("/api/v1/orders/refund-request", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+  return request<{ refund: Refund; created: boolean; auto_refunded: boolean; message: string }>(
+    "/api/v1/orders/refund-request",
+    { method: "POST", body: JSON.stringify(input) },
+  );
 }

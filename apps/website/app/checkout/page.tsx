@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { parsePlanKey } from "@/lib/plans";
 
 function CheckoutRedirect() {
   const router = useRouter();
   const plan = useSearchParams().get("plan");
-  const target = plan === "dual" ? "/buy?plan=dual" : "/buy?plan=single";
+  const target = `/buy?plan=${parsePlanKey(plan) ? plan : "single_1m"}`;
 
   useEffect(() => {
     router.replace(target);

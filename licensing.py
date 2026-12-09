@@ -6,13 +6,14 @@
   - 文档永不离开本机；授权服务器只负责激活 / 续费，不接触任何文档
   - 许可证使用 Ed25519 签名，客户端只内置公钥，可完全离线校验
   - 激活码即身份，不做用户注册登录
-  - 许可证到期后保留 30 天宽限期；期间每 7 天尝试一次心跳
+  - 宽限期由许可证的 grace_days 决定（试用与订阅为 0，历史买断授权保留默认宽限）；期间每 7 天尝试一次心跳
 """
 from __future__ import annotations
 
 import base64
 import hashlib
 import json
+import math
 import os
 import platform
 import re
@@ -305,23 +306,48 @@ def get_status() -> LicenseStatus:
     now = utcnow()
     if now <= expires:
         status.valid = True
-        status.days_left = max(0, (expires - now).days)
-        status.message = f"订阅有效，剩余 {status.days_left} 天"
+        status.days_left = _days_left(expires, now)
+        status.message = f"授权有效，剩余 {status.days_left} 天"
         return status
 
-    grace_end = expires + timedelta(days=GRACE_DAYS)
-    if now <= grace_end:
+    grace_end = expires + timedelta(days=_grace_days(payload))
+    if now <= grace_end and _grace_days(payload) > 0:
         status.valid = True
         status.in_grace = True
         status.days_left = 0
         status.grace_days_left = max(0, (grace_end - now).days)
-        status.message = f"订阅已到期，宽限期剩余 {status.grace_days_left} 天，请尽快续费"
+        status.message = f"授权已到期，宽限期剩余 {status.grace_days_left} 天，请尽快购买授权"
         return status
 
     status.valid = status.dev
     status.days_left = (expires - now).days
-    status.message = "订阅已过期，请续费后再使用"
+    status.message = "授权已到期，请购买授权后继续使用"
     return status
+
+
+def _days_left(expires: datetime, now: datetime) -> int:
+    """剩余天数向上取整，刚激活的 30 天订阅显示 30 天而不是 29 天"""
+    return max(0, math.ceil((expires - now).total_seconds() / 86400))
+
+
+def _grace_days(payload: dict) -> int:
+    """宽限天数由许可证声明；试用许可证发 0，避免试用到期后仍可用"""
+    raw = payload.get("grace_days", GRACE_DAYS)
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return GRACE_DAYS
+
+
+def bundled_server() -> str:
+    """安装包内置的授权服务器地址（license_config.json / 编译常量）"""
+    config = resource_path("license_config.json")
+    if config.exists():
+        try:
+            return str(json.loads(config.read_text(encoding="utf-8")).get("server_url", "")).rstrip("/")
+        except (OSError, ValueError):
+            return DEFAULT_SERVER.rstrip("/")
+    return DEFAULT_SERVER.rstrip("/")
 
 
 def _backend_info() -> dict:

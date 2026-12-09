@@ -274,12 +274,14 @@
       document.body.classList.remove("locked");
       if (badge) {
         var text;
+        var planName = PLAN_NAMES[status.plan] || status.plan || "已授权";
         if (status.dev) text = "开发模式";
         else if (status.in_grace) text = "宽限期剩余 " + status.grace_days_left + " 天";
-        else text = (PLAN_NAMES[status.plan] || status.plan || "已授权") + " · 剩余 " + status.days_left + " 天";
-        badge.className = "badge" + (status.valid && !status.in_grace ? " badge-green" : (status.in_grace ? " badge-warn" : ""));
+        else if (status.plan === "试用版") text = "试用中 · 剩余 " + status.days_left + " 天";
+        else text = "已激活 · 剩余 " + status.days_left + " 天";
+        badge.className = "badge" + (status.in_grace || (!status.dev && status.plan === "试用版") ? " badge-warn" : (status.valid ? " badge-green" : ""));
         badge.textContent = text;
-        badge.title = status.customer ? "授权给：" + status.customer : (status.message || "");
+        badge.title = (status.customer ? planName + " · 授权给：" + status.customer : planName) + (status.message ? "\n" + status.message : "");
         show(badge);
       }
       return;
@@ -307,7 +309,8 @@
 
   function doActivate() {
     var code = ($("licenseCode").value || "").trim();
-    var server = ($("licenseServer").value || "").trim();
+    var serverEl = $("licenseServer");
+    var server = serverEl ? (serverEl.value || "").trim() : "";
     if (!code) { setAlert($("licenseMsg"), "请输入激活码", "error"); return; }
     var btn = $("activateBtn");
     setLoading(btn, true);
@@ -344,10 +347,18 @@
     }
   }
 
+  function confirmActivate() {
+    var code = ($("licenseCode").value || "").trim();
+    if (!code) { setAlert($("licenseMsg"), "请输入激活码", "error"); return; }
+    var ok = window.confirm("激活后授权将绑定本机设备，激活即视为已使用，不支持退款。\n\n确认继续激活吗？");
+    if (!ok) return;
+    doActivate();
+  }
+
   function bindLicense() {
-    $("activateBtn").addEventListener("click", doActivate);
+    $("activateBtn").addEventListener("click", confirmActivate);
     $("copyMachine").addEventListener("click", copyMachineCode);
-    $("licenseCode").addEventListener("keydown", function (e) { if (e.key === "Enter") doActivate(); });
+    $("licenseCode").addEventListener("keydown", function (e) { if (e.key === "Enter") confirmActivate(); });
   }
 
   function checkHealth() {

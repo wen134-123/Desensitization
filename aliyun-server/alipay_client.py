@@ -9,8 +9,10 @@ import base64
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from urllib.parse import urlencode
 
+import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -20,6 +22,14 @@ GATEWAYS = {
     "production": "https://openapi.alipay.com/gateway.do",
 }
 CHINA_TZ = timezone(timedelta(hours=8))
+
+
+class AlipayError(RuntimeError):
+    """支付宝业务错误，带 sub_code 便于区分未签约、交易不存在等场景"""
+
+    def __init__(self, message: str, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def _load_pem(raw: str, *, private: bool) -> bytes:
@@ -87,6 +97,52 @@ class AlipayClient:
             return True
         except (InvalidSignature, ValueError):
             return False
+
+    def api(self, method: str, biz_content: dict[str, Any], **extra: str) -> dict[str, Any]:
+        """调用网关服务端接口（如退款），返回对应响应节点"""
+        params: dict[str, str] = {
+            "app_id": self.app_id,
+            "method": method,
+            "format": "JSON",
+            "charset": "utf-8",
+            "sign_type": "RSA2",
+            "timestamp": datetime.now(CHINA_TZ).strftime("%Y-%m-%d %H:%M:%S"),
+            "version": "1.0",
+            "biz_content": json.dumps(biz_content, ensure_ascii=False, separators=(",", ":")),
+        }
+        for key, value in extra.items():
+            if value:
+                params[key] = value
+        params["sign"] = self.sign(params)
+        response = httpx.post(f"{self.gateway}?charset=utf-8", data=params, timeout=15)
+        response.raise_for_status()
+        raw = response.content
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            # 网关错误页可能是 GBK 编码
+            text = raw.decode("gbk", "replace")
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise AlipayError(f"网关返回非 JSON 响应：{text[:160]}") from exc
+        body = payload.get(f"{method.replace('.', '_')}_response") or {}
+        code = body.get("code")
+        if code not in (None, "10000"):
+            raise AlipayError(
+                body.get("sub_msg") or body.get("msg") or "支付宝接口调用失败",
+                body.get("sub_code") or str(code or ""),
+            )
+        return body
+
+    def refund(self, *, order_no: str, amount: str, refund_no: str, reason: str = "") -> dict[str, Any]:
+        """原路退款；refund_no 作为 out_request_no，保证同一申请幂等"""
+        return self.api("alipay.trade.refund", {
+            "out_trade_no": order_no,
+            "refund_amount": amount,
+            "out_request_no": refund_no,
+            "refund_reason": reason or "用户申请退款",
+        })
 
     def pay_url(
         self,

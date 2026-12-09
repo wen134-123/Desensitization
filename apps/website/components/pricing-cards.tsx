@@ -2,45 +2,57 @@
 
 import Link from "next/link";
 import { useState } from "react";
-
-const plans = [
-  { key: "single", title: "单设备授权", price: "0.01", note: "", discount: "" },
-  { key: "dual", title: "双设备授权", price: "0.02", note: "", discount: "" },
-];
+import { deviceOptions, durations, planKey, type DeviceType, type DurationKey } from "@/lib/plans";
 
 export function PricingCards() {
-  const [plan, setPlan] = useState("single");
+  const [device, setDevice] = useState<DeviceType>("single");
+  const [duration, setDuration] = useState<DurationKey>("1m");
 
   return (
     <>
-      <div className="price-grid-v2" role="radiogroup" aria-label="授权数量">
-        {plans.map((item) => {
-          const checked = plan === item.key;
+      <div className="plan-switch" role="radiogroup" aria-label="设备数量">
+        {deviceOptions.map((item) => {
+          const checked = device === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              className={checked ? "active" : ""}
+              onClick={() => setDevice(item.key)}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      <div className="price-grid-v2 plan-grid-4" role="radiogroup" aria-label="订阅时长">
+        {durations.map((item) => {
+          const checked = duration === item.key;
           return (
             <article
               key={item.key}
               role="radio"
               aria-checked={checked}
               tabIndex={0}
-              className={`${checked ? "selected" : ""}${checked && item.discount ? " has-ribbon" : ""}`}
-              onClick={() => setPlan(item.key)}
+              className={checked ? "selected" : ""}
+              onClick={() => setDuration(item.key)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  setPlan(item.key);
+                  setDuration(item.key);
                 }
               }}
             >
               <h3>{item.title}</h3>
-              <div className="amount-v2"><em>¥</em>{item.price}</div>
-              {item.note && <div className="amount-was">{item.note}</div>}
-              {checked && item.discount && <div className="price-ribbon">{item.discount}</div>}
+              <div className="amount-v2"><em>¥</em>{item.prices[device]}</div>
             </article>
           );
         })}
       </div>
       <div className="price-cta">
-        <Link className="btn btn-accent" href={`/buy?plan=${plan}`}>立即购买</Link>
+        <Link className="btn btn-accent" href={`/buy?plan=${planKey(device, duration)}`}>立即购买</Link>
       </div>
     </>
   );

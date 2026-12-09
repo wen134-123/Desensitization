@@ -54,7 +54,7 @@ function OrderCard({
         <span className="order-state">
           {order.activated_devices ? `已激活 ${order.activated_devices} 台` : "未激活"}
           {order.refund_status === "pending" && " · 退款审核中"}
-          {order.refund_status === "rejected" && " · 退款被驳回"}
+          {order.refund_status === "rejected" && ` · 退款被驳回${order.refund_note ? `：${order.refund_note}` : "，可联系支持邮箱"}`}
         </span>
       )}
       <span className="order-time">
@@ -63,7 +63,10 @@ function OrderCard({
         {order.last_activated_at ? ` · 激活 ${fmtTime(order.last_activated_at)}` : ""}
       </span>
       {paid && order.activation_code && (
-        <span className="order-code" style={{ userSelect: "all" }}>激活码：<b>{order.activation_code}</b></span>
+        <span className="order-code" style={{ userSelect: "all" }}>
+          激活码：<b>{order.activation_code}</b>
+          <em className="order-hint">（激活后不支持退款）</em>
+        </span>
       )}
       {(onPay || onInvoice || onRefund) && (
         <div className="order-actions">
@@ -236,7 +239,13 @@ export default function AccountPage() {
         email: refundTarget.email,
         reason: refundReason.trim(),
       });
-      setRefundMsg(`退款申请已提交，申请编号 ${result.refund.refund_no}；审核通过后原路退回。`);
+      if (result.auto_refunded) {
+        setRefundErr(false);
+        setRefundMsg(`退款完成：${result.message}（申请编号 ${result.refund.refund_no}），款项 1-3 个工作日到账。`);
+      } else {
+        setRefundErr(false);
+        setRefundMsg(`退款申请已提交（${result.refund.refund_no}）：${result.message || "等待人工审核"}`);
+      }
       setRefundTarget(null);
       if (user) await loadUser();
       else if (lookupResult.order) setLookupResult({ order: { ...lookupResult.order, refund_status: "pending" } });
@@ -417,6 +426,7 @@ export default function AccountPage() {
               订单 {refundTarget.order_no} · ¥{(refundTarget.amount_cents / 100).toFixed(2)}
               （未激活订单支持付款后 7 天内申请，审核通过后由支付宝原路退回）
             </p>
+            <p className="refund-warn">提交申请后请勿在客户端激活，激活后订单视为已使用，退款申请会被驳回。</p>
             <form onSubmit={submitRefund}>
               <label className="field"><span>退款原因（可选）</span>
                 <textarea rows={3} maxLength={500} value={refundReason} onChange={(event) => setRefundReason(event.target.value)} />

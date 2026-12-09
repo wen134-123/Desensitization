@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "下载",
   description:
-    "下载遂新脱敏 macOS 版（v1.0.11），查看安装包格式与试用说明；Windows 版筹备中。",
+    "下载遂新脱敏 macOS 版（v1.0.13），查看安装包格式与试用说明；Windows 版筹备中。",
 };
 
 export default function DownloadPage() {
@@ -13,7 +13,7 @@ export default function DownloadPage() {
       <section className="page-hero download-hero">
         <div className="gradient-orb orb-page" aria-hidden="true" />
         <div className="container">
-          <span className="hero-eyebrow">v1.0.11 · 2026-12</span>
+          <span className="hero-eyebrow">v1.0.13 · 2026-12</span>
           <h1>下载遂新脱敏</h1>
           <p>
             识别、遮蔽、还原全部在本机完成，安装后可直接断网使用。macOS 版已就绪；Windows 版安装包与分发链路筹备中。
@@ -28,16 +28,16 @@ export default function DownloadPage() {
             <h2>遂新脱敏 for macOS</h2>
             <p>支持 Apple Silicon 与 Intel；注册账号后自动开通 3 天试用。</p>
             <dl className="platform-meta">
-              <div><dt>版本</dt><dd>v1.0.11</dd></div>
+              <div><dt>版本</dt><dd>v1.0.13</dd></div>
               <div><dt>格式</dt><dd>.dmg 拖拽安装</dd></div>
-              <div><dt>包体积</dt><dd>约 125 MB</dd></div>
+              <div><dt>包体积</dt><dd>约 132 MB</dd></div>
               <div><dt>系统要求</dt><dd>macOS 12 及以上</dd></div>
             </dl>
             <div className="hero-actions">
-              <a className="btn btn-accent" href="/download/BidRedact-Test-1.0.11.zip" download>
-                下载测试包
+              <a className="btn btn-accent" href="/download/BidRedact-1.0.13.dmg" download>
+                下载 macOS 安装包
               </a>
-              <span className="help-lead">仅用于验证官网下载链路，不是完整安装包。</span>
+              <span className="help-lead">未签名版本，首次打开需在「系统设置 - 隐私与安全性」允许。</span>
             </div>
             <p className="help-lead">
               公开分发包需完成 Apple Developer ID 签名与公证后开放，避免用户下载后被系统拦截。
@@ -74,8 +74,8 @@ export default function DownloadPage() {
               <p>3 天试用期内不限制导出次数；到期后购买授权即可继续使用全部功能。</p>
             </article>
             <article className="step-card">
-              <h3>买断制授权</h3>
-              <p>激活码绑定机器码，更新期内可持续升级；到期后软件仍可继续使用，只是不再获得新版本。</p>
+              <h3>订阅制授权</h3>
+              <p>激活码绑定机器码，订阅期内可持续升级；到期后客户端会提示续费，续费时长自动叠加到原到期时间。</p>
             </article>
           </div>
         </div>

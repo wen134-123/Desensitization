@@ -5,32 +5,16 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { checkRepurchase, createOrder, createPayment, createQrPayment, lookupOrder, type Order } from "@/lib/api";
-
-const plans = [
-  {
-    key: "single" as const,
-    title: "单设备授权",
-    price: "0.01",
-    was: "",
-    ribbon: "",
-    features: ["1 台设备", "购买后享1年免费更新"],
-  },
-  {
-    key: "dual" as const,
-    title: "双设备授权",
-    price: "0.02",
-    was: "",
-    ribbon: "",
-    features: ["2 台设备", "购买后享1年免费更新"],
-  },
-];
+import { deviceOptions, durations, parsePlanKey, planKey, type DeviceType, type DurationKey } from "@/lib/plans";
 
 export function PurchasePanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialPlan = searchParams.get("plan") === "dual" ? "dual" : "single";
+  const initialPlan = parsePlanKey(searchParams.get("plan"));
   const returnedOrder = searchParams.get("order");
-  const [plan, setPlan] = useState<"single" | "dual">(initialPlan);
+  const [device, setDevice] = useState<DeviceType>(initialPlan?.device ?? "single");
+  const [duration, setDuration] = useState<DurationKey>(initialPlan?.duration ?? "1m");
+  const plan = planKey(device, duration);
   const [email, setEmail] = useState("");
   const [organization, setOrganization] = useState("");
   const [note, setNote] = useState("");
@@ -47,7 +31,12 @@ export function PurchasePanel() {
   const [qrError, setQrError] = useState("");
   const [qrBusy, setQrBusy] = useState(false);
 
-  const selected = plans.find((item) => item.key === plan) ?? plans[0];
+  const selectedDuration = durations.find((item) => item.key === duration) ?? durations[0];
+  const selectedDevice = deviceOptions.find((item) => item.key === device) ?? deviceOptions[0];
+  const selected = {
+    title: `${selectedDevice.label.replace("（更优惠）", "")} · ${selectedDuration.title}`,
+    price: selectedDuration.prices[device],
+  };
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 
   useEffect(() => {
@@ -97,9 +86,14 @@ export function PurchasePanel() {
     return () => clearInterval(timer);
   }, [order, qrCode]);
 
-  const selectPlan = (key: "single" | "dual") => {
-    setPlan(key);
-    router.replace(`/buy?plan=${key}`, { scroll: false });
+  const selectDevice = (key: DeviceType) => {
+    setDevice(key);
+    router.replace(`/buy?plan=${planKey(key, duration)}`, { scroll: false });
+  };
+
+  const selectDuration = (key: DurationKey) => {
+    setDuration(key);
+    router.replace(`/buy?plan=${planKey(device, key)}`, { scroll: false });
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -196,31 +190,43 @@ export function PurchasePanel() {
 
   return (
     <>
-      <div className="price-grid-v2" role="radiogroup" aria-label="授权数量">
-        {plans.map((item) => {
-          const checked = plan === item.key;
+      <div className="plan-switch" role="radiogroup" aria-label="设备数量">
+        {deviceOptions.map((item) => {
+          const checked = device === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              className={checked ? "active" : ""}
+              onClick={() => selectDevice(item.key)}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      <div className="price-grid-v2 plan-grid-4" role="radiogroup" aria-label="订阅时长">
+        {durations.map((item) => {
+          const checked = duration === item.key;
           return (
             <article
               key={item.key}
               role="radio"
               aria-checked={checked}
               tabIndex={0}
-              className={`${item.key === "dual" ? "featured" : "promo"}${checked ? " selected" : ""}${checked && item.ribbon ? " has-ribbon" : ""}`}
-              onClick={() => selectPlan(item.key)}
+              className={checked ? "selected" : ""}
+              onClick={() => selectDuration(item.key)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  selectPlan(item.key);
+                  selectDuration(item.key);
                 }
               }}
             >
               <h3>{item.title}</h3>
-              <div className="amount-v2"><em>¥</em>{item.price}</div>
-              {item.was && <div className="amount-was">{item.was}</div>}
-              <ul>
-                {item.features.map((feature) => <li key={feature}>{feature}</li>)}
-              </ul>
-              {checked && item.ribbon && <div className="price-ribbon">{item.ribbon}</div>}
+              <div className="amount-v2"><em>¥</em>{item.prices[device]}</div>
             </article>
           );
         })}
@@ -230,7 +236,7 @@ export function PurchasePanel() {
         {!order ? (
           <>
             <h3>填写邮箱，完成下单</h3>
-            <p>选择授权数量后填写接收邮箱。已注册账号会按邮箱自动关联订单。</p>
+            <p>选择设备数量与订阅时长后填写接收邮箱。已注册账号会按邮箱自动关联订单，续费时长自动叠加。</p>
             <div className="legal-summary"><b>支持支付宝在线支付：</b>可直接扫码支付；二维码不可用时会自动回退到支付宝网页收银台，支付成功即自动确认订单。</div>
             {returnedOrder && (
               <div className="legal-summary"><b>订单 {returnedOrder}：</b>支付流程已返回，通常数秒内自动确认；也可在 <Link href="/account">个人中心</Link> 查看状态。</div>
@@ -249,7 +255,7 @@ export function PurchasePanel() {
                 <button className="btn btn-accent" type="submit" disabled={busy || !emailValid || !agree}>
                   {busy ? "提交中…" : repurchase ? `确认再买一份 · ¥${selected.price}` : `提交订单 · ¥${selected.price}`}
                 </button>
-                <span className="buy-summary-line">{selected.title} · 购买后享1年免费更新</span>
+                <span className="buy-summary-line">{selected.title} · 订阅期内免费更新</span>
               </div>
               <p className="buy-status" style={{ color: isError ? "#b91c1c" : undefined }}>{status}</p>
             </form>

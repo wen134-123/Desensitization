@@ -42,7 +42,7 @@ import licensing
 import ner_filters
 import redactor
 
-APP_VERSION = "1.0.11-v11"
+APP_VERSION = "1.0.13"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
@@ -317,7 +317,9 @@ def _validate_license_server(server_url: str) -> None:
     if parsed.scheme not in {"http", "https"}:
         raise HTTPException(400, "授权服务器地址必须以 http:// 或 https:// 开头")
     if parsed.scheme != "https" and host not in local_hosts:
-        raise HTTPException(400, "外部授权服务器必须使用 HTTPS")
+        bundled = licensing.bundled_server()
+        if not bundled or server_url.rstrip("/") != bundled.rstrip("/"):
+            raise HTTPException(400, "外部授权服务器必须使用 HTTPS")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise HTTPException(400, "授权服务器地址不能包含凭据、查询参数或片段")
 

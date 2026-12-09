@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from alipay_client import client_from_env
+from alipay_client import AlipayError, client_from_env
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("BIDREACT_DATA_DIR", "/var/lib/bidredact")).resolve()
@@ -63,10 +63,30 @@ VALID_DOMAINS = {
 VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
 VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
+# 订阅制套餐：单/双设备 × 4 档时长；amount_cents 为占位测试价（单位：分）
 PLANS = {
-    "single": {"label": "单设备版", "amount_cents": 1, "devices": 1},
-    "dual": {"label": "双设备版", "amount_cents": 2, "devices": 2},
+    "single_1m": {"label": "单设备 · 1个月", "amount_cents": 1, "devices": 1, "days": 30},
+    "single_3m": {"label": "单设备 · 3个月", "amount_cents": 3, "devices": 1, "days": 90},
+    "single_6m": {"label": "单设备 · 半年", "amount_cents": 5, "devices": 1, "days": 180},
+    "single_12m": {"label": "单设备 · 1年", "amount_cents": 9, "devices": 1, "days": 365},
+    "dual_1m": {"label": "双设备 · 1个月", "amount_cents": 2, "devices": 2, "days": 30},
+    "dual_3m": {"label": "双设备 · 3个月", "amount_cents": 5, "devices": 2, "days": 90},
+    "dual_6m": {"label": "双设备 · 半年", "amount_cents": 9, "devices": 2, "days": 180},
+    "dual_12m": {"label": "双设备 · 1年", "amount_cents": 16, "devices": 2, "days": 365},
 }
+# 历史买断订单：保留永久授权，不再作为可售套餐
+LEGACY_PLANS = {
+    "single": {"label": "单设备版（买断）", "devices": 1, "days": 0},
+    "dual": {"label": "双设备版（买断）", "devices": 2, "days": 0},
+}
+
+
+def plan_meta(plan_key: str) -> dict[str, Any]:
+    return PLANS.get(plan_key) or LEGACY_PLANS.get(plan_key) or {}
+
+
+def plan_label(plan_key: str) -> str:
+    return plan_meta(plan_key).get("label", plan_key)
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
@@ -119,20 +139,27 @@ def canonical_license_bytes(payload: dict[str, Any]) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
-def issue_license(order: sqlite3.Row, machine: str) -> dict[str, Any]:
+def issue_license(order: sqlite3.Row, machine: str, connection: sqlite3.Connection | None = None) -> dict[str, Any]:
     if LICENSE_SIGN_KEY is None:
         raise HTTPException(status_code=503, detail="授权签发未配置，请联系支持邮箱")
     payload = {
         "app": LICENSE_APP_ID,
         "version": LICENSE_VERSION,
         "machine": machine,
-        "plan": PLANS.get(order["plan"], {}).get("label", order["plan"]),
+        "plan": plan_label(order["plan"]),
         "customer": order["email"],
         "license_id": order["order_no"],
         "issued_at": now_iso(),
         "expires_at": LICENSE_PERMANENT_EXPIRES,
         "server": LICENSE_SERVER_URL,
     }
+    # 订阅订单：按订阅记录签发真实到期时间，并关闭宽限期
+    subscription = ensure_subscription(connection, order) if connection is not None else None
+    if subscription is not None:
+        payload["expires_at"] = subscription["expires_at"]
+        payload["duration_days"] = int(subscription["duration_days"])
+        payload["bonus_days"] = int(subscription["bonus_days"])
+        payload["grace_days"] = 0
     signature = LICENSE_SIGN_KEY.sign(canonical_license_bytes(payload))
     return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
 
@@ -151,6 +178,7 @@ def issue_trial_license(trial: sqlite3.Row, machine: str) -> dict[str, Any]:
         "issued_at": now_iso(),
         "expires_at": trial["expires_at"] or trial_expires_at(trial["created_at"], TRIAL_DAYS),
         "server": LICENSE_SERVER_URL,
+        "grace_days": 0,
     }
     signature = LICENSE_SIGN_KEY.sign(canonical_license_bytes(payload))
     return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
@@ -162,6 +190,73 @@ def now_iso() -> str:
 
 def iso_after(seconds: int) -> str:
     return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+
+
+def parse_iso(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def trial_bonus_days(connection: sqlite3.Connection, email: str, now: datetime) -> int:
+    """试用期内购买：把试用实际剩余天数叠加到订阅时长上"""
+    trial = connection.execute(
+        "SELECT expires_at FROM trial_requests WHERE email = ? COLLATE NOCASE ORDER BY created_at DESC LIMIT 1",
+        (email,),
+    ).fetchone()
+    expires = parse_iso(trial["expires_at"]) if trial is not None else None
+    if expires is None or expires <= now:
+        return 0
+    return max(0, math.ceil((expires - now).total_seconds() / 86400))
+
+
+def ensure_subscription(connection: sqlite3.Connection, order: sqlite3.Row) -> sqlite3.Row | None:
+    """首次激活时固化订阅到期时间：续费叠加原到期时间，试用剩余天数一次性叠加"""
+    meta = PLANS.get(order["plan"])
+    if not meta or not meta.get("days"):
+        return None  # 买断老订单保持永久授权
+    existing = connection.execute(
+        "SELECT * FROM subscriptions WHERE order_no = ?", (order["order_no"],)
+    ).fetchone()
+    if existing is not None:
+        return existing
+    now = datetime.now(timezone.utc)
+    base = now
+    previous = connection.execute(
+        "SELECT MAX(expires_at) AS latest FROM subscriptions WHERE email = ? COLLATE NOCASE",
+        (order["email"],),
+    ).fetchone()
+    previous_expires = parse_iso(previous["latest"]) if previous is not None else None
+    if previous_expires is not None and previous_expires > base:
+        base = previous_expires
+    # 试用赠送只叠加一次，避免试用期内重复下单重复获赠
+    credited = connection.execute(
+        "SELECT 1 FROM subscriptions WHERE email = ? COLLATE NOCASE AND bonus_days > 0 LIMIT 1",
+        (order["email"],),
+    ).fetchone()
+    bonus = 0 if credited is not None else trial_bonus_days(connection, order["email"], now)
+    expires = base + timedelta(days=int(meta["days"]) + bonus)
+    timestamp = now_iso()
+    try:
+        with connection:
+            connection.execute(
+                """INSERT INTO subscriptions
+                   (id, order_id, order_no, user_id, email, plan, duration_days, bonus_days, starts_at, expires_at, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid.uuid4()), order["id"], order["order_no"], order["user_id"], order["email"],
+                 order["plan"], int(meta["days"]), bonus,
+                 base.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+                 expires.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+                 timestamp, timestamp),
+            )
+    except sqlite3.IntegrityError:
+        pass  # 并发激活同一订单，读取已写入的记录
+    return connection.execute(
+        "SELECT * FROM subscriptions WHERE order_no = ?", (order["order_no"],)
+    ).fetchone()
 
 
 def connect_db() -> sqlite3.Connection:
@@ -272,7 +367,7 @@ def order_email_content(order: sqlite3.Row) -> str:
         first,
         "",
         f"订单号：{order['order_no']}",
-        f"产品：{PLANS.get(order['plan'], {}).get('label', order['plan'])}",
+        f"产品：{plan_label(order['plan'])}",
         f"金额：¥{order['amount_cents'] / 100:.2f}",
     ]
     if order["status"] == "paid" and order["activation_code"]:
@@ -307,14 +402,22 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
         "SELECT MAX(created_at) AS last_at FROM activations WHERE order_no = ?", (order_no,)
     ).fetchone()["last_at"]
     refund = connection.execute(
-        "SELECT status, refund_no FROM refund_requests WHERE order_no = ?", (order_no,)
+        "SELECT status, refund_no, handled_note FROM refund_requests WHERE order_no = ?", (order_no,)
     ).fetchone()
     return {
         "activated_devices": devices,
         "last_activated_at": last_activation,
         "refund_status": refund["status"] if refund else None,
         "refund_no": refund["refund_no"] if refund else None,
+        "refund_note": refund["handled_note"] if refund else None,
     }
+
+
+def has_pending_refund(connection: sqlite3.Connection, order_no: str) -> bool:
+    row = connection.execute(
+        "SELECT 1 FROM refund_requests WHERE order_no = ? AND status = 'pending'", (order_no,)
+    ).fetchone()
+    return row is not None
 
 
 def public_refund(refund: sqlite3.Row) -> dict[str, Any]:
@@ -552,6 +655,9 @@ ADMIN_TABLES = {
     "orders": "订单",
     "order_events": "订单事件",
     "invoices": "发票申请",
+    "refund_requests": "退款申请",
+    "subscriptions": "订阅授权",
+    "activations": "激活记录",
     "trial_requests": "试用资格",
     "feedback_submissions": "反馈提交",
     "feedback_records": "反馈记录",
@@ -589,6 +695,12 @@ ADMIN_COLUMN_LABELS = {
         "provider": "开票服务商", "invoice_number": "数电票号码", "invoice_url": "发票链接",
         "created_at": "申请时间", "updated_at": "更新时间", "issued_at": "开具时间",
     },
+    "subscriptions": {
+        "id": "订阅 ID", "order_id": "订单 ID", "order_no": "订单号", "user_id": "用户 ID",
+        "email": "邮箱", "plan": "套餐", "duration_days": "订阅天数", "bonus_days": "试用赠送天数",
+        "starts_at": "生效时间", "expires_at": "到期时间", "created_at": "创建时间",
+        "updated_at": "更新时间",
+    },
     "trial_requests": {
         "id": "申请 ID", "user_id": "用户 ID", "email": "邮箱", "code": "试用激活码",
         "status": "状态", "plan": "类型", "duration_days": "试用天数", "created_at": "申请时间",
@@ -623,8 +735,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     header { position: sticky; top: 0; z-index: 2; padding: 18px 28px; background: rgba(255,255,255,.92); border-bottom: 1px solid #e3ebf5; backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     h1 { margin: 0; font-size: 19px; }
     main { max-width: 1440px; margin: 24px auto; padding: 0 20px; }
-    .tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding-bottom: 16px; }
-    .tab { border: 1px solid #dbe5f2; background: #fff; color: #24435c; border-radius: 999px; padding: 9px 14px; cursor: pointer; white-space: nowrap; font-weight: 700; }
+    .tabs { display: flex; flex-wrap: nowrap; gap: 10px; padding-bottom: 16px; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .tab { flex: none; border: 1px solid #dbe5f2; background: #fff; color: #24435c; border-radius: 999px; padding: 9px 14px; cursor: pointer; white-space: nowrap; font-weight: 700; }
     .tab.active { background: #1664ff; border-color: #1664ff; color: #fff; }
     .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
     input, button { font: inherit; }
@@ -632,8 +744,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     button { padding: 10px 16px; border: 0; border-radius: 10px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; }
     button.secondary { background: #eef2f8; color: #24435c; }
     .card { background: #fff; border: 1px solid #e3ebf5; border-radius: 16px; overflow: auto; box-shadow: 0 14px 40px rgba(15,35,60,.07); }
-    table { width: 100%; border-collapse: collapse; min-width: 900px; }
-    th, td { padding: 12px 14px; border-bottom: 1px solid #edf2f8; text-align: left; vertical-align: top; max-width: 320px; overflow-wrap: anywhere; font-size: 13px; }
+    table { width: max-content; min-width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid #edf2f8; text-align: left; vertical-align: top; max-width: 460px; overflow-wrap: anywhere; font-size: 13px; }
     th { background: #f7faff; color: #40536f; white-space: nowrap; position: sticky; top: 0; }
     tr:hover td { background: #fafcff; }
     .login { max-width: 420px; margin: 12vh auto; background: #fff; padding: 34px; border-radius: 18px; box-shadow: 0 24px 64px rgba(15,35,60,.16); }
@@ -729,10 +841,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!rows.length) { document.getElementById("result").innerHTML = '<div class="empty">暂无数据</div>'; return; }
       const labels = COLUMN_LABELS[data.table] || {};
       const isInvoice = data.table === "invoices";
-      const actionHead = isInvoice ? "<th>操作</th>" : "";
+      const isRefund = data.table === "refund_requests";
+      const actionHead = isInvoice || isRefund ? "<th>操作</th>" : "";
       const actionCell = (row) => isInvoice
         ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button>` : ""}</td>`
-        : "";
+        : isRefund
+          ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="decideRefund('${row.refund_no}','approved')">批准</button> <button class="secondary" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
+          : "";
       document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${row[c] ?? ""}</td>`).join("")}${actionCell(row)}</tr>`).join("")}</tbody></table>`;
     }
 
@@ -749,6 +864,29 @@ ADMIN_UI_HTML = r"""<!doctype html>
       a.download = response.headers.get("content-disposition")?.match(/filename="?([^";]+)"?/)?.[1] || "invoices.csv";
       a.click();
       URL.revokeObjectURL(url);
+    }
+
+    async function decideRefund(refundNo, status) {
+      const label = status === "approved" ? "批准退款" : "驳回退款";
+      const prompt_ = status === "rejected"
+        ? `${label} ${refundNo}\n请填写驳回原因（会展示给用户）：`
+        : `${label} ${refundNo}\n备注（选填）：`;
+      const note = window.prompt(prompt_, "");
+      if (note === null) return;
+      if (status === "approved" && !window.confirm(`确认批准 ${refundNo}？\n订单将置为已退款、激活码作废，款项需你到支付宝商家后台原路退回。`)) return;
+      const response = await fetch(`/api/v1/admin/refunds/${refundNo}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({ status, note })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(payload.detail || payload.error || "操作失败"); return; }
+      alert(status === "approved" ? "已批准退款，请到支付宝商家后台完成退款" : "已驳回退款申请");
+      refresh();
     }
 
     async function issueInvoice(invoiceNo) {
@@ -1124,9 +1262,76 @@ def admin_db_rows(
             f'SELECT * FROM "{table}"{where_sql} ORDER BY rowid DESC LIMIT ? OFFSET ?',
             [*params, limit, offset],
         ).fetchall()
+        trials: dict[str, sqlite3.Row] = {}
+        subscriptions: dict[str, sqlite3.Row] = {}
+        legacy_licensed: set[str] = set()
+        event_emails: dict[str, str] = {}
+        if table == "order_events" and rows:
+            order_ids = [str(row["order_id"]) for row in rows]
+            placeholders = ",".join("?" * len(order_ids))
+            for order_row in connection.execute(
+                f"SELECT id, email FROM orders WHERE id IN ({placeholders})", order_ids
+            ):
+                event_emails[str(order_row["id"])] = str(order_row["email"])
+        if table == "users" and rows:
+            emails = [row["email"] for row in rows]
+            placeholders = ",".join("?" * len(emails))
+            for trial in connection.execute(
+                f"SELECT email, code, expires_at FROM trial_requests WHERE email IN ({placeholders}) ORDER BY created_at",
+                emails,
+            ):
+                trials[str(trial["email"]).lower()] = trial
+            for subscription in connection.execute(
+                f"""SELECT email, plan, expires_at FROM subscriptions
+                    WHERE email IN ({placeholders}) ORDER BY expires_at DESC""",
+                emails,
+            ):
+                subscriptions.setdefault(str(subscription["email"]).lower(), subscription)
+            for legacy in connection.execute(
+                f"""SELECT DISTINCT o.email AS email FROM orders o
+                    JOIN activations a ON a.order_no = o.order_no
+                    WHERE o.status = 'paid' AND o.plan IN ('single', 'dual')
+                      AND o.email IN ({placeholders})""",
+                emails,
+            ):
+                legacy_licensed.add(str(legacy["email"]).lower())
     finally:
         connection.close()
-    return {"table": table, "columns": columns, "rows": [dict(row) for row in rows], "total": total}
+    records = []
+    if table == "users":
+        columns.extend(["试用剩余天数", "授权剩余天数"])
+    if table == "order_events":
+        columns.append("邮箱")
+    for row in rows:
+        item = dict(row)
+        if table in ("orders", "subscriptions"):
+            item["plan"] = plan_label(str(row["plan"]))
+        if table == "order_events":
+            item["邮箱"] = event_emails.get(str(row["order_id"]), "")
+        if table == "users":
+            email = str(row["email"]).lower()
+            trial = trials.get(email)
+            if trial is None:
+                item["试用剩余天数"] = "未领取"
+            else:
+                days = trial_days_left(trial["expires_at"])
+                item["试用剩余天数"] = (
+                    f"{days} 天 · {trial['code']}" if days > 0 else f"已过期 · {trial['code']}"
+                )
+            subscription = subscriptions.get(email)
+            if email in legacy_licensed:
+                item["授权剩余天数"] = "永久"
+            elif subscription is None:
+                item["授权剩余天数"] = "未激活"
+            else:
+                days = trial_days_left(subscription["expires_at"])
+                label = plan_label(subscription["plan"])
+                item["授权剩余天数"] = (
+                    f"{days} 天 · {label} · 到期 {str(subscription['expires_at'])[:10]}"
+                    if days > 0 else f"已过期 · {label}"
+                )
+        records.append(item)
+    return {"table": table, "columns": columns, "rows": records, "total": total}
 
 
 @app.get("/manifest.json")
@@ -1149,7 +1354,7 @@ def manifest(request: Request) -> JSONResponse:
 @app.get("/download/{key}")
 def download_release(key: str) -> FileResponse:
     raw_key = compact(key, 200)
-    if not raw_key or "/" in raw_key or ".." in raw_key or not re.search(r"\.(zip|json)$", raw_key, re.I):
+    if not raw_key or "/" in raw_key or ".." in raw_key or not re.search(r"\.(zip|dmg|pkg|exe|msi|json)$", raw_key, re.I):
         raise HTTPException(status_code=400, detail="invalid download key")
     path = (RELEASE_DIR / "releases" / raw_key).resolve()
     if RELEASE_DIR not in path.parents or not path.is_file():
@@ -1157,6 +1362,7 @@ def download_release(key: str) -> FileResponse:
     return FileResponse(
         path,
         filename=raw_key,
+        media_type="application/octet-stream",
         headers={"Cache-Control": "no-store"},
     )
 
@@ -1412,7 +1618,7 @@ def pay_order(
     pay_url = ALIPAY_CLIENT.pay_url(
         order_no=order["order_no"],
         total_amount=f"{order['amount_cents'] / 100:.2f}",
-        subject=f"遂新脱敏 {PLANS.get(order['plan'], {}).get('label', order['plan'])} 授权",
+        subject=f"遂新脱敏 {plan_label(order['plan'])} 授权",
         notify_url=f"{base}/api/v1/payments/alipay/notify",
         return_url=f"{base}/api/v1/payments/alipay/return",
         wap=wap,
@@ -1435,7 +1641,7 @@ def repurchase_check(payload: RepurchaseRequest, authorization: str = Header(def
         ).fetchall()
     finally:
         connection.close()
-    plans = [{"plan": row["plan"], "label": PLANS.get(row["plan"], {}).get("label", row["plan"]), "count": row["total"]} for row in rows]
+    plans = [{"plan": row["plan"], "label": plan_label(row["plan"]), "count": row["total"]} for row in rows]
     return {"has_paid": bool(plans), "plans": plans}
 
 
@@ -1471,7 +1677,7 @@ def create_order_qr(
     qr_target = ALIPAY_CLIENT.pay_url(
         order_no=order["order_no"],
         total_amount=f"{order['amount_cents'] / 100:.2f}",
-        subject=f"遂新脱敏 {PLANS.get(order['plan'], {}).get('label', order['plan'])} 授权",
+        subject=f"遂新脱敏 {plan_label(order['plan'])} 授权",
         notify_url=f"{base}/api/v1/payments/alipay/notify",
         return_url=f"{base}/api/v1/payments/alipay/return",
         wap=True,
@@ -1510,7 +1716,9 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
                     (timestamp, machine, trial["id"]),
                 )
             return {"ok": True, "order_no": trial["code"], "devices_used": 1, "devices_limit": 1, "trial": True}
-        limit = PLANS.get(order["plan"], {}).get("devices", 1)
+        if has_pending_refund(connection, order["order_no"]):
+            return {"ok": False, "error": "该订单正在退款审核中，请等待审核结果后再激活"}
+        limit = plan_meta(order["plan"]).get("devices", 1)
         machines = {
             row["machine_id"]
             for row in connection.execute("SELECT machine_id FROM activations WHERE order_no = ?", (order["order_no"],))
@@ -1572,10 +1780,21 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
         ).fetchone()["total"]
         if devices:
             raise HTTPException(status_code=400, detail="激活码已在设备上激活，不支持自助退款，请联系支持邮箱")
+        invoice = connection.execute(
+            "SELECT 1 FROM invoices WHERE order_no = ? AND status = 'issued'", (order_no,)
+        ).fetchone()
+        if invoice is not None:
+            raise HTTPException(status_code=400, detail="该订单已开具发票，请先联系支持邮箱处理发票后再申请退款")
         existing = connection.execute("SELECT * FROM refund_requests WHERE order_no = ?", (order_no,)).fetchone()
         if existing is not None:
-            return {"refund": public_refund(existing), "created": False}
-        paid_at = datetime.fromisoformat(str(order["paid_at"]).replace("Z", "+00:00"))
+            return {
+                "refund": public_refund(existing),
+                "created": False,
+                "auto_refunded": existing["status"] == "approved",
+                "message": existing["handled_note"] or "",
+            }
+        paid_at_raw = order["paid_at"] or order["created_at"]
+        paid_at = datetime.fromisoformat(str(paid_at_raw).replace("Z", "+00:00"))
         if (datetime.now(timezone.utc) - paid_at).days >= REFUND_WINDOW_DAYS:
             raise HTTPException(status_code=400, detail=f"已超过 {REFUND_WINDOW_DAYS} 天退款申请期，请联系支持邮箱")
         timestamp = now_iso()
@@ -1593,9 +1812,50 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
                 (str(uuid.uuid4()), order["id"], refund_no, timestamp),
             )
         refund = connection.execute("SELECT * FROM refund_requests WHERE refund_no = ?", (refund_no,)).fetchone()
+        auto_refunded, message = auto_refund(connection, order, refund)
+        refund = connection.execute("SELECT * FROM refund_requests WHERE refund_no = ?", (refund_no,)).fetchone()
     finally:
         connection.close()
-    return {"refund": public_refund(refund), "created": True}
+    return {"refund": public_refund(refund), "created": True, "auto_refunded": auto_refunded, "message": message}
+
+
+def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqlite3.Row) -> tuple[bool, str]:
+    """7 天内且未激活的订单走支付宝原路自动退款；失败则保留 pending 转人工"""
+    if ALIPAY_CLIENT is None:
+        return False, "支付宝未配置，已转人工审核"
+    if order["payment_provider"] != "alipay" or not order["payment_ref"]:
+        return False, "缺少支付宝交易信息，已转人工审核"
+    try:
+        body = ALIPAY_CLIENT.refund(
+            order_no=order["order_no"],
+            amount=f"{order['amount_cents'] / 100:.2f}",
+            refund_no=refund["refund_no"],
+            reason=refund["reason"] or "",
+        )
+    except AlipayError as exc:
+        LOGGER.warning("自动退款失败 %s：%s (%s)", refund["refund_no"], exc, exc.code)
+        return False, f"自动退款失败，已转人工审核（{exc}）"
+    except Exception as exc:
+        LOGGER.warning("自动退款异常 %s：%s", refund["refund_no"], exc)
+        return False, "自动退款异常，已转人工审核"
+    if str(body.get("fund_change", "")).upper() != "Y":
+        LOGGER.warning("自动退款未产生资金变动 %s：%s", refund["refund_no"], body.get("msg"))
+        return False, "支付宝未确认退款，已转人工审核"
+    timestamp = now_iso()
+    with connection:
+        connection.execute(
+            "UPDATE refund_requests SET status = 'approved', handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
+            (timestamp, "系统自动原路退款", timestamp, refund["id"]),
+        )
+        connection.execute(
+            "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
+            (timestamp, order["id"]),
+        )
+        connection.execute(
+            "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refunded', ?, ?)",
+            (str(uuid.uuid4()), order["id"], refund["refund_no"], timestamp),
+        )
+    return True, "已通过支付宝原路退款"
 
 
 @app.post("/api/v1/admin/refunds/{refund_no}")
@@ -1616,6 +1876,15 @@ def decide_refund(
         if refund["status"] != "pending":
             raise HTTPException(status_code=409, detail="该退款申请已处理，不可重复操作")
         order = connection.execute("SELECT * FROM orders WHERE id = ?", (refund["order_id"],)).fetchone()
+        if payload.status == "approved" and order is not None:
+            used = connection.execute(
+                "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order["order_no"],)
+            ).fetchone()["total"]
+            if used:
+                raise HTTPException(
+                    status_code=409,
+                    detail="该订单已激活设备，不能批准退款；如需拒绝请填写原因后驳回",
+                )
         with connection:
             connection.execute(
                 "UPDATE refund_requests SET status = ?, handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
@@ -1665,14 +1934,18 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
                         (timestamp, machine, trial["id"]),
                     )
             return {"license": issue_trial_license(trial, machine)}
-        limit = PLANS.get(order["plan"], {}).get("devices", 1)
+        if has_pending_refund(connection, order["order_no"]):
+            raise HTTPException(status_code=409, detail="该订单正在退款审核中，请等待审核结果后再激活")
+        limit = plan_meta(order["plan"]).get("devices", 1)
         machines = {
             row["machine_id"]
             for row in connection.execute("SELECT machine_id FROM activations WHERE order_no = ?", (order["order_no"],))
         }
+        if machine not in machines and len(machines) >= limit:
+            raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
+        # 先签发再落库：签发失败（如私钥未配置）不应留下「已激活」记录
+        license_data = issue_license(order, machine, connection)
         if machine not in machines:
-            if len(machines) >= limit:
-                raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
             timestamp = now_iso()
             try:
                 with connection:
@@ -1695,7 +1968,7 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
                 raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
             except sqlite3.IntegrityError:
                 pass  # 并发下同一机器已写入，视为已激活
-        return {"license": issue_license(order, machine)}
+        return {"license": license_data}
     finally:
         connection.close()
 
@@ -1723,7 +1996,7 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
         ).fetchone()
         if bound is None:
             raise HTTPException(status_code=403, detail="许可证与设备不匹配")
-        return {"license": issue_license(order, machine)}
+        return {"license": issue_license(order, machine, connection)}
     finally:
         connection.close()
 
