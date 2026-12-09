@@ -17,7 +17,9 @@ export type Order = {
   last_activated_at?: string | null;
   refund_status?: "pending" | "approved" | "rejected" | null;
   refund_no?: string | null;
+  refund_reason?: string | null;
   refund_note?: string | null;
+  refund_created_at?: string | null;
 };
 
 export type Refund = {
@@ -32,9 +34,20 @@ export type Refund = {
   handled_at?: string;
 };
 
+export type LicenseSummary = {
+  activated: boolean;
+  plan_label: string;
+  expires_at?: string | null;
+  days_left?: number | null;
+  permanent: boolean;
+  expired: boolean;
+};
+
 export type CurrentUser = {
   email: string;
+  created_at?: string;
   last_login_at?: string;
+  license?: LicenseSummary | null;
 };
 
 export type Invoice = {
@@ -64,6 +77,20 @@ export type Trial = {
   issued_at?: string;
   days_left: number;
   message: string;
+};
+
+export type UserFeedback = {
+  feedback_no: string;
+  email: string;
+  category: "suggestion" | "bug" | "other";
+  category_label: string;
+  content: string;
+  contact?: string;
+  app_version?: string;
+  status: "new" | "handled";
+  admin_note?: string;
+  created_at: string;
+  handled_at?: string | null;
 };
 
 function authHeaders(): Record<string, string> {
@@ -201,6 +228,21 @@ export function checkRepurchase(email: string) {
     "/api/v1/orders/repurchase-check",
     { method: "POST", body: JSON.stringify({ email }) },
   );
+}
+
+export function submitUserFeedback(input: {
+  category: "suggestion" | "bug" | "other";
+  content: string;
+  contact?: string;
+}) {
+  return request<{ feedback: UserFeedback }>("/api/v1/user-feedback", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function fetchMyUserFeedback() {
+  return request<{ feedbacks: UserFeedback[] }>("/api/v1/user-feedback/mine");
 }
 
 export function requestRefund(input: { order_no: string; email: string; reason?: string }) {

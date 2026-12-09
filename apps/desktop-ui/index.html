@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>标书脱敏工作台 · 本地离线</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=1.0.14-cssgap">
-  <link rel="stylesheet" href="style.css?v=1.0.18-modal-scroll">
+  <link rel="stylesheet" href="style.css?v=1.0.18">
 </head>
 <body data-view="work">
   <div id="licenseOverlay" class="license-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
     <div class="license-card">
+      <button id="licenseClose" class="license-close hidden" type="button" aria-label="关闭">×</button>
       <div class="license-logo" aria-hidden="true">
         <img src="logo.png?v=1.0.14-cssgap" alt="">
       </div>
@@ -17,17 +18,10 @@
       <p class="hint">本地软件 · 激活码即身份 · 文档永不离开这台电脑</p>
       <div class="modal-body">
         <label class="field">
-          <span>本机机器码</span>
-          <div class="input-group">
-            <input id="machineCode" readonly placeholder="正在获取…">
-            <button id="copyMachine" class="btn ghost small" type="button">复制</button>
-          </div>
-        </label>
-        <label class="field">
           <span>激活码</span>
           <input id="licenseCode" placeholder="SX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
         </label>
-        <button id="activateBtn" class="btn primary wide">激活</button>
+        <button id="activateBtn" class="btn primary wide is-disabled" type="button" aria-disabled="true">激活</button>
         <div id="licenseMsg" class="alert error hidden"></div>
         <p class="hint">激活只需联网一次，之后可完全离线使用，断网不影响已激活功能；试用或授权到期后，购买或续费即可继续使用。</p>
       </div>
@@ -61,9 +55,17 @@
       </nav>
       <div class="sidebar-foot">
         <div id="licenseBadge" class="badge hidden" role="status" aria-live="polite"></div>
-        <button id="updateCheckBtn" class="sidebar-update" type="button" aria-label="检查更新" title="检查更新">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5"/><path d="M5 20h14"/></svg>
-        </button>
+        <div class="sidebar-actions">
+          <button id="licenseOpenBtn" class="sidebar-action" type="button" title="输入激活码">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h8m-3 0v3m-3-3v2"/></svg>
+            <span>激活</span>
+          </button>
+          <button id="updateCheckBtn" class="sidebar-action" type="button" title="检查更新">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5"/><path d="M5 20h14"/></svg>
+            <span>更新</span>
+            <span id="updateDot" class="update-dot hidden" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -433,7 +435,7 @@
       </div>
       <div class="modal-actions">
         <button id="updateClose" class="btn ghost">关闭</button>
-        <a id="updateDownload" class="btn primary hidden" href="#" target="_blank" rel="noopener noreferrer">打开下载页</a>
+        <button id="updateDownload" class="btn primary hidden" type="button">下载</button>
       </div>
     </div>
   </div>
@@ -464,7 +466,33 @@
     </div>
   </div>
 
+  <!-- 更新下载进度 -->
+  <div id="updateProgress" class="update-progress hidden" role="status" aria-live="polite">
+    <div class="update-progress-head">
+      <div class="update-progress-title">
+        <b id="updateProgressName" class="update-progress-name">新版本</b>
+        <small id="updateProgressState" class="update-progress-state">正在准备下载…</small>
+      </div>
+      <button id="updateProgressClose" class="update-progress-close hidden" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="updateProgressBar" class="update-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="updateProgressFill" class="update-progress-fill"></div>
+    </div>
+    <div class="update-progress-meta">
+      <span id="updateProgressPercent">0%</span>
+      <span id="updateProgressSize">—</span>
+      <span id="updateProgressSpeed"></span>
+    </div>
+    <div class="update-progress-actions">
+      <button id="updateProgressPause" class="btn ghost small" type="button">暂停</button>
+      <button id="updateProgressCancel" class="btn ghost small" type="button">取消</button>
+      <button id="updateProgressRetry" class="btn primary small hidden" type="button">重试</button>
+      <button id="updateProgressInstall" class="btn primary small hidden" type="button">安装</button>
+      <button id="updateProgressReveal" class="btn ghost small hidden" type="button">打开文件夹</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=1.0.24-v10"></script>
+  <script src="app.js?v=1.0.18"></script>
 </body>
 </html>

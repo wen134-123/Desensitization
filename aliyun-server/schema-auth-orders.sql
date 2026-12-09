@@ -163,3 +163,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_refund_requests_order
   ON refund_requests(order_no);
 CREATE INDEX IF NOT EXISTS idx_refund_requests_status
   ON refund_requests(status, created_at);
+
+CREATE TABLE IF NOT EXISTS user_feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  feedback_no TEXT NOT NULL UNIQUE,
+  user_id TEXT,
+  email TEXT NOT NULL COLLATE NOCASE,
+  category TEXT NOT NULL DEFAULT 'suggestion',
+  content TEXT NOT NULL,
+  contact TEXT,
+  app_version TEXT,
+  status TEXT NOT NULL DEFAULT 'new',
+  admin_note TEXT,
+  created_at TEXT NOT NULL,
+  handled_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_feedback_created
+  ON user_feedback(created_at);
+CREATE INDEX IF NOT EXISTS idx_user_feedback_status
+  ON user_feedback(status, created_at);

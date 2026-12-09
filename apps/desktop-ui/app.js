@@ -263,14 +263,14 @@
 
   function applyLicense(status) {
     if (!status) return;
-    var machine = $("machineCode");
-    if (machine) machine.value = status.machine_code || "";
+    syncActivateButton();
     var badge = $("licenseBadge");
     var overlay = $("licenseOverlay");
     var server = $("licenseServer");
     if (server && status.server_url && !server.value) server.value = status.server_url;
     if (status.valid) {
       hide(overlay);
+      hide($("licenseClose"));
       document.body.classList.remove("locked");
       if (badge) {
         var text;
@@ -287,6 +287,7 @@
       return;
     }
     show(overlay);
+    hide($("licenseClose"));
     document.body.classList.add("locked");
     if (badge) {
       badge.className = "badge badge-warn";
@@ -332,24 +333,36 @@
     }).finally(function () { setLoading(btn, false); });
   }
 
-  function copyMachineCode() {
-    var input = $("machineCode");
-    var value = (input && input.value) || "";
-    if (!value) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(value).then(function () { toast("机器码已复制"); });
-    } else {
-      var readonly = input.hasAttribute("readonly");
-      input.removeAttribute("readonly");
-      input.select();
-      try { document.execCommand("copy"); toast("机器码已复制"); } catch (e) { toast("复制失败", true); }
-      if (readonly) input.setAttribute("readonly", "readonly");
-    }
+  function syncActivateButton() {
+    var btn = $("activateBtn");
+    var input = $("licenseCode");
+    if (!btn || !input) return;
+    var blocked = !(input.value || "").trim();
+    btn.classList.toggle("is-disabled", blocked);
+    btn.setAttribute("aria-disabled", blocked ? "true" : "false");
+  }
+
+  function openLicensePanel() {
+    var overlay = $("licenseOverlay");
+    if (!overlay) return;
+    show(overlay);
+    show($("licenseClose"));
+    document.body.classList.remove("locked");
+    setAlert($("licenseMsg"), "");
+    var input = $("licenseCode");
+    if (input) { input.value = ""; input.focus(); }
+    syncActivateButton();
+  }
+
+  function closeLicensePanel() {
+    if (document.body.classList.contains("locked")) return;
+    hide($("licenseOverlay"));
+    setAlert($("licenseMsg"), "");
   }
 
   function confirmActivate() {
     var code = ($("licenseCode").value || "").trim();
-    if (!code) { setAlert($("licenseMsg"), "请输入激活码", "error"); return; }
+    if (!code) { toast("请先输入激活码", true); return; }
     var ok = window.confirm("激活后授权将绑定本机设备，激活即视为已使用，不支持退款。\n\n确认继续激活吗？");
     if (!ok) return;
     doActivate();
@@ -357,8 +370,16 @@
 
   function bindLicense() {
     $("activateBtn").addEventListener("click", confirmActivate);
-    $("copyMachine").addEventListener("click", copyMachineCode);
+    $("licenseCode").addEventListener("input", syncActivateButton);
     $("licenseCode").addEventListener("keydown", function (e) { if (e.key === "Enter") confirmActivate(); });
+    var openBtn = $("licenseOpenBtn");
+    if (openBtn) openBtn.addEventListener("click", openLicensePanel);
+    var closeBtn = $("licenseClose");
+    if (closeBtn) closeBtn.addEventListener("click", closeLicensePanel);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeLicensePanel();
+    });
+    syncActivateButton();
   }
 
   function checkHealth() {
@@ -1280,12 +1301,239 @@
     if (btn) show(btn);
   }
 
+  function setUpdateDot(visible) {
+    var dot = $("updateDot");
+    if (!dot) return;
+    if (visible) show(dot); else hide(dot);
+  }
+
+  function checkUpdateHint() {
+    fetch("/api/app/update/check").then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      if (data && data.update_available) setUpdateDot(true);
+    }).catch(function () {});
+  }
+
+  var updateDownloadTaskId = null;
+  var updateDownloadTimer = null;
+  var UPDATE_DOWNLOAD_POLL_MS = 700;
+
+  function clearUpdateDownloadTimer() {
+    if (updateDownloadTimer) {
+      clearTimeout(updateDownloadTimer);
+      updateDownloadTimer = null;
+    }
+  }
+
+  function scheduleUpdateDownloadPoll() {
+    clearUpdateDownloadTimer();
+    updateDownloadTimer = setTimeout(function () {
+      updateDownloadTimer = null;
+      refreshUpdateDownload();
+    }, UPDATE_DOWNLOAD_POLL_MS);
+  }
+
+  function isUpdateDownloadTerminal(status) {
+    return status === "completed" || status === "cancelled" || status === "error";
+  }
+
+  function startUpdateDownload() {
+    closeUpdateModal();
+    var card = $("updateProgress");
+    if (!card) return;
+    clearUpdateDownloadTimer();
+    updateDownloadTaskId = null;
+    show(card);
+    $("updateProgressName").textContent = "新版本";
+    $("updateProgressState").textContent = "正在准备下载…";
+    $("updateProgressFill").style.width = "0%";
+    $("updateProgressBar").setAttribute("aria-valuenow", "0");
+    $("updateProgressPercent").textContent = "0%";
+    $("updateProgressSize").textContent = "—";
+    $("updateProgressSpeed").textContent = "";
+    $("updateProgressPause").textContent = "暂停";
+    hide($("updateProgressPause"));
+    hide($("updateProgressCancel"));
+    hide($("updateProgressRetry"));
+    hide($("updateProgressClose"));
+    hide($("updateProgressInstall"));
+    hide($("updateProgressReveal"));
+    fetch("/api/app/update/download", { method: "POST" }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "下载任务创建失败");
+        return data;
+      });
+    }).then(function (task) {
+      updateDownloadTaskId = task.task_id;
+      renderUpdateDownload(task);
+      if (!isUpdateDownloadTerminal(task.status)) scheduleUpdateDownloadPoll();
+    }).catch(function (err) {
+      $("updateProgressState").textContent = err.message || "下载任务创建失败，请重试";
+      hide($("updateProgressPause"));
+      hide($("updateProgressCancel"));
+      show($("updateProgressRetry"));
+      show($("updateProgressClose"));
+    });
+  }
+
+  function refreshUpdateDownload() {
+    var taskId = updateDownloadTaskId;
+    if (!taskId) return;
+    fetch("/api/app/update/download/" + encodeURIComponent(taskId)).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "下载状态获取失败");
+        return data;
+      });
+    }).then(function (task) {
+      if (updateDownloadTaskId !== taskId) return;
+      renderUpdateDownload(task);
+      if (!isUpdateDownloadTerminal(task.status)) scheduleUpdateDownloadPoll();
+    }).catch(function (err) {
+      if (updateDownloadTaskId !== taskId) return;
+      clearUpdateDownloadTimer();
+      $("updateProgressState").textContent = err.message || "下载状态获取失败，请重试";
+      hide($("updateProgressPause"));
+      hide($("updateProgressCancel"));
+      show($("updateProgressRetry"));
+      show($("updateProgressClose"));
+    });
+  }
+
+  function renderUpdateDownload(task) {
+    if (!task) return;
+    var status = task.status;
+    var percent = typeof task.percent === "number" ? task.percent : 0;
+    if (!(percent > 0)) percent = 0;
+    if (percent > 100) percent = 100;
+
+    if (task.filename) $("updateProgressName").textContent = task.filename;
+    else if (task.version) $("updateProgressName").textContent = "新版本 " + task.version;
+
+    var stateText = "正在下载…";
+    if (status === "paused") stateText = "已暂停";
+    else if (status === "completed") {
+      stateText = task.auto_installed ? "下载完成，已自动打开安装包" : "下载完成，已保存到 " + (task.path || "");
+      if (task.install_error) stateText += "（自动打开失败，请点击安装）";
+    }
+    else if (status === "cancelled") stateText = "已取消";
+    else if (status === "error") stateText = task.error || "下载失败";
+    $("updateProgressState").textContent = stateText;
+
+    $("updateProgressFill").style.width = percent + "%";
+    $("updateProgressBar").setAttribute("aria-valuenow", String(Math.round(percent)));
+    $("updateProgressPercent").textContent = Math.round(percent) + "%";
+
+    var total = task.total_bytes || 0;
+    var downloaded = task.downloaded_bytes || 0;
+    if (total > 0) $("updateProgressSize").textContent = formatSize(downloaded) + " / " + formatSize(total);
+    else $("updateProgressSize").textContent = downloaded > 0 ? formatSize(downloaded) : "—";
+
+    if (status === "downloading" && task.speed_bps > 0) {
+      $("updateProgressSpeed").textContent = formatSize(task.speed_bps) + "/s";
+    } else {
+      $("updateProgressSpeed").textContent = "";
+    }
+
+    if (status === "downloading" || status === "paused") {
+      show($("updateProgressPause"));
+      show($("updateProgressCancel"));
+      $("updateProgressPause").textContent = status === "downloading" ? "暂停" : "继续";
+    } else {
+      hide($("updateProgressPause"));
+      hide($("updateProgressCancel"));
+    }
+    if (status === "error") show($("updateProgressRetry")); else hide($("updateProgressRetry"));
+    if (status === "completed") {
+      show($("updateProgressInstall"));
+      show($("updateProgressReveal"));
+    } else {
+      hide($("updateProgressInstall"));
+      hide($("updateProgressReveal"));
+    }
+    if (isUpdateDownloadTerminal(status)) show($("updateProgressClose")); else hide($("updateProgressClose"));
+  }
+
+  function toggleUpdateDownloadPause() {
+    var taskId = updateDownloadTaskId;
+    if (!taskId) return;
+    var action = $("updateProgressPause").textContent === "继续" ? "resume" : "pause";
+    $("updateProgressPause").disabled = true;
+    fetch("/api/app/update/download/" + encodeURIComponent(taskId) + "/" + action, { method: "POST" }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "操作失败");
+        return data;
+      });
+    }).then(function (task) {
+      if (updateDownloadTaskId !== taskId) return;
+      renderUpdateDownload(task);
+      refreshUpdateDownload();
+    }).catch(function (err) {
+      toast(err.message, true);
+    }).finally(function () {
+      $("updateProgressPause").disabled = false;
+    });
+  }
+
+  function cancelUpdateDownload() {
+    var taskId = updateDownloadTaskId;
+    if (!taskId) { hide($("updateProgress")); return; }
+    fetch("/api/app/update/download/" + encodeURIComponent(taskId) + "/cancel", { method: "POST" }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "取消失败");
+        return data;
+      });
+    }).then(function () {
+      if (updateDownloadTaskId === taskId) refreshUpdateDownload();
+    }).catch(function (err) {
+      toast(err.message, true);
+    });
+  }
+
+  function retryUpdateDownload() {
+    hide($("updateProgress"));
+    startUpdateDownload();
+  }
+
+  function installUpdatePackage() {
+    var taskId = updateDownloadTaskId;
+    if (!taskId) return;
+    fetch("/api/app/update/download/" + encodeURIComponent(taskId) + "/install", { method: "POST" }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "打开安装包失败");
+        return data;
+      });
+    }).then(function () {
+      toast("已打开安装包");
+    }).catch(function (err) {
+      toast(err.message, true);
+    });
+  }
+
+  function revealUpdateFolder() {
+    var taskId = updateDownloadTaskId;
+    if (!taskId) return;
+    fetch("/api/app/update/download/" + encodeURIComponent(taskId) + "/reveal", { method: "POST" }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || "打开文件夹失败");
+        return data;
+      });
+    }).catch(function (err) {
+      toast(err.message, true);
+    });
+  }
+
+  function closeUpdateProgress() {
+    clearUpdateDownloadTimer();
+    hide($("updateProgress"));
+    updateDownloadTaskId = null;
+  }
+
   function openUpdateModal() {
     show($("updateModal"));
     setAlert($("updateError"), "", "error");
     $("updateDetails").classList.add("hidden");
-    $("updateDownload").classList.add("hidden");
-    $("updateDownload").removeAttribute("href");
+    hide($("updateDownload"));
     $("updateStatus").textContent = "正在检查更新…";
     fetch("/api/app/update/check").then(function (res) {
       return res.json().then(function (data) {
@@ -1294,15 +1542,16 @@
       });
     }).then(function (data) {
       if (data.update_available) {
+        setUpdateDot(true);
         $("updateStatus").textContent = "发现新版本 " + data.latest_version;
         $("updateDetails").innerHTML =
           "<h4>版本 " + data.latest_version + "</h4>" +
           (data.notes ? "<p>" + data.notes + "</p>" : "") +
           (data.published_at ? "<small>发布时间：" + data.published_at + "</small>" : "");
         $("updateDetails").classList.remove("hidden");
-        $("updateDownload").href = data.download_url;
-        $("updateDownload").classList.remove("hidden");
+        show($("updateDownload"));
       } else {
+        setUpdateDot(false);
         $("updateStatus").textContent = "当前已是最新版本 " + data.current_version;
       }
     }).catch(function (err) {
@@ -1654,6 +1903,13 @@
     });
     $("updateCheckBtn").addEventListener("click", openUpdateModal);
     $("updateClose").addEventListener("click", closeUpdateModal);
+    $("updateDownload").addEventListener("click", startUpdateDownload);
+    $("updateProgressPause").addEventListener("click", toggleUpdateDownloadPause);
+    $("updateProgressCancel").addEventListener("click", cancelUpdateDownload);
+    $("updateProgressRetry").addEventListener("click", retryUpdateDownload);
+    $("updateProgressInstall").addEventListener("click", installUpdatePackage);
+    $("updateProgressReveal").addEventListener("click", revealUpdateFolder);
+    $("updateProgressClose").addEventListener("click", closeUpdateProgress);
     $("searchBox").addEventListener("input", function () {
       var q = this.value.trim().toLowerCase();
       qsa("#findingsList .finding").forEach(function (row) {
@@ -1827,6 +2083,7 @@
       $("smartHint").textContent = this.checked ? "补充词库外的人名/公司" : "仅使用规则与词库";
     });
     checkHealth(); checkLicense();
+    setTimeout(checkUpdateHint, 1500);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

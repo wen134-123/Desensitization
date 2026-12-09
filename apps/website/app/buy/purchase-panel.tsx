@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
+import { DisabledButton } from "@/components/disabled-button";
 import { checkRepurchase, createOrder, createPayment, createQrPayment, lookupOrder, type Order } from "@/lib/api";
 import { deviceOptions, durations, parsePlanKey, planKey, type DeviceType, type DurationKey } from "@/lib/plans";
 
@@ -124,7 +125,9 @@ export function PurchasePanel() {
       setQrCode("");
       setQrError("");
       setTone(result.reused ? "info" : "ok");
-      setStatus(result.email_sent ? "确认邮件已发送；请保存订单号。" : result.warning || "订单已创建；请保存订单号。");
+      setStatus(result.reused
+        ? "该邮箱 24 小时内已有未支付订单，已为你继续使用，请直接完成支付。"
+        : (result.warning || "订单已创建（待支付）；完成支付后，激活码会显示在本页并发送到邮箱。"));
     } catch (submitError) {
       setIsError(true);
       setTone("error");
@@ -252,9 +255,14 @@ export function PurchasePanel() {
                 <span>我已阅读并同意 <Link href="/terms">用户协议</Link> 与 <Link href="/privacy">隐私政策</Link>。</span>
               </label>
               <div className="buy-submit">
-                <button className="btn btn-accent" type="submit" disabled={busy || !emailValid || !agree}>
+                <DisabledButton
+                  className="btn btn-accent"
+                  type="submit"
+                  disabled={busy || !emailValid || !agree}
+                  disabledReason={busy ? "正在提交，请稍候" : !emailValid ? "请先填写有效的接收邮箱" : "请先阅读并同意用户协议与隐私政策"}
+                >
                   {busy ? "提交中…" : repurchase ? `确认再买一份 · ¥${selected.price}` : `提交订单 · ¥${selected.price}`}
-                </button>
+                </DisabledButton>
                 <span className="buy-summary-line">{selected.title} · 订阅期内免费更新</span>
               </div>
               <p className="buy-status" style={{ color: isError ? "#b91c1c" : undefined }}>{status}</p>
@@ -269,8 +277,8 @@ export function PurchasePanel() {
                 <span className="order-email">{order.email}</span>
                 <span className="order-amount">{(order.amount_cents / 100).toFixed(2)} {order.currency}</span>
                 {order.status === "paid"
-                  ? <em className="order-status status-ok">已支付</em>
-                  : <em className="order-status status-wait">未支付</em>}
+                  ? <em className="order-status status-done">已支付</em>
+                  : <em className="order-status status-pending">待支付</em>}
               </article>
             </div>
             {order.status === "paid" && order.activation_code && (              <div className="legal-summary">
@@ -285,10 +293,24 @@ export function PurchasePanel() {
                   <b>请用支付宝 App 扫码支付</b>
                   <p>应付 ¥{(order.amount_cents / 100).toFixed(2)} · 支付成功后本页会自动更新</p>
                   <div className="pay-qr-actions">
-                    <button className="btn btn-ghost" type="button" onClick={() => void loadQr(order)} disabled={qrBusy}>
+                    <DisabledButton
+                      className="btn btn-ghost"
+                      type="button"
+                      onClick={() => void loadQr(order)}
+                      disabled={qrBusy}
+                      disabledReason="正在刷新二维码，请稍候"
+                    >
                       {qrBusy ? "刷新中…" : "刷新二维码"}
-                    </button>
-                    <button className="btn btn-accent" type="button" onClick={refresh} disabled={payBusy}>我已支付，立即查询</button>
+                    </DisabledButton>
+                    <DisabledButton
+                      className="btn btn-accent"
+                      type="button"
+                      onClick={refresh}
+                      disabled={payBusy}
+                      disabledReason="正在查询支付状态，请稍候"
+                    >
+                      我已支付，立即查询
+                    </DisabledButton>
                   </div>
                   <p className="pay-qr-tip">
                     扫码后用手机支付宝完成付款。扫不了？<button className="link-btn" type="button" onClick={pay}>改用网页收银台支付</button>
@@ -300,10 +322,24 @@ export function PurchasePanel() {
               <>
                 {qrError && !isMobile && <p className="buy-status" style={{ color: "#b91c1c" }}>{qrError}</p>}
                 <div className="buy-submit">
-                  <button className="btn btn-accent" type="button" onClick={pay} disabled={payBusy}>
+                  <DisabledButton
+                    className="btn btn-accent"
+                    type="button"
+                    onClick={pay}
+                    disabled={payBusy}
+                    disabledReason="正在发起支付，请稍候"
+                  >
                     {payBusy ? "处理中…" : `去支付宝支付 · ¥${(order.amount_cents / 100).toFixed(2)}`}
-                  </button>
-                  <button className="btn btn-ghost" type="button" onClick={refresh} disabled={payBusy}>刷新支付状态</button>
+                  </DisabledButton>
+                  <DisabledButton
+                    className="btn btn-ghost"
+                    type="button"
+                    onClick={refresh}
+                    disabled={payBusy}
+                    disabledReason="正在查询支付状态，请稍候"
+                  >
+                    刷新支付状态
+                  </DisabledButton>
                 </div>
               </>
             )}

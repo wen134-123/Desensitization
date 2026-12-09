@@ -63,6 +63,7 @@ VALID_DOMAINS = {
 VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
 VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
+USER_FEEDBACK_CATEGORY_LABELS = {"suggestion": "功能建议", "bug": "问题反馈", "other": "其他"}
 # 订阅制套餐：单/双设备 × 4 档时长；amount_cents 为占位测试价（单位：分）
 PLANS = {
     "single_1m": {"label": "单设备 · 1个月", "amount_cents": 1, "devices": 1, "days": 30},
@@ -402,14 +403,16 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
         "SELECT MAX(created_at) AS last_at FROM activations WHERE order_no = ?", (order_no,)
     ).fetchone()["last_at"]
     refund = connection.execute(
-        "SELECT status, refund_no, handled_note FROM refund_requests WHERE order_no = ?", (order_no,)
+        "SELECT status, refund_no, reason, handled_note, created_at FROM refund_requests WHERE order_no = ?", (order_no,)
     ).fetchone()
     return {
         "activated_devices": devices,
         "last_activated_at": last_activation,
         "refund_status": refund["status"] if refund else None,
         "refund_no": refund["refund_no"] if refund else None,
+        "refund_reason": refund["reason"] if refund else None,
         "refund_note": refund["handled_note"] if refund else None,
+        "refund_created_at": refund["created_at"] if refund else None,
     }
 
 
@@ -469,6 +472,22 @@ def public_trial(trial: sqlite3.Row) -> dict[str, Any]:
             if trial["status"] == "issued"
             else "试用资格已登记；激活服务上线后会自动发放激活码。"
         ),
+    }
+
+
+def public_user_feedback(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "feedback_no": row["feedback_no"],
+        "email": row["email"],
+        "category": row["category"],
+        "category_label": USER_FEEDBACK_CATEGORY_LABELS.get(row["category"], row["category"]),
+        "content": row["content"],
+        "contact": row["contact"] or "",
+        "app_version": row["app_version"] or "",
+        "status": row["status"],
+        "admin_note": row["admin_note"] or "",
+        "created_at": row["created_at"],
+        "handled_at": row["handled_at"],
     }
 
 
@@ -620,6 +639,18 @@ class InvoiceRequest(BaseModel):
     agree: bool = False
 
 
+class UserFeedbackRequest(BaseModel):
+    category: Literal["suggestion", "bug", "other"] = "suggestion"
+    content: str = Field(min_length=5, max_length=2000)
+    contact: str = Field(default="", max_length=100)
+    app_version: str = Field(default="", max_length=40)
+
+
+class AdminUserFeedbackRequest(BaseModel):
+    status: Literal["new", "handled"] = "handled"
+    admin_note: str = Field(default="", max_length=500)
+
+
 class AdminInvoiceRequest(BaseModel):
     status: Literal["pending", "issued", "rejected"]
     invoice_number: str = Field(default="", max_length=80)
@@ -659,9 +690,10 @@ ADMIN_TABLES = {
     "subscriptions": "订阅授权",
     "activations": "激活记录",
     "trial_requests": "试用资格",
-    "feedback_submissions": "反馈提交",
-    "feedback_records": "反馈记录",
-    "feedback_submission_privacy": "反馈隐私设置",
+    "feedback_submissions": "识别反馈提交",
+    "feedback_records": "识别反馈记录",
+    "feedback_submission_privacy": "识别反馈隐私",
+    "user_feedback": "用户反馈",
 }
 
 
@@ -719,6 +751,12 @@ ADMIN_COLUMN_LABELS = {
     },
     "feedback_submission_privacy": {
         "submission_id": "提交 ID", "context_mode": "隐私模式", "created_at": "创建时间",
+    },
+    "user_feedback": {
+        "id": "记录 ID", "feedback_no": "反馈编号", "user_id": "用户 ID", "email": "邮箱",
+        "category": "类型", "content": "反馈内容", "contact": "联系方式",
+        "app_version": "客户端版本", "status": "状态", "admin_note": "处理备注",
+        "created_at": "提交时间", "handled_at": "处理时间",
     },
 }
 
@@ -834,6 +872,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
       refresh();
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
     function renderRows(data) {
       const columns = data.columns || [];
       const rows = data.rows || [];
@@ -842,13 +884,22 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const labels = COLUMN_LABELS[data.table] || {};
       const isInvoice = data.table === "invoices";
       const isRefund = data.table === "refund_requests";
-      const actionHead = isInvoice || isRefund ? "<th>操作</th>" : "";
+      const isFeedback = data.table === "user_feedback";
+      const feedbackCategories = { suggestion: "功能建议", bug: "问题反馈", other: "其他" };
+      const cellValue = (row, column) => {
+        if (isFeedback && column === "status") return row[column] === "handled" ? "已处理" : "待处理";
+        if (isFeedback && column === "category") return feedbackCategories[row[column]] || row[column];
+        return row[column];
+      };
+      const actionHead = isInvoice || isRefund || isFeedback ? "<th>操作</th>" : "";
       const actionCell = (row) => isInvoice
         ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button>` : ""}</td>`
         : isRefund
           ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="decideRefund('${row.refund_no}','approved')">批准</button> <button class="secondary" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
-          : "";
-      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${row[c] ?? ""}</td>`).join("")}${actionCell(row)}</tr>`).join("")}</tbody></table>`;
+          : isFeedback
+            ? `<td>${row.status === "new" ? `<button class="secondary" onclick="handleFeedback('${row.feedback_no}')">标记已处理</button>` : ""}</td>`
+            : "";
+      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`).join("")}</tbody></table>`;
     }
 
     async function exportInvoices() {
@@ -886,6 +937,23 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) { alert(payload.detail || payload.error || "操作失败"); return; }
       alert(status === "approved" ? "已批准退款，请到支付宝商家后台完成退款" : "已驳回退款申请");
+      refresh();
+    }
+
+    async function handleFeedback(feedbackNo) {
+      const note = window.prompt(`标记 ${feedbackNo} 为已处理\n处理备注（选填）：`, "");
+      if (note === null) return;
+      const response = await fetch(`/api/v1/admin/user-feedback/${encodeURIComponent(feedbackNo)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({ status: "handled", admin_note: note })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(payload.error || payload.detail || "操作失败"); return; }
       refresh();
     }
 
@@ -1344,7 +1412,7 @@ def manifest(request: Request) -> JSONResponse:
     except (OSError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=500, detail="invalid manifest") from exc
     download_key = re.sub(r"[^0-9a-zA-Z._-]", "", compact(data.get("download_key"), 200))
-    if download_key and re.search(r"\.(zip|json)$", download_key, re.I):
+    if download_key and re.search(r"\.(zip|dmg|pkg|exe|msi|json)$", download_key, re.I):
         url = str(request.base_url).rstrip("/") + f"/download/{download_key}"
         data["download_url"] = url
         data["url"] = url
@@ -1476,11 +1544,53 @@ def current_user(authorization: str = Header(default="")) -> dict[str, Any]:
             "SELECT id, email, created_at, last_login_at FROM users WHERE id = ? AND email = ?",
             (session["user_id"], session["email"]),
         ).fetchone()
+        if user is None:
+            raise HTTPException(status_code=401, detail="登录状态无效")
+        license_info: dict[str, Any] = {
+            "activated": False,
+            "plan_label": "",
+            "expires_at": None,
+            "days_left": None,
+            "permanent": False,
+            "expired": False,
+        }
+        legacy = connection.execute(
+            """SELECT 1 FROM orders o JOIN activations a ON a.order_no = o.order_no
+               WHERE o.email = ? COLLATE NOCASE AND o.status = 'paid'
+                 AND o.plan IN ('single', 'dual') LIMIT 1""",
+            (user["email"],),
+        ).fetchone()
+        if legacy is not None:
+            license_info.update({
+                "activated": True, "plan_label": "买断版 · 永久", "permanent": True,
+            })
+        else:
+            subscription = connection.execute(
+                """SELECT plan, expires_at FROM subscriptions
+                   WHERE email = ? COLLATE NOCASE ORDER BY expires_at DESC LIMIT 1""",
+                (user["email"],),
+            ).fetchone()
+            if subscription is not None:
+                days = trial_days_left(subscription["expires_at"])
+                license_info.update({
+                    "activated": True,
+                    "plan_label": plan_label(subscription["plan"]),
+                    "expires_at": subscription["expires_at"],
+                    "days_left": days,
+                    "permanent": False,
+                    "expired": days <= 0,
+                })
     finally:
         connection.close()
-    if user is None:
-        raise HTTPException(status_code=401, detail="登录状态无效")
-    return {"user": {"id": user["id"], "email": user["email"], "created_at": user["created_at"], "last_login_at": user["last_login_at"]}}
+    return {
+        "user": {
+            "id": user["id"],
+            "email": user["email"],
+            "created_at": user["created_at"],
+            "last_login_at": user["last_login_at"],
+            "license": license_info,
+        }
+    }
 
 
 @app.post("/api/v1/auth/logout")
@@ -2109,6 +2219,76 @@ def request_trial(authorization: str = Header(default="")) -> dict[str, Any]:
     return {"trial": public_trial(trial), "created": existing is None}
 
 
+@app.post("/api/v1/user-feedback")
+def submit_user_feedback(
+    payload: UserFeedbackRequest,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="请先登录")
+    content = payload.content.strip()
+    if len(content) < 5:
+        raise HTTPException(status_code=400, detail="反馈内容至少 5 个字")
+    feedback_no = f"FB-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        with connection:
+            connection.execute(
+                """INSERT INTO user_feedback
+                   (feedback_no, user_id, email, category, content, contact, app_version, status, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?)""",
+                (feedback_no, session["user_id"], session["email"], payload.category, content,
+                 compact(payload.contact, 100) or None, compact(payload.app_version, 40) or None, timestamp),
+            )
+        row = connection.execute("SELECT * FROM user_feedback WHERE feedback_no = ?", (feedback_no,)).fetchone()
+    finally:
+        connection.close()
+    return {"feedback": public_user_feedback(row)}
+
+
+@app.get("/api/v1/user-feedback/mine")
+def my_user_feedback(authorization: str = Header(default="")) -> dict[str, Any]:
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="请先登录")
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            """SELECT * FROM user_feedback
+               WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 20""",
+            (session["user_id"], session["email"]),
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"feedbacks": [public_user_feedback(row) for row in rows]}
+
+
+@app.post("/api/v1/admin/user-feedback/{feedback_no}")
+def handle_user_feedback(
+    feedback_no: str,
+    payload: AdminUserFeedbackRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    normalized = compact(feedback_no, 40)
+    if not normalized:
+        raise HTTPException(status_code=400, detail="invalid feedback number")
+    handled_at = now_iso() if payload.status == "handled" else None
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "UPDATE user_feedback SET status = ?, admin_note = ?, handled_at = ? WHERE feedback_no = ?",
+                (payload.status, compact(payload.admin_note, 500) or None, handled_at, normalized),
+            )
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="feedback not found")
+    finally:
+        connection.close()
+    return {"accepted": True, "feedback_no": normalized, "status": payload.status}
+
+
 @app.post("/api/v1/invoices")
 async def request_invoice(payload: InvoiceRequest, authorization: str = Header(default="")) -> dict[str, Any]:
     session = read_session(authorization)
@@ -2133,6 +2313,8 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
             raise HTTPException(status_code=404, detail="未找到匹配订单")
         if order["status"] != "paid":
             raise HTTPException(status_code=400, detail="仅已支付订单可申请开票")
+        if connection.execute("SELECT 1 FROM activations WHERE order_no = ? LIMIT 1", (order_no,)).fetchone() is None:
+            raise HTTPException(status_code=400, detail="激活码未使用（下载客户端后可激活使用），不支持开票")
         if connection.execute("SELECT id FROM invoices WHERE order_no = ?", (order_no,)).fetchone():
             raise HTTPException(status_code=409, detail="该订单已提交开票申请")
         with connection:

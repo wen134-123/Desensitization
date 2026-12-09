@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { DisabledButton } from "@/components/disabled-button";
 import { requestCode, verifyCode, setSessionToken } from "@/lib/api";
 
 export function AuthModal({
@@ -117,13 +118,25 @@ export function AuthModal({
           </label>
         )}
         {!showCode ? (
-          <button className="btn btn-accent wide" type="button" disabled={busy || !emailValid} onClick={sendCode}>
+          <DisabledButton
+            className="btn btn-accent wide"
+            type="button"
+            disabled={busy || !emailValid}
+            disabledReason={busy ? "正在发送，请稍候" : "请先填写有效的邮箱地址"}
+            onClick={sendCode}
+          >
             发送验证码
-          </button>
+          </DisabledButton>
         ) : (
-          <button className="btn btn-accent wide" type="button" disabled={busy || !codeValid} onClick={verify}>
+          <DisabledButton
+            className="btn btn-accent wide"
+            type="button"
+            disabled={busy || !codeValid}
+            disabledReason={busy ? "正在验证，请稍候" : "请输入 6 位邮箱验证码"}
+            onClick={verify}
+          >
             验证并登录
-          </button>
+          </DisabledButton>
         )}
         <p className="legal-updated" style={{ color: error ? "#b91c1c" : undefined }}>{status}</p>
         <p className="legal-updated">

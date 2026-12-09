@@ -20,6 +20,7 @@ import os
 import platform
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -42,7 +43,7 @@ import licensing
 import ner_filters
 import redactor
 
-APP_VERSION = "1.0.13"
+APP_VERSION = "1.0.18"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
@@ -182,6 +183,21 @@ def _update_config() -> tuple[dict, Path | None]:
 def _version_tuple(value: str) -> tuple[int, ...]:
     numbers = re.findall(r"\d+", str(value or ""))
     return tuple(int(number) for number in numbers) if numbers else (0,)
+
+
+def _plain_http_hosts() -> set[str]:
+    """放行内置授权服务器的 HTTP 地址；域名 HTTPS 就绪后无需改代码。"""
+    hosts = {"127.0.0.1", "::1", "localhost"}
+    server = licensing.bundled_server()
+    host = (urlsplit(server).hostname or "").lower() if server else ""
+    if host:
+        hosts.add(host)
+    return hosts
+
+
+def _secure_endpoint(url: str) -> bool:
+    parsed = urlsplit(url)
+    return parsed.scheme == "https" or (parsed.hostname or "").lower() in _plain_http_hosts()
 
 
 async def _save_upload(upload: UploadFile, dest: Path, allowed: set[str]) -> int:
@@ -820,8 +836,7 @@ async def upload_ner_feedback(req: NERFeedbackUploadRequest):
     if not upload_url:
         raise HTTPException(503, "云端反馈服务尚未配置")
     parsed = urlsplit(upload_url)
-    local_hosts = {"127.0.0.1", "::1", "localhost"}
-    if parsed.scheme != "https" and (parsed.hostname or "").lower() not in local_hosts:
+    if not _secure_endpoint(upload_url):
         raise HTTPException(400, "云端反馈地址必须使用 HTTPS")
     if len(req.records) > config["max_records"]:
         raise HTTPException(413, f"单次反馈不能超过 {config['max_records']} 条")
@@ -892,8 +907,7 @@ async def app_update_config():
     config, config_path = _update_config()
     manifest_url = str(config.get("manifest_url") or os.environ.get("REDACT_UPDATE_MANIFEST_URL") or "").strip()
     parsed = urlsplit(manifest_url)
-    local_hosts = {"127.0.0.1", "::1", "localhost"}
-    valid = bool(manifest_url) and (parsed.scheme == "https" or (parsed.hostname or "").lower() in local_hosts)
+    valid = bool(manifest_url) and _secure_endpoint(manifest_url)
     return {
         "configured": valid,
         "endpoint_host": parsed.hostname if valid else "",
@@ -906,11 +920,9 @@ async def app_update_config():
 async def app_update_check():
     raw_config, _ = _update_config()
     manifest_url = str(raw_config.get("manifest_url") or os.environ.get("REDACT_UPDATE_MANIFEST_URL") or "").strip()
-    parsed = urlsplit(manifest_url)
-    local_hosts = {"127.0.0.1", "::1", "localhost"}
     if not manifest_url:
         raise HTTPException(503, "更新服务尚未配置")
-    if parsed.scheme != "https" and (parsed.hostname or "").lower() not in local_hosts:
+    if not _secure_endpoint(manifest_url):
         raise HTTPException(400, "更新清单地址必须使用 HTTPS")
     timeout = max(3, min(30, int(raw_config.get("timeout_seconds") or 10)))
     try:
@@ -926,8 +938,7 @@ async def app_update_check():
     download_url = str(manifest.get("url") or manifest.get("download_url") or "")
     if not latest_version or not download_url:
         raise HTTPException(502, "更新清单缺少 version 或 url")
-    download_parsed = urlsplit(download_url)
-    if download_parsed.scheme != "https" and (download_parsed.hostname or "").lower() not in local_hosts:
+    if not _secure_endpoint(download_url):
         raise HTTPException(502, "更新下载地址必须使用 HTTPS")
     return {
         "current_version": APP_VERSION,
@@ -937,6 +948,491 @@ async def app_update_check():
         "published_at": str(manifest.get("published_at") or ""),
         "download_url": download_url,
     }
+
+
+# ---------------------------------------------------------------------
+# 客户端内置更新下载（后台线程 + 前端轮询进度）
+# ---------------------------------------------------------------------
+UPDATE_CHUNK_SIZE = 256 * 1024
+UPDATE_PACKAGE_SUFFIX = {".dmg", ".pkg", ".exe", ".msi", ".zip"}
+
+_update_tasks_lock = threading.Lock()
+_update_tasks: dict[str, dict] = {}
+
+
+def _update_updates_dir() -> Path:
+    """临时下载目录：用户数据目录下的 updates。"""
+    path = licensing.user_data_dir() / "updates"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _update_target_dir() -> Path:
+    """安装包最终落点：优先系统下载目录，否则回退到用户数据目录。"""
+    downloads = Path.home() / "Downloads"
+    if downloads.is_dir():
+        return downloads
+    fallback = licensing.user_data_dir() / "Downloads"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
+
+
+def _update_unique_path(directory: Path, filename: str) -> Path:
+    """目标文件重名时追加 -1、-2 等序号，绝不覆盖已有文件。"""
+    target = directory / filename
+    if not target.exists():
+        return target
+    stem = Path(filename).stem
+    suffix = Path(filename).suffix
+    index = 1
+    while True:
+        candidate = directory / f"{stem}-{index}{suffix}"
+        if not candidate.exists():
+            return candidate
+        index += 1
+
+
+def _update_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _open_update_package(path: Path) -> tuple[bool, str]:
+    """打开安装包：macOS 挂载 dmg/pkg，Windows 启动安装程序。"""
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", str(path)])
+        elif os.name == "nt":
+            os.startfile(str(path))  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["xdg-open", str(path)])
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)
+
+
+def _reveal_update_package(path: Path) -> tuple[bool, str]:
+    """在系统文件管理器中定位安装包。"""
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", str(path)])
+        elif os.name == "nt":
+            subprocess.Popen(["explorer", "/select,", str(path)])
+        else:
+            subprocess.Popen(["xdg-open", str(path.parent)])
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)
+
+
+def _update_percent(downloaded: int, total: int) -> float:
+    if total <= 0:
+        return 0.0
+    return round(min(100.0, downloaded / total * 100.0), 1)
+
+
+def _update_package_name(download_url: str) -> str:
+    """从下载地址提取并清洗安装包文件名，只允许常见安装包扩展名。"""
+    raw_name = Path(urlsplit(download_url).path).name
+    filename = re.sub(r"[^\w\u4e00-\u9fa5.-]+", "_", raw_name).strip("._")[:120]
+    if not filename or Path(filename).suffix.lower() not in UPDATE_PACKAGE_SUFFIX:
+        raise HTTPException(400, "更新安装包文件名不合法或格式不受支持")
+    return filename
+
+
+def _resolve_update_package() -> tuple[str, str, str, str, int]:
+    """读取配置与清单并校验，返回 (download_url, version, filename, sha256, size)。"""
+    raw_config, _ = _update_config()
+    manifest_url = str(raw_config.get("manifest_url") or os.environ.get("REDACT_UPDATE_MANIFEST_URL") or "").strip()
+    if not manifest_url:
+        raise HTTPException(503, "更新服务尚未配置")
+    if not _secure_endpoint(manifest_url):
+        raise HTTPException(400, "更新清单地址必须使用 HTTPS")
+    timeout = max(3, min(30, int(raw_config.get("timeout_seconds") or 10)))
+    try:
+        request = urllib.request.Request(manifest_url, headers={"User-Agent": f"BidRedact/{APP_VERSION}"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            manifest = json.loads(response.read(256 * 1024).decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(exc.code, f"更新服务返回错误：{exc.reason}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(502, f"无法读取更新信息：{exc}") from exc
+
+    latest_version = str(manifest.get("version") or "")
+    download_url = str(manifest.get("url") or manifest.get("download_url") or "")
+    if not latest_version or not download_url:
+        raise HTTPException(502, "更新清单缺少 version 或 url")
+    if not _secure_endpoint(download_url):
+        raise HTTPException(502, "更新下载地址必须使用 HTTPS")
+    if _version_tuple(latest_version) <= _version_tuple(APP_VERSION):
+        raise HTTPException(400, "当前已是最新版本，无需下载")
+    sha256 = str(manifest.get("sha256") or "").strip().lower()
+    if sha256 and not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise HTTPException(502, "更新清单中的 sha256 格式不正确")
+    try:
+        size = int(manifest.get("size") or 0)
+    except (TypeError, ValueError):
+        size = 0
+    # 只使用清单里的地址，忽略客户端传入的任何 URL（防 SSRF）
+    return download_url, latest_version, _update_package_name(download_url), sha256, max(0, size)
+
+
+def _update_task_json(task: dict) -> dict:
+    """输出给前端的任务快照；调用方必须已持有 _update_tasks_lock。"""
+    return {
+        "task_id": task["task_id"],
+        "status": task["status"],
+        "filename": task["filename"],
+        "version": task["version"],
+        "downloaded_bytes": int(task["downloaded_bytes"]),
+        "total_bytes": int(task["total_bytes"]),
+        "percent": round(float(task["percent"]), 1),
+        "speed_bps": int(task["speed_bps"]),
+        "path": task["path"] or "",
+        "error": task["error"] or "",
+        "auto_installed": bool(task.get("auto_installed")),
+        "install_error": task.get("install_error") or "",
+    }
+
+
+def _update_fail_task(task_id: str, message: str) -> None:
+    """下载失败：标记 error 并清理临时文件。"""
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None or task["status"] == "cancelled":
+            return
+        task["status"] = "error"
+        task["error"] = message
+        task["speed_bps"] = 0
+        part = Path(task["_part"])
+    try:
+        part.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _update_cancel_task(task_id: str) -> None:
+    """取消任务：标记 cancelled 并删除临时文件。"""
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            return
+        if task["status"] not in ("completed", "cancelled"):
+            task["status"] = "cancelled"
+            task["speed_bps"] = 0
+        part = Path(task["_part"])
+    try:
+        part.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _update_finalize_task(task_id: str) -> bool:
+    """下载完成：校验完整性后移动安装包到最终目录，返回是否成功。"""
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None or task["_cancel"].is_set():
+            return False
+        part = Path(task["_part"])
+        filename = task["filename"]
+        downloaded = int(task["downloaded_bytes"])
+        total = int(task["total_bytes"])
+        sha256 = str(task.get("_sha256") or "")
+        expected_size = int(task.get("_expected_size") or 0)
+    if total > 0 and downloaded < total:
+        _update_fail_task(task_id, "下载中断，安装包不完整，请重试")
+        return False
+    if expected_size > 0 and downloaded != expected_size:
+        _update_fail_task(task_id, "安装包大小校验失败，请重试")
+        return False
+    if sha256:
+        try:
+            actual = _update_sha256(part)
+        except OSError as exc:
+            _update_fail_task(task_id, f"安装包校验失败：{exc}")
+            return False
+        if actual != sha256:
+            _update_fail_task(task_id, "安装包校验失败，可能下载不完整，请重试")
+            return False
+    try:
+        target_dir = _update_target_dir()
+        target = _update_unique_path(target_dir, filename)
+        shutil.move(str(part), str(target))
+    except OSError as exc:
+        _update_fail_task(task_id, f"保存更新包失败：{exc}")
+        return False
+    opened, open_error = _open_update_package(target)
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            return False
+        task["status"] = "completed"
+        task["path"] = str(target)
+        task["speed_bps"] = 0
+        task["percent"] = _update_percent(downloaded, int(task["total_bytes"]))
+        task["auto_installed"] = opened
+        task["install_error"] = open_error
+    return True
+
+
+def _update_download_stream(task_id: str) -> str:
+    """执行一次下载连接（可能带 HTTP Range 续传），返回 done/paused/cancelled/error。"""
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            return "cancelled"
+        offset = int(task["downloaded_bytes"])
+        url = task["_url"]
+        part = Path(task["_part"])
+    headers = {"User-Agent": f"BidRedact/{APP_VERSION}"}
+    if offset > 0:
+        # 续传：从已下载字节数开始
+        headers["Range"] = f"bytes={offset}-"
+    try:
+        request = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            status = int(getattr(response, "status", 0) or 0)
+            if offset > 0 and status == 200:
+                # 服务器不支持 Range，清空临时文件从头写
+                offset = 0
+                with _update_tasks_lock:
+                    task = _update_tasks.get(task_id)
+                    if task is None:
+                        return "cancelled"
+                    task["downloaded_bytes"] = 0
+                    task["total_bytes"] = 0
+                    task["percent"] = 0.0
+                mode = "wb"
+            else:
+                mode = "ab" if offset > 0 else "wb"
+            length = response.headers.get("Content-Length") or ""
+            # 总大小优先取 Content-Length + offset，拿不到就保持 0
+            total = (int(length) + offset) if length.isdigit() else 0
+            with _update_tasks_lock:
+                task = _update_tasks.get(task_id)
+                if task is None:
+                    return "cancelled"
+                task["downloaded_bytes"] = offset
+                task["total_bytes"] = total
+                task["percent"] = _update_percent(offset, total)
+            part.parent.mkdir(parents=True, exist_ok=True)
+            last_time = time.monotonic()
+            last_bytes = offset
+            with part.open(mode) as fh:
+                while True:
+                    with _update_tasks_lock:
+                        task = _update_tasks.get(task_id)
+                        if task is None or task["_cancel"].is_set():
+                            return "cancelled"
+                        if task["_pause"].is_set():
+                            # 分块边界暂停，关闭连接后交由线程等待恢复
+                            return "paused"
+                    chunk = response.read(UPDATE_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    # 读到数据后再检查一次，避免暂停响应返回后又写入一块
+                    with _update_tasks_lock:
+                        task = _update_tasks.get(task_id)
+                        if task is None or task["_cancel"].is_set():
+                            return "cancelled"
+                        if task["_pause"].is_set():
+                            return "paused"
+                    fh.write(chunk)
+                    with _update_tasks_lock:
+                        task = _update_tasks.get(task_id)
+                        if task is None:
+                            return "cancelled"
+                        task["downloaded_bytes"] += len(chunk)
+                        downloaded = int(task["downloaded_bytes"])
+                        task["percent"] = _update_percent(downloaded, int(task["total_bytes"]))
+                    now = time.monotonic()
+                    if now - last_time >= 0.5:
+                        with _update_tasks_lock:
+                            task = _update_tasks.get(task_id)
+                            if task is not None:
+                                task["speed_bps"] = int((downloaded - last_bytes) / (now - last_time))
+                        last_time, last_bytes = now, downloaded
+    except urllib.error.HTTPError as exc:
+        _update_fail_task(task_id, f"下载失败，服务器返回 {exc.code}")
+        return "error"
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        _update_fail_task(task_id, f"下载失败：{exc}")
+        return "error"
+
+    # 连接结束：被取消或暂停时不再推进
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            return "cancelled"
+        if task["_cancel"].is_set():
+            return "cancelled"
+        if task["_pause"].is_set():
+            return "paused"
+    return "done"
+
+
+def _update_download_worker(task_id: str) -> None:
+    """后台下载线程：按暂停/取消状态循环续传，直到完成或退出。"""
+    while True:
+        with _update_tasks_lock:
+            task = _update_tasks.get(task_id)
+            if task is None:
+                return
+            cancel_evt = task["_cancel"]
+            pause_evt = task["_pause"]
+        if cancel_evt.is_set():
+            _update_cancel_task(task_id)
+            return
+        if pause_evt.is_set():
+            with _update_tasks_lock:
+                task = _update_tasks.get(task_id)
+                if task is None:
+                    return
+                if task["status"] == "downloading":
+                    task["status"] = "paused"
+                    task["speed_bps"] = 0
+            # 等待恢复或取消（resume 会清除暂停标记，cancel 会置位取消标记）
+            while pause_evt.is_set() and not cancel_evt.is_set():
+                time.sleep(0.1)
+            continue
+        outcome = _update_download_stream(task_id)
+        if outcome == "done":
+            _update_finalize_task(task_id)
+            return
+        if outcome == "cancelled":
+            # 连接已关闭，此时清理临时文件在 Windows 上也能成功
+            _update_cancel_task(task_id)
+            return
+        if outcome != "paused":
+            return
+
+
+@app.post("/api/app/update/download")
+async def app_update_download_start():
+    download_url, latest_version, filename, sha256, expected_size = _resolve_update_package()
+    with _update_tasks_lock:
+        # 同一时间只允许一个任务：已有进行中/暂停的任务则直接返回
+        for existing in _update_tasks.values():
+            if existing["status"] in ("downloading", "paused"):
+                return _update_task_json(existing)
+        task_id = uuid.uuid4().hex
+        part = _update_updates_dir() / f"{task_id}.part"
+        task = {
+            "task_id": task_id,
+            "status": "downloading",
+            "filename": filename,
+            "version": latest_version,
+            "downloaded_bytes": 0,
+            "total_bytes": 0,
+            "percent": 0.0,
+            "speed_bps": 0,
+            "path": "",
+            "error": "",
+            "auto_installed": False,
+            "install_error": "",
+            "_url": download_url,
+            "_part": str(part),
+            "_sha256": sha256,
+            "_expected_size": expected_size,
+            "_pause": threading.Event(),
+            "_cancel": threading.Event(),
+            "_thread": None,
+        }
+        thread = threading.Thread(
+            target=_update_download_worker, args=(task_id,),
+            daemon=True, name=f"update-download-{task_id[:8]}")
+        task["_thread"] = thread
+        _update_tasks[task_id] = task
+        snapshot = _update_task_json(task)
+    thread.start()
+    return snapshot
+
+
+@app.get("/api/app/update/download/{task_id}")
+async def app_update_download_status(task_id: str):
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            raise HTTPException(404, "下载任务不存在")
+        return _update_task_json(task)
+
+
+@app.post("/api/app/update/download/{task_id}/pause")
+async def app_update_download_pause(task_id: str):
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            raise HTTPException(404, "下载任务不存在")
+        if task["status"] != "downloading":
+            raise HTTPException(400, "当前任务不在下载中，无法暂停")
+        task["status"] = "paused"
+        task["speed_bps"] = 0
+        # 下载线程在下一个分块边界停止并关闭连接
+        task["_pause"].set()
+        return _update_task_json(task)
+
+
+@app.post("/api/app/update/download/{task_id}/resume")
+async def app_update_download_resume(task_id: str):
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            raise HTTPException(404, "下载任务不存在")
+        if task["status"] != "paused":
+            raise HTTPException(400, "当前任务不在暂停状态，无法继续下载")
+        task["status"] = "downloading"
+        task["_pause"].clear()
+        return _update_task_json(task)
+
+
+@app.post("/api/app/update/download/{task_id}/cancel")
+async def app_update_download_cancel(task_id: str):
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            raise HTTPException(404, "下载任务不存在")
+        task["_cancel"].set()
+        task["_pause"].clear()
+    _update_cancel_task(task_id)
+    with _update_tasks_lock:
+        return _update_task_json(_update_tasks[task_id])
+
+
+@app.post("/api/app/update/download/{task_id}/install")
+async def app_update_download_install(task_id: str):
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            raise HTTPException(404, "下载任务不存在")
+        if task["status"] != "completed" or not task["path"]:
+            raise HTTPException(400, "安装包尚未下载完成")
+        path = Path(task["path"])
+    if not path.is_file():
+        raise HTTPException(404, "安装包文件不存在，请重新下载")
+    opened, error = _open_update_package(path)
+    if not opened:
+        raise HTTPException(500, f"打开安装包失败：{error}")
+    return {"opened": True, "path": str(path)}
+
+
+@app.post("/api/app/update/download/{task_id}/reveal")
+async def app_update_download_reveal(task_id: str):
+    with _update_tasks_lock:
+        task = _update_tasks.get(task_id)
+        if task is None:
+            raise HTTPException(404, "下载任务不存在")
+        if task["status"] != "completed" or not task["path"]:
+            raise HTTPException(400, "安装包尚未下载完成")
+        path = Path(task["path"])
+    if not path.is_file():
+        raise HTTPException(404, "安装包文件不存在，请重新下载")
+    opened, error = _reveal_update_package(path)
+    if not opened:
+        raise HTTPException(500, f"打开文件夹失败：{error}")
+    return {"opened": True, "path": str(path.parent)}
 
 
 # ---------------------------------------------------------------------

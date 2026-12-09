@@ -186,12 +186,40 @@ code {
 }
 .sidebar-foot .badge-green { background: #e8f7ee; color: #166534; border-color: #bbf7d0; }
 .sidebar-foot .badge-warn { background: #fef3c7; color: #92400e; border-color: #fde68a; }
-.sidebar-foot .sidebar-update { margin-top: 2px; }
-.sidebar-update:hover {
+.sidebar-actions { display: flex; gap: 6px; }
+.sidebar-action {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 3px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #5c6472;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .16s, border-color .16s, background .16s, box-shadow .16s;
+}
+.sidebar-action:hover {
   color: var(--primary);
   border-color: #b7d0ff;
   background: #f3f7ff;
   box-shadow: 0 6px 16px rgba(22,100,255,.12);
+}
+.update-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px #fff;
 }
 .tab {
   border: 0;
@@ -504,6 +532,16 @@ body[data-view="work"] .steps { display: flex; }
   box-shadow: 0 8px 18px rgba(22, 100, 255, 0.22);
 }
 .btn.primary:hover:not(:disabled) { background: linear-gradient(145deg, #1664FF, #0D4BD1); }
+.btn.is-disabled,
+.btn[aria-disabled="true"] {
+  background: #dfe3e8 !important;
+  border-color: #dfe3e8 !important;
+  color: #fff !important;
+  opacity: 1;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none !important;
+}
 
 /* 按钮内嵌进度条 */
 .btn-progress {
@@ -1497,6 +1535,7 @@ body.locked { overflow: hidden; }
   backdrop-filter: blur(3px);
 }
 .license-card {
+  position: relative;
   width: min(460px, 100%);
   max-height: min(700px, calc(100vh - 48px));
   min-height: 200px;
@@ -1509,6 +1548,21 @@ body.locked { overflow: hidden; }
   flex-direction: column;
   overflow: hidden;
 }
+.license-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.license-close:hover { background: #f3f4f6; color: #111827; }
 .license-logo {
   width: 64px;
   height: 64px;
@@ -1800,6 +1854,96 @@ body.locked { overflow: hidden; }
 }
 .update-privacy b { display: block; margin-bottom: 4px; color: #475569; }
 .update-privacy p { margin: 0; }
+
+/* ==================== 更新下载进度卡片 ==================== */
+.update-progress {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 1250;
+  width: min(380px, calc(100vw - 36px));
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+}
+.update-progress-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.update-progress-title {
+  flex: 1;
+  min-width: 0;
+}
+.update-progress-name {
+  display: block;
+  font-size: 13.5px;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.update-progress-state {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.update-progress-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+.update-progress-close:hover { background: #f1f5f9; color: #0f172a; }
+.update-progress-bar {
+  margin-top: 10px;
+  height: 6px;
+  border-radius: 3px;
+  background: #e8edf5;
+  overflow: hidden;
+}
+.update-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+  transition: width 0.3s ease;
+}
+.update-progress-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.update-progress-meta span:last-child { margin-left: auto; }
+.update-progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .update-progress {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+  }
+}
 
 /* ==================== 导出历史 ==================== */
 .exports-list {

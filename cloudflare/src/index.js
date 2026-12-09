@@ -269,7 +269,7 @@ async function handleManifest(request, env) {
     return json({ error: "invalid manifest" }, 500);
   }
   const downloadKey = text(manifest.download_key, 200).replace(/[^0-9a-zA-Z._-]/g, "");
-  if (downloadKey && /\.(zip|json)$/i.test(downloadKey)) {
+  if (downloadKey && /\.(zip|dmg|pkg|exe|msi|json)$/i.test(downloadKey)) {
     manifest.download_url = new URL(`/download/${downloadKey}`, request.url).href;
     manifest.url = manifest.download_url;
   }
@@ -326,7 +326,7 @@ async function purgeExpiredFeedback(env) {
 
 async function handleDownload(request, env) {
   const rawKey = decodeURIComponent(new URL(request.url).pathname.replace(/^\/download\//, ""));
-  if (!rawKey || rawKey.includes("/") || rawKey.includes("..") || !/\.(zip|json)$/i.test(rawKey)) {
+  if (!rawKey || rawKey.includes("/") || rawKey.includes("..") || !/\.(zip|dmg|pkg|exe|msi|json)$/i.test(rawKey)) {
     return json({ error: "invalid download key" }, 400);
   }
   const object = await env.RELEASE_BUCKET.get(`releases/${rawKey}`);

@@ -104,6 +104,7 @@ export function SiteHeader() {
                     <span>{user.email}</span>
                   </div>
                   <Link href="/account" role="menuitem">个人中心</Link>
+                  <Link href="/feedback" role="menuitem">意见反馈</Link>
                   <button type="button" role="menuitem" onClick={handleLogout}>退出登录</button>
                 </div>
               )}
