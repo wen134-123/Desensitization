@@ -300,7 +300,13 @@
   function checkLicense() {
     fetch("/api/license/status", { headers: { Accept: "application/json" } })
       .then(function (res) { return res.json(); })
-      .then(applyLicense)
+      .then(function (status) {
+        applyLicense(status);
+        fetch("/api/license/sync", { method: "POST", headers: { Accept: "application/json" } })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (fresh) { if (fresh) applyLicense(fresh); })
+          .catch(function () {});
+      })
       .catch(function () {
         show($("licenseOverlay"));
         document.body.classList.add("locked");

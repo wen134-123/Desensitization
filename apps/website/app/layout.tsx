@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "遂新脱敏 · 本地处理 · 三档遮蔽强度 · v1.0.19",
+    default: "遂新脱敏 · 本地处理 · 三档遮蔽强度 · v1.0.20",
     template: "%s · 遂新脱敏",
   },
   description:

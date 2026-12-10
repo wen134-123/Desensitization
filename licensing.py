@@ -6,7 +6,7 @@
   - 文档永不离开本机；授权服务器只负责激活 / 续费，不接触任何文档
   - 许可证使用 Ed25519 签名，客户端只内置公钥，可完全离线校验
   - 激活码即身份，不做用户注册登录
-  - 宽限期由许可证的 grace_days 决定（试用与订阅为 0，历史买断授权保留默认宽限）；期间每 7 天尝试一次心跳
+  - 宽限期由许可证的 grace_days 决定（试用与订阅为 0，历史买断授权保留默认宽限）；期间每小时尝试一次心跳
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ APP_ID = "bid-redact"
 APP_NAME = "遂新脱敏"
 LICENSE_VERSION = 1
 GRACE_DAYS = 30
-HEARTBEAT_INTERVAL = 7 * 86400
+HEARTBEAT_INTERVAL = 3600
 DEFAULT_SERVER = os.environ.get("REDACT_LICENSE_SERVER", "").strip()
 
 
@@ -413,8 +413,39 @@ def activate(code: str, server_url: str = "", app_version: str = "") -> tuple[bo
     return True, f"激活成功，已绑定本机{days_text}"
 
 
+def sync_now(app_version: str = "") -> Optional[LicenseStatus]:
+    """立即与授权服务器同步许可证（忽略心跳间隔）；失败返回 None，保留本地许可证"""
+    status = get_status()
+    if not status.activated:
+        return None
+    server = status.server_url or find_server_url()
+    if not server:
+        return None
+
+    status_code, data = _post_json(f"{server}/api/heartbeat", {
+        "license_id": status.license_id,
+        "machine_code": status.machine_code,
+        "app_version": app_version,
+    }, timeout=5)
+    state = _read_state()
+    state["last_heartbeat"] = iso(utcnow())
+    if status_code == 200 and data.get("license"):
+        license_data = data["license"]
+        ok, message, _payload = verify_license(license_data, status.machine_code)
+        if ok:
+            write_license(license_data)
+            state["last_error"] = ""
+            _write_state(state)
+            return get_status()
+        state["last_error"] = message
+    else:
+        state["last_error"] = str(data.get("detail") or "心跳失败")
+    _write_state(state)
+    return None
+
+
 def heartbeat_if_due(app_version: str = "") -> Optional[LicenseStatus]:
-    """每 7 天尝试一次心跳；失败不影响离线使用"""
+    """按心跳间隔尝试同步授权；失败不影响离线使用"""
     status = get_status()
     if not status.activated:
         return None
@@ -426,27 +457,4 @@ def heartbeat_if_due(app_version: str = "") -> Optional[LicenseStatus]:
                 return None
         except ValueError:
             pass
-    server = status.server_url or find_server_url()
-    if not server:
-        return None
-
-    status_code, data = _post_json(f"{server}/api/heartbeat", {
-        "license_id": status.license_id,
-        "machine_code": status.machine_code,
-        "app_version": app_version,
-    }, timeout=5)
-    if status_code == 200 and data.get("license"):
-        license_data = data["license"]
-        ok, message, _payload = verify_license(license_data, status.machine_code)
-        if ok:
-            write_license(license_data)
-            state["last_heartbeat"] = iso(utcnow())
-            state["last_error"] = ""
-            _write_state(state)
-            return get_status()
-        state["last_error"] = message
-    else:
-        state["last_error"] = str(data.get("detail") or "心跳失败")
-    state["last_heartbeat"] = iso(utcnow())
-    _write_state(state)
-    return None
+    return sync_now(app_version)
