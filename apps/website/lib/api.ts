@@ -9,6 +9,8 @@ export type ActivationCodeInfo = {
   device_limit: number;
   activated_devices: number;
   amount_cents: number;
+  refunded?: boolean;
+  refund_no?: string | null;
 };
 
 export type Order = {
@@ -33,11 +35,14 @@ export type Order = {
   refund_reason?: string | null;
   refund_note?: string | null;
   refund_created_at?: string | null;
+  refunds?: Refund[];
 };
 
 export type Refund = {
   refund_no: string;
   order_no: string;
+  activation_code?: string | null;
+  slot?: number | null;
   email: string;
   amount_cents: number;
   reason?: string;
@@ -264,7 +269,7 @@ export function fetchMyUserFeedback() {
   return request<{ feedbacks: UserFeedback[] }>("/api/v1/user-feedback/mine");
 }
 
-export function requestRefund(input: { order_no: string; email: string; reason?: string }) {
+export function requestRefund(input: { order_no: string; activation_code?: string; email: string; reason?: string }) {
   return request<{ refund: Refund; created: boolean; auto_refunded: boolean; message: string }>(
     "/api/v1/orders/refund-request",
     { method: "POST", body: JSON.stringify(input) },

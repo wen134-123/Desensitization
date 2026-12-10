@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS activation_codes (
   code TEXT NOT NULL UNIQUE,
   slot INTEGER NOT NULL,
   device_limit INTEGER NOT NULL DEFAULT 1,
+  revoked_at TEXT,
+  refund_no TEXT,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_activation_codes_order
@@ -161,6 +163,8 @@ CREATE TABLE IF NOT EXISTS refund_requests (
   refund_no TEXT NOT NULL UNIQUE,
   order_id TEXT NOT NULL,
   order_no TEXT NOT NULL,
+  activation_code TEXT,
+  slot INTEGER,
   email TEXT NOT NULL COLLATE NOCASE,
   amount_cents INTEGER NOT NULL,
   reason TEXT,
@@ -172,8 +176,7 @@ CREATE TABLE IF NOT EXISTS refund_requests (
   FOREIGN KEY(order_id) REFERENCES orders(id)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_refund_requests_order
-  ON refund_requests(order_no);
+DROP INDEX IF EXISTS idx_refund_requests_order;
 CREATE INDEX IF NOT EXISTS idx_refund_requests_status
   ON refund_requests(status, created_at);
 

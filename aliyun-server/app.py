@@ -344,10 +344,31 @@ def init_db() -> None:
         for column, ddl in (("reject_reason", "TEXT"), ("activation_code", "TEXT"), ("slot", "INTEGER")):
             if invoice_columns and column not in invoice_columns:
                 connection.execute(f"ALTER TABLE invoices ADD COLUMN {column} {ddl}")
+        refund_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(refund_requests)").fetchall()
+        }
+        for column, ddl in (("activation_code", "TEXT"), ("slot", "INTEGER")):
+            if refund_columns and column not in refund_columns:
+                connection.execute(f"ALTER TABLE refund_requests ADD COLUMN {column} {ddl}")
+        code_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(activation_codes)").fetchall()
+        }
+        for column in ("revoked_at", "refund_no"):
+            if code_columns and column not in code_columns:
+                connection.execute(f"ALTER TABLE activation_codes ADD COLUMN {column} TEXT")
         connection.execute("DROP INDEX IF EXISTS idx_invoices_order")
         connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_order_code "
             "ON invoices(order_no, activation_code) WHERE activation_code IS NOT NULL"
+        )
+        connection.execute("DROP INDEX IF EXISTS idx_refund_requests_order")
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_refund_requests_order_code "
+            "ON refund_requests(order_no, activation_code) WHERE activation_code IS NOT NULL"
+        )
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_refund_requests_order_full "
+            "ON refund_requests(order_no) WHERE activation_code IS NULL"
         )
         with connection:
             migrate_activation_codes(connection)
@@ -491,6 +512,8 @@ def order_activation_codes(connection: sqlite3.Connection, order: sqlite3.Row) -
             "code": order["activation_code"],
             "slot": 1,
             "device_limit": max(1, int(plan_meta(order["plan"]).get("devices", 1))),
+            "revoked_at": None,
+            "refund_no": None,
         }]
     total_slots = len(rows)
     result = []
@@ -505,6 +528,8 @@ def order_activation_codes(connection: sqlite3.Connection, order: sqlite3.Row) -
             "device_limit": row["device_limit"],
             "activated_devices": activated,
             "amount_cents": allocate_amount_cents(order["amount_cents"], row["slot"], total_slots),
+            "refunded": bool(row["revoked_at"]),
+            "refund_no": row["refund_no"],
         })
     return result
 
@@ -534,7 +559,10 @@ def public_order(order: sqlite3.Row, connection: sqlite3.Connection | None = Non
 def invoice_state(connection: sqlite3.Connection, order: sqlite3.Row) -> dict[str, Any]:
     """按已激活的激活码计算可开票金额与剩余可开票金额"""
     codes = order_activation_codes(connection, order)
-    invoiceable = sum(item["amount_cents"] for item in codes if item["activated_devices"] > 0)
+    invoiceable = sum(
+        item["amount_cents"] for item in codes
+        if item["activated_devices"] > 0 and not item["refunded"]
+    )
     invoiced = connection.execute(
         "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued')",
         (order["order_no"],),
@@ -559,8 +587,12 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
         "SELECT MAX(created_at) AS last_at FROM activations WHERE order_no = ?", (order_no,)
     ).fetchone()["last_at"]
     refund = connection.execute(
-        "SELECT status, refund_no, reason, handled_note, created_at FROM refund_requests WHERE order_no = ?", (order_no,)
+        "SELECT status, refund_no, reason, handled_note, created_at FROM refund_requests "
+        "WHERE order_no = ? ORDER BY created_at DESC LIMIT 1", (order_no,)
     ).fetchone()
+    refund_rows = connection.execute(
+        "SELECT * FROM refund_requests WHERE order_no = ? ORDER BY created_at DESC", (order_no,)
+    ).fetchall()
     result = {
         "activated_devices": devices,
         "last_activated_at": last_activation,
@@ -569,6 +601,7 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
         "refund_reason": refund["reason"] if refund else None,
         "refund_note": refund["handled_note"] if refund else None,
         "refund_created_at": refund["created_at"] if refund else None,
+        "refunds": [public_refund(item) for item in refund_rows],
     }
     order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
     if order is not None:
@@ -587,6 +620,8 @@ def public_refund(refund: sqlite3.Row) -> dict[str, Any]:
     return {
         "refund_no": refund["refund_no"],
         "order_no": refund["order_no"],
+        "activation_code": refund["activation_code"],
+        "slot": refund["slot"],
         "email": refund["email"],
         "amount_cents": refund["amount_cents"],
         "reason": refund["reason"],
@@ -781,6 +816,7 @@ class HeartbeatRequest(BaseModel):
 
 class RefundRequestPayload(BaseModel):
     order_no: str = Field(default="", max_length=40)
+    activation_code: str = Field(default="", max_length=80)
     email: str = Field(default="", max_length=254)
     reason: str = Field(default="", max_length=500)
 
@@ -928,6 +964,13 @@ ADMIN_COLUMN_LABELS = {
         "category": "类型", "content": "反馈内容", "contact": "联系方式",
         "app_version": "客户端版本", "status": "状态", "admin_note": "处理备注",
         "created_at": "提交时间", "handled_at": "处理时间",
+    },
+    "refund_requests": {
+        "id": "记录 ID", "refund_no": "退款编号", "order_id": "订单 ID", "order_no": "订单号",
+        "activation_code": "对应激活码", "slot": "设备序号", "email": "邮箱",
+        "amount_cents": "退款金额（分）", "reason": "退款原因", "status": "状态",
+        "handled_at": "处理时间", "handled_note": "处理说明",
+        "created_at": "申请时间", "updated_at": "更新时间",
     },
 }
 
@@ -2026,6 +2069,8 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
             order = connection.execute(
                 "SELECT * FROM orders WHERE activation_code = ? AND status = 'paid'", (code,)
             ).fetchone()
+        if code_row is not None and code_row["revoked_at"]:
+            return {"ok": False, "error": "该激活码已退款，无法激活"}
         if order is None:
             # 试用码：激活后绑定单机，重复激活幂等
             trial = connection.execute(
@@ -2093,10 +2138,11 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/orders/refund-request")
 def request_refund(payload: RefundRequestPayload, authorization: str = Header(default="")) -> dict[str, Any]:
-    """未激活订单在 7 天内可提交退款申请（人工审核）"""
+    """未激活的激活码可单独退款；整单未激活也可整单退款"""
     session = read_session(authorization)
     email = normalize_email(session["email"] if session else payload.email)
     order_no = compact(payload.order_no, 40).upper()
+    code = compact(payload.activation_code, 80).upper()
     if not is_valid_email(email) or not order_no:
         raise HTTPException(status_code=400, detail="请填写下单邮箱与订单号")
     connection = connect_db()
@@ -2108,17 +2154,55 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
             raise HTTPException(status_code=404, detail="未找到匹配订单")
         if order["status"] != "paid":
             raise HTTPException(status_code=400, detail="仅已支付订单可申请退款")
-        devices = connection.execute(
-            "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order_no,)
-        ).fetchone()["total"]
-        if devices:
-            raise HTTPException(status_code=400, detail="激活码已在设备上激活，不支持自助退款，请联系支持邮箱")
-        invoice = connection.execute(
-            "SELECT 1 FROM invoices WHERE order_no = ? AND status = 'issued'", (order_no,)
+        codes = order_activation_codes(connection, order)
+        slot: int | None = None
+        if code:
+            target = next((item for item in codes if item["code"] == code), None)
+            if target is None:
+                raise HTTPException(status_code=404, detail="激活码不属于该订单")
+            if target["activated_devices"] > 0:
+                raise HTTPException(status_code=400, detail="该激活码已使用，不支持退款")
+            if target["refunded"]:
+                existing = connection.execute(
+                    "SELECT * FROM refund_requests WHERE order_no = ? AND activation_code = ?", (order_no, code)
+                ).fetchone()
+                return {
+                    "refund": public_refund(existing),
+                    "created": False,
+                    "auto_refunded": existing["status"] == "approved" if existing else False,
+                    "message": existing["handled_note"] if existing else "",
+                }
+            slot = int(target["slot"])
+            amount_cents = int(target["amount_cents"])
+            invoice = connection.execute(
+                "SELECT 1 FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued') "
+                "AND (activation_code = ? OR activation_code IS NULL) LIMIT 1",
+                (order_no, code),
+            ).fetchone()
+            if invoice is not None:
+                raise HTTPException(status_code=400, detail="该激活码的发票已申请或已开具，请先联系支持邮箱处理发票")
+        else:
+            devices = connection.execute(
+                "SELECT COUNT(DISTINCT machine_id) AS total FROM activations WHERE order_no = ?", (order_no,)
+            ).fetchone()["total"]
+            if devices:
+                raise HTTPException(status_code=400, detail="请选择要退款的未激活激活码")
+            existing_refund = connection.execute(
+                "SELECT 1 FROM refund_requests WHERE order_no = ? LIMIT 1", (order_no,)
+            ).fetchone()
+            if existing_refund is not None:
+                raise HTTPException(status_code=400, detail="该订单已有退款记录，请对未退款的激活码单独申请")
+            invoice = connection.execute(
+                "SELECT 1 FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued') LIMIT 1", (order_no,)
+            ).fetchone()
+            if invoice is not None:
+                raise HTTPException(status_code=400, detail="该订单已申请或已开具发票，请先联系支持邮箱处理发票")
+            amount_cents = order["amount_cents"]
+        existing = connection.execute(
+            "SELECT * FROM refund_requests WHERE order_no = ? AND "
+            + ("activation_code = ?" if code else "activation_code IS NULL"),
+            (order_no, code) if code else (order_no,),
         ).fetchone()
-        if invoice is not None:
-            raise HTTPException(status_code=400, detail="该订单已开具发票，请先联系支持邮箱处理发票后再申请退款")
-        existing = connection.execute("SELECT * FROM refund_requests WHERE order_no = ?", (order_no,)).fetchone()
         if existing is not None:
             return {
                 "refund": public_refund(existing),
@@ -2135,9 +2219,9 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
         with connection:
             connection.execute(
                 """INSERT INTO refund_requests
-                   (id, refund_no, order_id, order_no, email, amount_cents, reason, status, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
-                (str(uuid.uuid4()), refund_no, order["id"], order_no, email, order["amount_cents"],
+                   (id, refund_no, order_id, order_no, activation_code, slot, email, amount_cents, reason, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (str(uuid.uuid4()), refund_no, order["id"], order_no, code or None, slot, email, amount_cents,
                  compact(payload.reason, 500) or None, timestamp, timestamp),
             )
             connection.execute(
@@ -2152,6 +2236,54 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
     return {"refund": public_refund(refund), "created": True, "auto_refunded": auto_refunded, "message": message}
 
 
+def apply_refund_success(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqlite3.Row, timestamp: str) -> None:
+    """退款成功后的订单与激活码状态更新；部分退款只作废对应激活码"""
+    code = refund["activation_code"]
+    if code:
+        connection.execute(
+            "UPDATE activation_codes SET revoked_at = ?, refund_no = ? WHERE order_no = ? AND code = ?",
+            (timestamp, refund["refund_no"], order["order_no"], code),
+        )
+        remaining = connection.execute(
+            "SELECT COUNT(*) AS total FROM activation_codes WHERE order_no = ? AND revoked_at IS NULL",
+            (order["order_no"],),
+        ).fetchone()["total"]
+        used = connection.execute(
+            "SELECT COUNT(DISTINCT machine_id) AS total FROM activations WHERE order_no = ?", (order["order_no"],)
+        ).fetchone()["total"]
+        primary = connection.execute(
+            "SELECT code FROM activation_codes WHERE order_no = ? AND revoked_at IS NULL ORDER BY slot LIMIT 1",
+            (order["order_no"],),
+        ).fetchone()
+        if remaining == 0 and used == 0:
+            connection.execute(
+                "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
+                (timestamp, order["id"]),
+            )
+        else:
+            connection.execute(
+                "UPDATE orders SET activation_code = ?, updated_at = ? WHERE id = ?",
+                (primary["code"] if primary else None, timestamp, order["id"]),
+            )
+        connection.execute(
+            "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'code_refunded', ?, ?)",
+            (str(uuid.uuid4()), order["id"], refund["refund_no"], timestamp),
+        )
+    else:
+        connection.execute(
+            "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
+            (timestamp, order["id"]),
+        )
+        connection.execute(
+            "UPDATE activation_codes SET revoked_at = ?, refund_no = ? WHERE order_no = ? AND revoked_at IS NULL",
+            (timestamp, refund["refund_no"], order["order_no"]),
+        )
+        connection.execute(
+            "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refunded', ?, ?)",
+            (str(uuid.uuid4()), order["id"], refund["refund_no"], timestamp),
+        )
+
+
 def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqlite3.Row) -> tuple[bool, str]:
     """7 天内且未激活的订单走支付宝原路自动退款；失败则保留 pending 转人工"""
     if ALIPAY_CLIENT is None:
@@ -2161,7 +2293,7 @@ def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqli
     try:
         body = ALIPAY_CLIENT.refund(
             order_no=order["order_no"],
-            amount=f"{order['amount_cents'] / 100:.2f}",
+            amount=f"{refund['amount_cents'] / 100:.2f}",
             refund_no=refund["refund_no"],
             reason=refund["reason"] or "",
         )
@@ -2180,16 +2312,8 @@ def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqli
             "UPDATE refund_requests SET status = 'approved', handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
             (timestamp, "系统自动原路退款", timestamp, refund["id"]),
         )
-        connection.execute(
-            "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
-            (timestamp, order["id"]),
-        )
-        connection.execute("DELETE FROM activation_codes WHERE order_no = ?", (order["order_no"],))
-        connection.execute(
-            "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refunded', ?, ?)",
-            (str(uuid.uuid4()), order["id"], refund["refund_no"], timestamp),
-        )
-    return True, "已通过支付宝原路退款"
+        apply_refund_success(connection, order, refund, timestamp)
+    return True, f"已通过支付宝原路退款 ¥{refund['amount_cents'] / 100:.2f}"
 
 
 @app.post("/api/v1/admin/refunds/{refund_no}")
@@ -2211,13 +2335,20 @@ def decide_refund(
             raise HTTPException(status_code=409, detail="该退款申请已处理，不可重复操作")
         order = connection.execute("SELECT * FROM orders WHERE id = ?", (refund["order_id"],)).fetchone()
         if payload.status == "approved" and order is not None:
-            used = connection.execute(
-                "SELECT COUNT(*) AS total FROM activations WHERE order_no = ?", (order["order_no"],)
-            ).fetchone()["total"]
+            if refund["activation_code"]:
+                used = connection.execute(
+                    "SELECT COUNT(*) AS total FROM activations WHERE order_no = ? AND activation_code = ?",
+                    (order["order_no"], refund["activation_code"]),
+                ).fetchone()["total"]
+            else:
+                used = connection.execute(
+                    "SELECT COUNT(DISTINCT machine_id) AS total FROM activations WHERE order_no = ?",
+                    (order["order_no"],),
+                ).fetchone()["total"]
             if used:
                 raise HTTPException(
                     status_code=409,
-                    detail="该订单已激活设备，不能批准退款；如需拒绝请填写原因后驳回",
+                    detail="该激活码已激活设备，不能批准退款；如需拒绝请填写原因后驳回",
                 )
         with connection:
             connection.execute(
@@ -2225,15 +2356,7 @@ def decide_refund(
                 (payload.status, timestamp, compact(payload.note, 300) or None, timestamp, refund["id"]),
             )
             if payload.status == "approved" and order is not None:
-                connection.execute(
-                    "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
-                    (timestamp, order["id"]),
-                )
-                connection.execute("DELETE FROM activation_codes WHERE order_no = ?", (order["order_no"],))
-                connection.execute(
-                    "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refunded', ?, ?)",
-                    (str(uuid.uuid4()), order["id"], clean_no, timestamp),
-                )
+                apply_refund_success(connection, order, refund, timestamp)
         updated = connection.execute("SELECT * FROM refund_requests WHERE id = ?", (refund["id"],)).fetchone()
     finally:
         connection.close()
@@ -2260,6 +2383,8 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
             order = connection.execute(
                 "SELECT * FROM orders WHERE activation_code = ? AND status = 'paid'", (code,)
             ).fetchone()
+        if code_row is not None and code_row["revoked_at"]:
+            raise HTTPException(status_code=400, detail="该激活码已退款，无法激活")
         if order is None:
             # 试用码：绑定单机，重复激活幂等
             trial = connection.execute(
