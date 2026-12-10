@@ -1641,6 +1641,10 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .feedback-empty { color: #94a3b8; }
 .feedback-panel .feedback-list { max-height: 640px; overflow: auto; padding-right: 4px; }
 @media (min-width: 901px) {
+  .feedback-layout {
+    grid-template-rows: auto 1fr;
+    min-height: calc(100vh - 96px);
+  }
   .feedback-panel {
     position: sticky;
     top: 80px;
