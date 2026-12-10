@@ -1434,6 +1434,10 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .order-code-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .order-code-row code { font-size: 22px; font-weight: 800; letter-spacing: .05em; color: #8a5f0f; user-select: all; word-break: break-all; }
 .order-code-row code.order-code-used { text-decoration: line-through; text-decoration-thickness: 2px; color: #9c8a66; }
+.order-code-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.order-code-amount { font-size: 12.5px; font-weight: 700; color: #7c6a45; }
+.order-code-invoice { padding: 8px 14px; border-radius: 10px; font-size: 13px; }
+.order-code-block .invoice-details { border-top-color: #eadfc8; }
 .copy-code {
   display: inline-flex;
   align-items: center;

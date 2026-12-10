@@ -3,6 +3,14 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 const TOKEN_KEY = "bidredact_session_token";
 
+export type ActivationCodeInfo = {
+  code: string;
+  slot: number;
+  device_limit: number;
+  activated_devices: number;
+  amount_cents: number;
+};
+
 export type Order = {
   order_no: string;
   email: string;
@@ -13,6 +21,7 @@ export type Order = {
   created_at?: string;
   paid_at?: string | null;
   activation_code?: string | null;
+  activation_codes?: ActivationCodeInfo[];
   activated_devices?: number;
   last_activated_at?: string | null;
   refund_status?: "pending" | "approved" | "rejected" | null;
@@ -53,6 +62,8 @@ export type CurrentUser = {
 export type Invoice = {
   invoice_no: string;
   order_no: string;
+  activation_code?: string | null;
+  slot?: number | null;
   email: string;
   amount_cents: number;
   currency: string;
@@ -167,6 +178,7 @@ export function fetchMyInvoices() {
 
 export function requestInvoice(input: {
   order_no: string;
+  activation_code: string;
   email?: string;
   title_type: "personal" | "company";
   title: string;

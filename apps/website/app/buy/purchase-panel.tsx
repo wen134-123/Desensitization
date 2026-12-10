@@ -297,11 +297,25 @@ export function PurchasePanel() {
                 </div>
               </article>
             </div>
-            {order.status === "paid" && order.activation_code && (              <div className="legal-summary">
+            {order.status === "paid" && order.activation_codes?.length ? (
+              <div className="legal-summary">
+                <b>激活码：</b>
+                {order.activation_codes.map((item) => (
+                  <p key={item.code}>
+                    <code style={{ userSelect: "all", fontWeight: 800 }}>{item.code}</code>
+                    <span style={{ marginLeft: 8, color: "#64748b" }}>
+                      可开票 ¥{(item.amount_cents / 100).toFixed(2)}
+                    </span>
+                  </p>
+                ))}
+                <p>每个激活码可绑定 1 台设备；打开客户端输入激活码完成绑定，激活后可在本机离线使用。</p>
+              </div>
+            ) : order.status === "paid" && order.activation_code ? (
+              <div className="legal-summary">
                 <b>激活码：</b><code style={{ userSelect: "all", fontWeight: 800 }}>{order.activation_code}</code>
                 <p>打开客户端 → 输入该激活码完成绑定，激活后可在本机离线使用。</p>
               </div>
-            )}
+            ) : null}
             {order.status !== "paid" && !isMobile && qrCode && (
               <div className="pay-qr">
                 <QRCodeSVG value={qrCode} size={180} level="M" />

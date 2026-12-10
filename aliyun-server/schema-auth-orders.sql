@@ -69,13 +69,13 @@ CREATE TABLE IF NOT EXISTS invoices (
   invoice_number TEXT,
   invoice_url TEXT,
   reject_reason TEXT,
+  activation_code TEXT,
+  slot INTEGER,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   issued_at TEXT
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_order
-  ON invoices(order_no);
 CREATE INDEX IF NOT EXISTS idx_invoices_email_created
   ON invoices(email, created_at);
 
@@ -120,10 +120,22 @@ CREATE TABLE IF NOT EXISTS activations (
   FOREIGN KEY(order_id) REFERENCES orders(id)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_activations_order_machine
-  ON activations(order_no, machine_id);
+DROP INDEX IF EXISTS idx_activations_order_machine;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_activations_order_code_machine
+  ON activations(order_no, activation_code, machine_id);
 CREATE INDEX IF NOT EXISTS idx_activations_code
   ON activations(activation_code);
+
+CREATE TABLE IF NOT EXISTS activation_codes (
+  id TEXT PRIMARY KEY,
+  order_no TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  slot INTEGER NOT NULL,
+  device_limit INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_activation_codes_order
+  ON activation_codes(order_no);
 
 CREATE TABLE IF NOT EXISTS subscriptions (
   id TEXT PRIMARY KEY,
