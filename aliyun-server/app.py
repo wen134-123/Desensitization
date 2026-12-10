@@ -2747,18 +2747,11 @@ async def mark_order_paid(
         order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (clean_no,)).fetchone()
         if order is None:
             raise HTTPException(status_code=404, detail="order not found")
-        timestamp = now_iso()
-        with connection:
-            connection.execute(
-                """UPDATE orders SET status = 'paid', paid_at = ?, updated_at = ?, payment_provider = ?,
-                   payment_ref = ?, activation_code = COALESCE(activation_code, ?) WHERE id = ?""",
-                (timestamp, timestamp, compact(x_payment_provider, 40) or "manual", compact(x_payment_ref, 100) or None, new_activation_code(), order["id"]),
-            )
-            connection.execute(
-                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'paid', ?, ?)",
-                (str(uuid.uuid4()), order["id"], compact(x_payment_ref, 100) or None, timestamp),
-            )
-        updated = connection.execute("SELECT * FROM orders WHERE id = ?", (order["id"],)).fetchone()
+        updated = confirm_order_paid(
+            connection, order,
+            compact(x_payment_provider, 40) or "manual",
+            compact(x_payment_ref, 100) or None,
+        )
     finally:
         connection.close()
     try:
