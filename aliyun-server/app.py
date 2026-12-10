@@ -2170,6 +2170,11 @@ def current_user(authorization: str = Header(default="")) -> dict[str, Any]:
                 """SELECT s.plan, s.expires_at FROM subscriptions s
                    JOIN orders o ON o.order_no = s.order_no
                    WHERE s.email = ? COLLATE NOCASE AND o.status = 'paid'
+                     AND EXISTS (
+                       SELECT 1 FROM activations a
+                       JOIN activation_codes c ON c.order_no = a.order_no AND c.code = a.activation_code
+                       WHERE a.order_no = s.order_no AND c.revoked_at IS NULL
+                     )
                    ORDER BY s.expires_at DESC LIMIT 1""",
                 (user["email"],),
             ).fetchone()
@@ -2815,7 +2820,7 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
         order_no = compact(payload.license_id, 40).upper()
         machine = compact(payload.machine_code, 120)
         order = connection.execute(
-            "SELECT * FROM orders WHERE order_no = ? AND status = 'paid'", (order_no,)
+            "SELECT * FROM orders WHERE order_no = ?", (order_no,)
         ).fetchone()
         if order is None:
             trial = connection.execute(
@@ -2835,8 +2840,8 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
             "(SELECT activation_code FROM activations WHERE order_no = ? AND machine_id = ?)",
             (order_no, order_no, machine),
         ).fetchall()
-        if machine_codes and all(row["revoked_at"] for row in machine_codes):
-            # 该设备使用的激活码已退款作废：下发已过期许可证，客户端下次同步即失效
+        if order["status"] != "paid" or (machine_codes and all(row["revoked_at"] for row in machine_codes)):
+            # 订单已退款或该设备使用的激活码已作废：下发已过期许可证，客户端下次同步即失效
             return {"license": issue_expired_license(order, machine), "revoked": True}
         return {"license": issue_license(order, machine, connection)}
     finally:
