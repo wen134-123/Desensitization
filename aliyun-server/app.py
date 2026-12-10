@@ -913,6 +913,7 @@ class AdminTrialRequest(BaseModel):
 class AdminOrderRefundRequest(BaseModel):
     activation_code: str = Field(default="", max_length=80)
     note: str = Field(default="", max_length=300)
+    revoke_codes: bool = True
 
 
 def require_feedback_token(
@@ -1123,6 +1124,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .chip.used { background: #e9f8ef; color: #15803d; }
     .chip.unused { background: #f1f3f6; color: #6b7280; }
     .chip.refunded { background: #fdecec; color: #b91c1c; }
+    .chip.pending { background: #fef4e6; color: #b45309; }
     .refund-tip { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #fffaf0; border: 1px solid #f0e2c0; color: #8a6a1f; font-size: 12.5px; }
     .refund-tip.danger { background: #fdecec; border-color: #f5c2c2; color: #b91c1c; }
     .dialog textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 10px 12px; border: 1px solid #c9d7e6; border-radius: 10px; font: inherit; }
@@ -1379,13 +1381,21 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!response.ok) { alert(info.detail || info.error || "加载退款信息失败"); return; }
       const order = info.order;
       const codes = info.codes || [];
-      const eligible = codes.filter((item) => item.activated_devices > 0 && !item.refunded);
+      const eligible = codes.filter((item) => item.activated_devices > 0 && !item.refunded && !item.refund_status);
       const refundTotal = eligible.reduce((sum, item) => sum + (item.amount_cents || 0), 0);
       const blocked = Boolean(info.invoice_blocked || info.pending_refund || !eligible.length);
       const codeRows = codes.map((item) => {
-        const label = item.refunded ? "已退款" : item.activated_devices > 0 ? "已使用" : "未使用";
-        const cls = item.refunded ? "refunded" : item.activated_devices > 0 ? "used" : "unused";
-        const checked = item.activated_devices > 0 && !item.refunded;
+        const label = item.refund_status === "approved" || item.refunded
+          ? "已退款"
+          : item.refund_status === "pending"
+            ? "退款中"
+            : item.activated_devices > 0 ? "已使用" : "未使用";
+        const cls = item.refund_status === "approved" || item.refunded
+          ? "refunded"
+          : item.refund_status === "pending"
+            ? "pending"
+            : item.activated_devices > 0 ? "used" : "unused";
+        const checked = item.activated_devices > 0 && !item.refunded && !item.refund_status;
         return `<div class="code-row"><div><b>激活码 ${item.slot}/${codes.length}</b><br><code>${escapeHtml(item.code)}</code></div><div class="code-flags">${checked ? '<span class="refund-check" title="本次退款">✓</span>' : ""}<span class="chip ${cls}">${label}</span></div></div>`;
       }).join("");
       const warning = info.invoice_blocked
@@ -1405,16 +1415,17 @@ ADMIN_UI_HTML = r"""<!doctype html>
               <div class="refund-amount refund-amount-total"><span>本次退款金额</span><b>¥${(refundTotal / 100).toFixed(2)}</b></div>
               <div class="code-list">${codeRows || '<p class="muted">该订单没有激活码</p>'}</div>
               ${warning}
-              <p class="refund-trace">处理记录可在后台“退款申请”和“订单事件”表中追溯，退款原因标记为“管理员手动退款”。</p>
+              <p class="refund-trace">提交后将调用支付宝原路退款，退款成功后才作废激活码；失败会保留为待审核。记录可在“退款申请”和“订单事件”表中追溯。</p>
               <label>处理备注（选填）
                 <textarea id="refundNote" rows="2">管理员手动退款</textarea>
               </label>
-              <label class="check"><input type="checkbox" id="refundAck"> 我已在支付宝商家后台完成退款</label>
+              <label class="check"><input type="checkbox" id="refundAck"> 确认通过支付宝原路退款</label>
+              <label class="check"><input type="checkbox" id="refundRevoke" checked> 退款成功后作废该激活码</label>
               <p class="error" id="refundError" hidden></p>
             </div>
             <div class="actions">
               <button class="secondary" type="button" onclick="closeRefundModal()">取消</button>
-              <button type="button" id="refundConfirmBtn" onclick="submitManualRefund('${order.order_no}')" disabled>确认已退款并作废</button>
+              <button type="button" id="refundConfirmBtn" onclick="submitManualRefund('${order.order_no}')" disabled>确认退款</button>
             </div>
           </div>
         </div>`);
@@ -1437,6 +1448,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const errorBox = document.getElementById("refundError");
       const button = document.getElementById("refundConfirmBtn");
       const note = noteEl ? noteEl.value.trim() : "";
+      const revokeEl = document.getElementById("refundRevoke");
+      const revoke = revokeEl ? revokeEl.checked : true;
       if (button) { button.disabled = true; button.textContent = "处理中…"; }
       const response = await fetch(`/api/v1/admin/orders/${encodeURIComponent(orderNo)}/refund`, {
         method: "POST",
@@ -1444,18 +1457,18 @@ ADMIN_UI_HTML = r"""<!doctype html>
           "Content-Type": "application/json",
           Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
         },
-        body: JSON.stringify({ activation_code: "", note })
+        body: JSON.stringify({ activation_code: "", note, revoke_codes: revoke })
       });
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (errorBox) { errorBox.textContent = payload.detail || payload.error || "退款失败"; errorBox.hidden = false; }
-        if (button) { button.disabled = false; button.textContent = "确认已退款并作废"; }
+        if (button) { button.disabled = false; button.textContent = "确认退款"; }
         return;
       }
       const total = (payload.refunds || []).reduce((sum, item) => sum + (item.amount_cents || 0), 0);
       closeRefundModal();
-      alert(`已按手动退款处理 ${(payload.refunds || []).length} 个激活码，合计 ¥${(total / 100).toFixed(2)}`);
+      alert(`已通过支付宝原路退款 ${(payload.refunds || []).length} 个激活码，合计 ¥${(total / 100).toFixed(2)}${payload.revoked ? "，激活码已作废" : "，激活码已保留"}`);
       refresh();
     }
 
@@ -2611,7 +2624,8 @@ def apply_refund_success(connection: sqlite3.Connection, order: sqlite3.Row, ref
         )
 
 
-def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqlite3.Row) -> tuple[bool, str]:
+def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqlite3.Row,
+                revoke: bool = True) -> tuple[bool, str]:
     """7 天内且未激活的订单走支付宝原路自动退款；失败则保留 pending 转人工"""
     if ALIPAY_CLIENT is None:
         return False, "支付宝未配置，已转人工审核"
@@ -2639,7 +2653,8 @@ def auto_refund(connection: sqlite3.Connection, order: sqlite3.Row, refund: sqli
             "UPDATE refund_requests SET status = 'approved', handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
             (timestamp, "系统自动原路退款", timestamp, refund["id"]),
         )
-        apply_refund_success(connection, order, refund, timestamp)
+        if revoke:
+            apply_refund_success(connection, order, refund, timestamp)
     return True, f"已通过支付宝原路退款 ¥{refund['amount_cents'] / 100:.2f}"
 
 
@@ -3337,6 +3352,15 @@ def admin_refund_info(order_no: str, authorization: str = Header(default="")) ->
         if order is None:
             raise HTTPException(status_code=404, detail="未找到订单")
         codes = order_activation_codes(connection, order)
+        refund_status_by_code = {
+            str(row["activation_code"]): str(row["status"])
+            for row in connection.execute(
+                "SELECT activation_code, status FROM refund_requests WHERE order_no = ? AND activation_code IS NOT NULL",
+                (clean_no,),
+            )
+        }
+        for item in codes:
+            item["refund_status"] = refund_status_by_code.get(item["code"])
         invoice_blocked = connection.execute(
             "SELECT 1 FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued') LIMIT 1",
             (clean_no,),
@@ -3367,7 +3391,7 @@ def admin_refund_order(
     payload: AdminOrderRefundRequest,
     authorization: str = Header(default=""),
 ) -> dict[str, Any]:
-    """管理员手动退款：仅处理已使用且未退款的激活码；已开票订单禁止退款"""
+    """管理员手动退款：对已使用且未退款的激活码调用支付宝原路退款，成功后才作废激活码"""
     require_admin_token(authorization)
     clean_no = compact(order_no, 40).upper()
     code = compact(payload.activation_code, 80).upper()
@@ -3391,48 +3415,70 @@ def admin_refund_order(
         if pending is not None:
             raise HTTPException(status_code=409, detail="该订单已有待审核退款申请，请先到退款申请中处理")
         codes = order_activation_codes(connection, order)
+        refunded_codes = {
+            str(row["activation_code"])
+            for row in connection.execute(
+                "SELECT activation_code FROM refund_requests WHERE order_no = ? AND activation_code IS NOT NULL "
+                "AND status IN ('pending', 'approved')",
+                (clean_no,),
+            )
+        }
         if code:
             target = next((item for item in codes if item["code"] == code), None)
             if target is None:
                 raise HTTPException(status_code=404, detail="激活码不属于该订单")
             if target["activated_devices"] == 0:
                 raise HTTPException(status_code=400, detail="该激活码未使用，请由用户自行申请退款")
-            if target["refunded"]:
+            if target["refunded"] or code in refunded_codes:
                 raise HTTPException(status_code=400, detail="该激活码已退款")
             targets = [target]
         else:
             # 双设备订单中未使用的激活码跳过，仅处理已使用且未退款的激活码
             targets = [
                 item for item in codes
-                if item["activated_devices"] > 0 and not item["refunded"]
+                if item["activated_devices"] > 0 and not item["refunded"] and item["code"] not in refunded_codes
             ]
         if not targets:
             raise HTTPException(status_code=400, detail="没有可退款的已使用激活码")
         timestamp = now_iso()
         note = compact(payload.note, 300) or "管理员手动退款"
         refund_ids: list[str] = []
-        with connection:
-            for target in targets:
-                refund_no = f"RF-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
-                refund_id = str(uuid.uuid4())
+        failures: list[str] = []
+        for target in targets:
+            refund_no = f"RF-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
+            refund_id = str(uuid.uuid4())
+            with connection:
                 connection.execute(
                     """INSERT INTO refund_requests
                        (id, refund_no, order_id, order_no, activation_code, slot, email, amount_cents, reason,
                         status, handled_at, handled_note, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, ?, ?)""",
                     (refund_id, refund_no, order["id"], clean_no, target["code"], target["slot"],
-                     order["email"], target["amount_cents"], "管理员手动退款", timestamp, note, timestamp, timestamp),
+                     order["email"], target["amount_cents"], "管理员手动退款", timestamp, timestamp),
                 )
                 connection.execute(
                     "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refund_manual', ?, ?)",
                     (str(uuid.uuid4()), order["id"],
                      f"{target['code']} · {refund_no} · ¥{target['amount_cents'] / 100:.2f}", timestamp),
                 )
-                refund_row = connection.execute(
-                    "SELECT * FROM refund_requests WHERE id = ?", (refund_id,)
-                ).fetchone()
-                apply_refund_success(connection, order, refund_row, timestamp)
-                refund_ids.append(refund_id)
+            refund_row = connection.execute(
+                "SELECT * FROM refund_requests WHERE id = ?", (refund_id,)
+            ).fetchone()
+            refunded, message = auto_refund(connection, order, refund_row, revoke=payload.revoke_codes)
+            if refunded:
+                with connection:
+                    connection.execute(
+                        "UPDATE refund_requests SET handled_note = ? WHERE id = ?",
+                        (f"{note}；{message}", refund_id),
+                    )
+            else:
+                with connection:
+                    connection.execute(
+                        "UPDATE refund_requests SET handled_note = ? WHERE id = ?",
+                        (message, refund_id),
+                    )
+                failures.append(f"{target['code']}：{message}")
+            refund_ids.append(refund_id)
         refunds = [
             public_refund(connection.execute("SELECT * FROM refund_requests WHERE id = ?", (rid,)).fetchone())
             for rid in refund_ids
@@ -3440,4 +3486,6 @@ def admin_refund_order(
         updated = connection.execute("SELECT * FROM orders WHERE id = ?", (order["id"],)).fetchone()
     finally:
         connection.close()
-    return {"refunds": refunds, "order": public_order(updated)}
+    if failures:
+        raise HTTPException(status_code=502, detail="；".join(failures))
+    return {"refunds": refunds, "order": public_order(updated), "revoked": payload.revoke_codes}
