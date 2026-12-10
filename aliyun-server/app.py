@@ -159,9 +159,16 @@ def issue_license(order: sqlite3.Row, machine: str, connection: sqlite3.Connecti
     if subscription is not None:
         expires_at = subscription["expires_at"]
         if connection is not None:
-            # 同一邮箱的续费订单会叠加到期时间；重新激活旧激活码时不能把授权降级回旧订单的到期时间
+            # 同一邮箱的续费订单会叠加到期时间；只叠加仍然有效的订阅（已退款作废的订单不计入）
             latest = connection.execute(
-                "SELECT MAX(expires_at) AS latest FROM subscriptions WHERE email = ? COLLATE NOCASE",
+                """SELECT MAX(s.expires_at) AS latest FROM subscriptions s
+                   JOIN orders o ON o.order_no = s.order_no
+                   WHERE s.email = ? COLLATE NOCASE AND o.status = 'paid'
+                     AND EXISTS (
+                       SELECT 1 FROM activations a
+                       JOIN activation_codes c ON c.order_no = a.order_no AND c.code = a.activation_code
+                       WHERE a.order_no = s.order_no AND c.revoked_at IS NULL
+                     )""",
                 (order["email"],),
             ).fetchone()
             latest_expires = parse_iso(latest["latest"]) if latest is not None else None
@@ -261,15 +268,30 @@ def ensure_subscription(connection: sqlite3.Connection, order: sqlite3.Row) -> s
     now = datetime.now(timezone.utc)
     base = now
     previous = connection.execute(
-        "SELECT MAX(expires_at) AS latest FROM subscriptions WHERE email = ? COLLATE NOCASE",
+        """SELECT MAX(s.expires_at) AS latest FROM subscriptions s
+           JOIN orders o ON o.order_no = s.order_no
+           WHERE s.email = ? COLLATE NOCASE AND o.status = 'paid'
+             AND EXISTS (
+               SELECT 1 FROM activations a
+               JOIN activation_codes c ON c.order_no = a.order_no AND c.code = a.activation_code
+               WHERE a.order_no = s.order_no AND c.revoked_at IS NULL
+             )""",
         (order["email"],),
     ).fetchone()
     previous_expires = parse_iso(previous["latest"]) if previous is not None else None
     if previous_expires is not None and previous_expires > base:
         base = previous_expires
-    # 试用赠送只叠加一次，避免试用期内重复下单重复获赠
+    # 试用赠送只叠加一次，避免试用期内重复下单重复获赠；已退款作废的订单不算已赠送
     credited = connection.execute(
-        "SELECT 1 FROM subscriptions WHERE email = ? COLLATE NOCASE AND bonus_days > 0 LIMIT 1",
+        """SELECT 1 FROM subscriptions s
+           JOIN orders o ON o.order_no = s.order_no
+           WHERE s.email = ? COLLATE NOCASE AND s.bonus_days > 0 AND o.status = 'paid'
+             AND EXISTS (
+               SELECT 1 FROM activations a
+               JOIN activation_codes c ON c.order_no = a.order_no AND c.code = a.activation_code
+               WHERE a.order_no = s.order_no AND c.revoked_at IS NULL
+             )
+           LIMIT 1""",
         (order["email"],),
     ).fetchone()
     bonus = 0 if credited is not None else trial_bonus_days(connection, order["email"], now)
