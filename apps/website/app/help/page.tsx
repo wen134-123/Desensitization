@@ -183,7 +183,7 @@ export default function HelpPage() {
               <li>支持 <code>.docx</code>、<code>.txt</code>、<code>.md</code>；表格、页眉页脚中的文本在覆盖范围内。</li>
               <li>PDF、Excel、扫描件 OCR 暂未接入；图片、印章、手写签名需要人工处理。</li>
               <li>导出前会自动做一次残差扫描，已知敏感值若仍残留在正文中会被强制补遮。</li>
-              <li>单文件建议不超过 50 MB，超大文档请拆分后处理。</li>
+              <li>单文件最大 800 MB，超大文档请拆分后处理。</li>
             </ul>
           </article>
 

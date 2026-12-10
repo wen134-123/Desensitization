@@ -198,10 +198,10 @@ def load_local_feedback() -> list[dict]:
     user_root = Path.home() / "Library" / "Application Support" / "BidRedact" / "datasets" / "ner" / "raw_feedback"
     samples: list[dict] = []
     for root in roots:
-        for path in sorted(root.glob("*/*.jsonl")):
+        for path in sorted(root.rglob("*.jsonl")):
             samples.extend(load_jsonl(path))
     if user_root.exists():
-        for path in sorted(user_root.glob("*/*.jsonl")):
+        for path in sorted(user_root.rglob("*.jsonl")):
             samples.extend(load_jsonl(path))
     return samples
 

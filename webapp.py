@@ -54,7 +54,7 @@ NER_FEEDBACK_DIR = (
 )
 FEEDBACK_CONFIG_FILE = "feedback_config.json"
 UPDATE_CONFIG_FILE = "update_config.json"
-MAX_UPLOAD = 50 * 1024 * 1024
+MAX_UPLOAD = 800 * 1024 * 1024
 JOB_TTL = 24 * 3600
 ALLOWED_DOCS = {".docx", ".txt", ".md", ".markdown"}
 ALLOWED_MAPS = {".json", ".enc", ".maskmap"}
@@ -200,6 +200,12 @@ def _secure_endpoint(url: str) -> bool:
     return parsed.scheme == "https" or (parsed.hostname or "").lower() in _plain_http_hosts()
 
 
+def _secure_feedback_endpoint(url: str) -> bool:
+    """反馈含用户片段，除本机调试外必须走 HTTPS。"""
+    parsed = urlsplit(url)
+    return parsed.scheme == "https" or (parsed.hostname or "").lower() in {"127.0.0.1", "::1", "localhost"}
+
+
 async def _save_upload(upload: UploadFile, dest: Path, allowed: set[str]) -> int:
     suffix = Path(upload.filename or "").suffix.lower()
     if suffix not in allowed:
@@ -214,7 +220,7 @@ async def _save_upload(upload: UploadFile, dest: Path, allowed: set[str]) -> int
                     break
                 size += len(chunk)
                 if size > MAX_UPLOAD:
-                    raise HTTPException(413, "文件超过 50MB 限制")
+                    raise HTTPException(413, f"文件超过 {MAX_UPLOAD // 1024 // 1024}MB 限制")
                 fh.write(chunk)
     except HTTPException:
         dest.unlink(missing_ok=True)
@@ -759,11 +765,15 @@ async def feedback_config():
     config = _effective_feedback_config(_feedback_config()[0])
     upload_url = config["upload_url"]
     host = urlsplit(upload_url).hostname if upload_url else ""
+    secure = bool(upload_url) and _secure_feedback_endpoint(upload_url)
     return {
-        "configured": bool(upload_url),
+        "configured": bool(upload_url) and secure,
+        "secure": secure,
         "endpoint_host": host,
         "max_records": config["max_records"],
         "context_modes": sorted(FEEDBACK_CONTEXT_MODES),
+        "high_risk_domains": sorted(FEEDBACK_HIGH_RISK_DOMAINS),
+        "reason": "" if not upload_url else ("" if secure else "反馈含用户片段，云端地址必须使用 HTTPS"),
     }
 
 
@@ -844,8 +854,8 @@ async def upload_ner_feedback(req: NERFeedbackUploadRequest):
     if not upload_url:
         raise HTTPException(503, "云端反馈服务尚未配置")
     parsed = urlsplit(upload_url)
-    if not _secure_endpoint(upload_url):
-        raise HTTPException(400, "云端反馈地址必须使用 HTTPS")
+    if not _secure_feedback_endpoint(upload_url):
+        raise HTTPException(400, "反馈含用户片段，云端反馈地址必须使用 HTTPS")
     if len(req.records) > config["max_records"]:
         raise HTTPException(413, f"单次反馈不能超过 {config['max_records']} 条")
 

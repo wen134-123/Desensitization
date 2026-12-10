@@ -86,7 +86,7 @@
   ];
 
   var DOC_EXT = [".docx", ".txt", ".md", ".markdown"];
-  var MAX_SIZE = 50 * 1024 * 1024;
+  var MAX_SIZE = 800 * 1024 * 1024;
   var FEEDBACK_HIGH_RISK_DOMAINS = {
     legal: true,
     finance_audit: true,
@@ -156,14 +156,18 @@
     return checked ? checked.value : "short";
   }
 
-  function defaultFeedbackMode(domain) {
-    return FEEDBACK_HIGH_RISK_DOMAINS[domain] ? "hash" : "short";
-  }
-
   function setFeedbackMode(mode) {
     qsa('input[name="feedbackUploadMode"]').forEach(function (input) {
       input.checked = input.value === mode;
     });
+  }
+
+  function applyFeedbackModeConstraints(domain) {
+    var highRisk = !!FEEDBACK_HIGH_RISK_DOMAINS[domain];
+    qsa('input[name="feedbackUploadMode"]').forEach(function (input) {
+      input.disabled = highRisk && input.value !== "hash";
+    });
+    if (highRisk) setFeedbackMode("hash");
   }
 
   function shortFeedbackContext(record) {
@@ -420,13 +424,17 @@
   // ---------------------------------------------------------------
   function selectFile(file) {
     setAlert($("uploadError"), "");
+    setAlert($("uploadZoneError"), "");
     if (!file) return;
     if (DOC_EXT.indexOf(extOf(file.name)) < 0) {
-      setAlert($("uploadError"), "只支持 .docx / .txt / .md 文件，当前为：" + (extOf(file.name) || "未知格式"));
+      setAlert($("uploadZoneError"), "只支持 .docx / .txt / .md 文件，当前为：" + (extOf(file.name) || "未知格式"));
       return;
     }
-    if (file.size > MAX_SIZE) { setAlert($("uploadError"), "文件超过 50MB 限制"); return; }
-    if (file.size === 0) { setAlert($("uploadError"), "文件为空，请重新选择"); return; }
+    if (file.size > MAX_SIZE) {
+      setAlert($("uploadZoneError"), "文件超过 " + (MAX_SIZE / 1024 / 1024) + "MB 限制");
+      return;
+    }
+    if (file.size === 0) { setAlert($("uploadZoneError"), "文件为空，请重新选择"); return; }
     state.file = file;
     var meta = $("fileMeta");
     meta.innerHTML = "";
@@ -1188,7 +1196,7 @@
         checkbox.disabled = false;
         status.textContent = "云端上传通道已开启（" + (data.endpoint_host || "已配置") + "）；默认不上传，只有你勾选后才会上传逐条确认的片段。";
       } else {
-        status.textContent = "云端上传通道未开启；反馈仍会保存到本机数据集。";
+        status.textContent = (data.reason || "云端上传通道未开启") + "；反馈仍会保存到本机数据集。";
       }
     }).catch(function () {
       status.textContent = "云端上传状态检查失败；反馈仍可保存到本机。";
@@ -1214,7 +1222,7 @@
     $("feedbackConsent").checked = false;
     $("feedbackUpload").checked = false;
     state.feedbackUploadSelection = {};
-    setFeedbackMode(defaultFeedbackMode($("nerFeedbackDomain").value));
+    applyFeedbackModeConstraints($("nerFeedbackDomain").value);
     $("feedbackConfirm").disabled = true;
     $("feedbackConfirm").textContent = "保存到本机";
     renderFeedbackPreview(records);
@@ -1894,7 +1902,7 @@
       });
     });
     $("nerFeedbackDomain").addEventListener("change", function () {
-      setFeedbackMode(defaultFeedbackMode(this.value));
+      applyFeedbackModeConstraints(this.value);
       try {
         renderFeedbackPreview(collectNerFeedbackRecords());
       } catch (_) {}

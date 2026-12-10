@@ -1,8 +1,8 @@
 {
-  "upload_url": "http://39.107.254.246/api/v1/feedback",
+  "upload_url": "https://your-domain.example.com/api/v1/feedback",
   "auth_header": "X-BidRedact-Feedback-Token",
   "auth_token_env": "REDACT_FEEDBACK_TOKEN",
-  "auth_token": "<从密码管理器粘贴 FEEDBACK_TOKEN>",
+  "auth_token": "<从密码管理器粘贴 FEEDBACK_UPLOAD_TOKEN>",
   "timeout_seconds": 12,
   "max_records": 2000,
   "max_payload_bytes": 2097152

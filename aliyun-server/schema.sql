@@ -38,3 +38,39 @@ CREATE TABLE IF NOT EXISTS feedback_submission_privacy (
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_feedback_records_item
   ON feedback_records(submission_id, category, entity, decision, context, occurrence_id);
+
+CREATE TABLE IF NOT EXISTS training_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_no TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'pending',
+  requested_by TEXT,
+  submission_ids TEXT NOT NULL,
+  sample_count INTEGER NOT NULL DEFAULT 0,
+  model_output TEXT,
+  metrics TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_training_jobs_status ON training_jobs(status, id);
+
+CREATE TABLE IF NOT EXISTS release_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  release_no TEXT NOT NULL UNIQUE,
+  job_no TEXT NOT NULL,
+  version TEXT NOT NULL,
+  notes TEXT,
+  model_output TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  package_key TEXT,
+  sha256 TEXT,
+  size INTEGER,
+  note TEXT,
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_release_jobs_status ON release_jobs(status, id);

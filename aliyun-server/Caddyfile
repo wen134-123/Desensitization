@@ -1,4 +1,11 @@
-{$BIDREACT_DOMAIN} {
+{
+	# 裸 IP 访问时部分客户端不发送 SNI，指定默认证书名避免 TLS 握手失败
+	default_sni {$BIDREACT_IP:127.0.0.1}
+	# 保留 HTTP 入口，避免旧客户端硬编码的 http:// 地址被重定向
+	auto_https disable_redirects
+}
+
+(bidredact_site) {
 	@backend path /api/v1/* /api/activate /api/heartbeat /manifest.json /download/* /healthz /admin
 
 	handle @backend {
@@ -17,4 +24,18 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 	}
+}
+
+{$BIDREACT_DOMAIN} {
+	import bidredact_site
+}
+
+https://{$BIDREACT_IP:127.0.0.1} {
+	tls {
+		issuer acme {
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+	import bidredact_site
 }

@@ -235,7 +235,43 @@ GET  /api/ner/feedback/config
 POST /api/v1/feedback
 ```
 
-客户端通过 `feedback_config.json` 配置 HTTPS 接收地址与低权限上传令牌；配置为空时应用仍只执行本机数据飞轮。云端反馈默认保留 180 天，可用管理员令牌按提交号删除。更新地址通过 `update_config.json` 指向 Worker 的 `GET /manifest.json`。
+客户端通过 `feedback_config.json` 配置 HTTPS 接收地址与仅可上传的令牌；导出令牌只保存在服务端，不能用客户端令牌导出数据。配置为空或地址不是 HTTPS 时，云端上传自动关闭，应用仍只执行本机数据飞轮。云端反馈默认保留 180 天，可用管理员令牌按提交号删除。更新地址通过 `update_config.json` 指向 Worker 的 `GET /manifest.json`。
+
+云端反馈进入训练流程：
+
+```bash
+# 1. 导出训练格式（扁平导出也可以，导入脚本会自动转换）
+curl -fsS "https://你的域名/api/v1/feedback/export.training.jsonl" \
+  -H "X-BidRedact-Feedback-Token: $FEEDBACK_EXPORT_TOKEN" -o feedback-training.jsonl
+
+# 2. 导入本机 raw_feedback；之后训练脚本会自动读取
+.venv-build/bin/python tools/import_feedback_export.py feedback-training.jsonl
+
+# 3. 训练候选模型
+.venv-build/bin/python tools/train_ner_from_feedback.py --epochs 3
+```
+
+后台审核 + 一键训练：
+
+1. 后台进入“识别反馈提交”，对提交点击“通过”；
+2. 点击“开始训练（已审核样本）”，创建训练任务；
+3. 训练机运行 worker 后会自动领取任务并训练：
+
+```bash
+export BIDREACT_TRAINING_TOKEN='服务端 .env 里的 TRAINING_WORKER_TOKEN'
+.venv-build/bin/python tools/training_worker.py
+```
+
+训练产物写入 `models/ner-candidate-<任务编号>`，后台“训练任务”页签可查看状态和结果。模型发布仍需人工跑回归门禁，不会自动替换线上模型。
+
+训练完成后，后台“训练任务”点击“提交发版”，创建发版任务。打包机运行：
+
+```bash
+export BIDREACT_TRAINING_TOKEN='服务端 .env 里的 TRAINING_WORKER_TOKEN'
+.venv-build/bin/python tools/release_worker.py
+```
+
+发版 worker 会替换候选模型、打包 `BidRedact-<版本>.dmg`，上传安装包并更新 `manifest.json`；客户端检查更新后即可看到新版本并由用户手动更新。
 
 Cloudflare 资源命名与部署约定：
 
