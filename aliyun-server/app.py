@@ -176,6 +176,28 @@ def issue_license(order: sqlite3.Row, machine: str, connection: sqlite3.Connecti
     return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
 
 
+def issue_expired_license(order: sqlite3.Row, machine: str) -> dict[str, Any]:
+    """激活码已退款作废时签发已过期许可证，让客户端立即失效"""
+    if LICENSE_SIGN_KEY is None:
+        raise HTTPException(status_code=503, detail="授权签发未配置，请联系支持邮箱")
+    expired_at = (datetime.now(timezone.utc) - timedelta(seconds=5)).replace(microsecond=0)
+    payload = {
+        "app": LICENSE_APP_ID,
+        "version": LICENSE_VERSION,
+        "machine": machine,
+        "plan": plan_label(order["plan"]),
+        "customer": order["email"],
+        "license_id": order["order_no"],
+        "issued_at": now_iso(),
+        "expires_at": expired_at.isoformat().replace("+00:00", "Z"),
+        "server": LICENSE_SERVER_URL,
+        "grace_days": 0,
+        "revoked": True,
+    }
+    signature = LICENSE_SIGN_KEY.sign(canonical_license_bytes(payload))
+    return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
+
+
 def issue_trial_license(trial: sqlite3.Row, machine: str) -> dict[str, Any]:
     """试用许可证：从激活时刻起 TRIAL_DAYS 天到期"""
     if LICENSE_SIGN_KEY is None:
@@ -2145,8 +2167,10 @@ def current_user(authorization: str = Header(default="")) -> dict[str, Any]:
             })
         else:
             subscription = connection.execute(
-                """SELECT plan, expires_at FROM subscriptions
-                   WHERE email = ? COLLATE NOCASE ORDER BY expires_at DESC LIMIT 1""",
+                """SELECT s.plan, s.expires_at FROM subscriptions s
+                   JOIN orders o ON o.order_no = s.order_no
+                   WHERE s.email = ? COLLATE NOCASE AND o.status = 'paid'
+                   ORDER BY s.expires_at DESC LIMIT 1""",
                 (user["email"],),
             ).fetchone()
             if subscription is not None:
@@ -2806,6 +2830,14 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
         ).fetchone()
         if bound is None:
             raise HTTPException(status_code=403, detail="许可证与设备不匹配")
+        machine_codes = connection.execute(
+            "SELECT code, revoked_at FROM activation_codes WHERE order_no = ? AND code IN "
+            "(SELECT activation_code FROM activations WHERE order_no = ? AND machine_id = ?)",
+            (order_no, order_no, machine),
+        ).fetchall()
+        if machine_codes and all(row["revoked_at"] for row in machine_codes):
+            # 该设备使用的激活码已退款作废：下发已过期许可证，客户端下次同步即失效
+            return {"license": issue_expired_license(order, machine), "revoked": True}
         return {"license": issue_license(order, machine, connection)}
     finally:
         connection.close()
