@@ -23,6 +23,10 @@ export type Order = {
   activation_code?: string | null;
   activation_codes?: ActivationCodeInfo[];
   activated_devices?: number;
+  invoiceable_cents?: number;
+  invoiced_cents?: number;
+  invoice_remaining_cents?: number;
+  has_pending_invoice?: boolean;
   last_activated_at?: string | null;
   refund_status?: "pending" | "approved" | "rejected" | null;
   refund_no?: string | null;
@@ -178,7 +182,7 @@ export function fetchMyInvoices() {
 
 export function requestInvoice(input: {
   order_no: string;
-  activation_code: string;
+  activation_code?: string;
   email?: string;
   title_type: "personal" | "company";
   title: string;

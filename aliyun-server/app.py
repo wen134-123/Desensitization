@@ -314,6 +314,23 @@ def migrate_activation_codes(connection: sqlite3.Connection) -> None:
                     break
 
 
+def fix_legacy_invoice_amounts(connection: sqlite3.Connection) -> None:
+    """修正历史整单发票：金额超过已激活激活码对应金额时作废，允许按新规则重开"""
+    invoices = connection.execute(
+        "SELECT * FROM invoices WHERE activation_code IS NULL AND status IN ('pending', 'issued')"
+    ).fetchall()
+    for invoice in invoices:
+        order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (invoice["order_no"],)).fetchone()
+        if order is None:
+            continue
+        state = invoice_state(connection, order)
+        if invoice["amount_cents"] > state["invoiceable_cents"]:
+            connection.execute(
+                "UPDATE invoices SET status = 'rejected', reject_reason = ?, updated_at = ? WHERE id = ?",
+                ("开票金额与已激活激活码数量不一致，请重新申请开票", now_iso(), invoice["id"]),
+            )
+
+
 def init_db() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -334,6 +351,7 @@ def init_db() -> None:
         )
         with connection:
             migrate_activation_codes(connection)
+            fix_legacy_invoice_amounts(connection)
     finally:
         connection.close()
 
@@ -513,6 +531,25 @@ def public_order(order: sqlite3.Row, connection: sqlite3.Connection | None = Non
     }
 
 
+def invoice_state(connection: sqlite3.Connection, order: sqlite3.Row) -> dict[str, Any]:
+    """按已激活的激活码计算可开票金额与剩余可开票金额"""
+    codes = order_activation_codes(connection, order)
+    invoiceable = sum(item["amount_cents"] for item in codes if item["activated_devices"] > 0)
+    invoiced = connection.execute(
+        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued')",
+        (order["order_no"],),
+    ).fetchone()["total"]
+    pending = connection.execute(
+        "SELECT 1 FROM invoices WHERE order_no = ? AND status = 'pending' LIMIT 1", (order["order_no"],)
+    ).fetchone()
+    return {
+        "invoiceable_cents": invoiceable,
+        "invoiced_cents": invoiced,
+        "invoice_remaining_cents": max(0, invoiceable - invoiced),
+        "has_pending_invoice": pending is not None,
+    }
+
+
 def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]:
     """订单的激活与退款附加状态"""
     devices = connection.execute(
@@ -524,7 +561,7 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
     refund = connection.execute(
         "SELECT status, refund_no, reason, handled_note, created_at FROM refund_requests WHERE order_no = ?", (order_no,)
     ).fetchone()
-    return {
+    result = {
         "activated_devices": devices,
         "last_activated_at": last_activation,
         "refund_status": refund["status"] if refund else None,
@@ -533,6 +570,10 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
         "refund_note": refund["handled_note"] if refund else None,
         "refund_created_at": refund["created_at"] if refund else None,
     }
+    order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+    if order is not None:
+        result.update(invoice_state(connection, order))
+    return result
 
 
 def has_pending_refund(connection: sqlite3.Connection, order_no: str) -> bool:
@@ -2500,7 +2541,6 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
     if payload.agree is not True:
         raise HTTPException(status_code=400, detail="请确认发票信息准确")
     order_no = compact(payload.order_no, 40).upper()
-    activation_code = compact(payload.activation_code, 80).upper()
     invoice_no = f"INV-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
     resubmitted = False
     connection = connect_db()
@@ -2512,58 +2552,33 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
             raise HTTPException(status_code=404, detail="未找到匹配订单")
         if order["status"] != "paid":
             raise HTTPException(status_code=400, detail="仅已支付订单可申请开票")
-        if not activation_code:
-            first_code = connection.execute(
-                "SELECT code FROM activation_codes WHERE order_no = ? ORDER BY slot LIMIT 1", (order_no,)
-            ).fetchone()
-            activation_code = first_code["code"] if first_code else (order["activation_code"] or "")
-        code_row = connection.execute(
-            "SELECT * FROM activation_codes WHERE order_no = ? AND code = ?", (order_no, activation_code)
-        ).fetchone()
-        if code_row is None:
-            if not activation_code or order["activation_code"] != activation_code:
-                raise HTTPException(status_code=400, detail="请选择要开票的激活码")
-            slot = 1
-            code_count = 1
-        else:
-            slot = int(code_row["slot"])
-            code_count = connection.execute(
-                "SELECT COUNT(*) AS total FROM activation_codes WHERE order_no = ?", (order_no,)
-            ).fetchone()["total"]
-        if connection.execute(
-            "SELECT 1 FROM activations WHERE order_no = ? AND activation_code = ? LIMIT 1",
-            (order_no, activation_code),
-        ).fetchone() is None:
-            raise HTTPException(status_code=400, detail="该激活码未使用（下载客户端后可激活使用），不支持开票")
-        amount_cents = allocate_amount_cents(order["amount_cents"], slot, code_count)
-        # 历史整单发票（无激活码）仍视为已覆盖整单
-        if connection.execute(
-            "SELECT 1 FROM invoices WHERE order_no = ? AND activation_code IS NULL AND status IN ('pending', 'issued') LIMIT 1",
-            (order_no,),
-        ).fetchone():
-            raise HTTPException(status_code=409, detail="该订单已整单申请开票，如需重新开票请联系支持邮箱")
+        state = invoice_state(connection, order)
+        if state["has_pending_invoice"]:
+            raise HTTPException(status_code=409, detail="该订单有开票申请正在处理，请等待处理结果")
+        if state["invoiceable_cents"] <= 0:
+            raise HTTPException(status_code=400, detail="激活码未使用（下载客户端后可激活使用），不支持开票")
+        amount_cents = state["invoice_remaining_cents"]
+        if amount_cents <= 0:
+            raise HTTPException(status_code=409, detail="当前已激活的激活码已全部开票，如需重新开票请联系支持邮箱")
         existing = connection.execute(
-            "SELECT * FROM invoices WHERE order_no = ? AND activation_code = ?", (order_no, activation_code)
+            "SELECT * FROM invoices WHERE order_no = ? AND status = 'rejected' ORDER BY created_at DESC LIMIT 1",
+            (order_no,),
         ).fetchone()
         if existing is not None:
-            if existing["status"] == "issued":
-                raise HTTPException(status_code=409, detail="该激活码的发票已开具，如需重新开票请联系支持邮箱")
-            if existing["status"] == "pending":
-                raise HTTPException(status_code=409, detail="该激活码已提交开票申请，请等待处理结果")
             # 驳回后允许修改信息重新提交，沿用原申请编号
             invoice_no = existing["invoice_no"]
             resubmitted = True
             with connection:
                 connection.execute(
                     """UPDATE invoices SET title_type = ?, title = ?, taxpayer_id = ?, receive_email = ?,
-                       phone = ?, remark = ?, amount_cents = ?, slot = ?, status = 'pending',
-                       reject_reason = NULL, provider = NULL, invoice_number = NULL, invoice_url = NULL,
-                       issued_at = NULL, updated_at = ?
+                       phone = ?, remark = ?, amount_cents = ?, activation_code = NULL, slot = NULL,
+                       status = 'pending', reject_reason = NULL, provider = NULL,
+                       invoice_number = NULL, invoice_url = NULL, issued_at = NULL, updated_at = ?
                        WHERE id = ?""",
                     (
                         payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
                         receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None,
-                        amount_cents, slot, now_iso(), existing["id"],
+                        amount_cents, now_iso(), existing["id"],
                     ),
                 )
         else:
@@ -2572,9 +2587,9 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
                     """INSERT INTO invoices
                        (id, invoice_no, order_no, activation_code, slot, user_id, email, amount_cents, currency,
                         title_type, title, taxpayer_id, receive_email, phone, remark, status, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                       VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
                     (
-                        str(uuid.uuid4()), invoice_no, order_no, activation_code, slot, order["user_id"], email,
+                        str(uuid.uuid4()), invoice_no, order_no, order["user_id"], email,
                         amount_cents, order["currency"], payload.title_type, compact(payload.title, 200),
                         payload.taxpayer_id.strip().upper() or None, receive_email,
                         compact(payload.phone, 40) or None, compact(payload.remark, 300) or None,
@@ -2582,7 +2597,7 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
                     ),
                 )
         invoice = connection.execute(
-            "SELECT * FROM invoices WHERE order_no = ? AND activation_code = ?", (order_no, activation_code)
+            "SELECT * FROM invoices WHERE invoice_no = ?", (invoice_no,)
         ).fetchone()
     finally:
         connection.close()
@@ -2591,7 +2606,7 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
             receive_email,
             f"遂新脱敏 发票申请确认 {invoice_no}",
             f"订单 {order_no} 的数电票申请已{'重新' if resubmitted else ''}提交。\n"
-            f"激活码：{activation_code}\n开票金额：¥{invoice['amount_cents'] / 100:.2f}\n"
+            f"开票金额：¥{invoice['amount_cents'] / 100:.2f}\n"
             f"申请编号：{invoice_no}\n状态：待开具。\n我们会在开具完成后发送发票链接。",
         )
     except Exception as exc:
