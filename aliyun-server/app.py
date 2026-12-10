@@ -177,9 +177,10 @@ def issue_license(order: sqlite3.Row, machine: str, connection: sqlite3.Connecti
 
 
 def issue_trial_license(trial: sqlite3.Row, machine: str) -> dict[str, Any]:
-    """试用许可证：真实 3 天到期，到期后客户端自然判过期"""
+    """试用许可证：从激活时刻起 TRIAL_DAYS 天到期"""
     if LICENSE_SIGN_KEY is None:
         raise HTTPException(status_code=503, detail="授权签发未配置，请联系支持邮箱")
+    base = trial["activated_at"] or now_iso()
     payload = {
         "app": LICENSE_APP_ID,
         "version": LICENSE_VERSION,
@@ -188,7 +189,7 @@ def issue_trial_license(trial: sqlite3.Row, machine: str) -> dict[str, Any]:
         "customer": trial["email"],
         "license_id": trial["code"],
         "issued_at": now_iso(),
-        "expires_at": trial["expires_at"] or trial_expires_at(trial["created_at"], TRIAL_DAYS),
+        "expires_at": trial["expires_at"] or trial_expires_at(base, TRIAL_DAYS),
         "server": LICENSE_SERVER_URL,
         "grace_days": 0,
     }
@@ -383,6 +384,7 @@ def init_db() -> None:
         )
         with connection:
             migrate_activation_codes(connection)
+            migrate_trial_expiries(connection)
             fix_legacy_invoice_amounts(connection)
     finally:
         connection.close()
@@ -673,6 +675,8 @@ def public_invoice(invoice: sqlite3.Row) -> dict[str, Any]:
 
 
 def public_trial(trial: sqlite3.Row) -> dict[str, Any]:
+    activated = trial["status"] == "activated"
+    days_left = trial_days_left(trial["expires_at"]) if activated else 0
     return {
         "status": trial["status"],
         "plan": trial["plan"],
@@ -681,11 +685,11 @@ def public_trial(trial: sqlite3.Row) -> dict[str, Any]:
         "expires_at": trial["expires_at"],
         "created_at": trial["created_at"],
         "issued_at": trial["issued_at"],
-        "days_left": trial_days_left(trial["expires_at"]),
+        "days_left": days_left,
         "message": (
-            "试用激活码已发放，请在客户端输入激活。"
-            if trial["status"] == "issued"
-            else "试用资格已登记；激活服务上线后会自动发放激活码。"
+            (f"试用已激活，剩余 {days_left} 天" if days_left > 0 else "试用已到期")
+            if activated
+            else "试用激活码已发放，激活后开始计算试用期"
         ),
     }
 
@@ -736,29 +740,47 @@ def trial_expires_at(timestamp: str, days: int = TRIAL_DAYS) -> str:
 
 
 def ensure_trial(connection: sqlite3.Connection, user_id: str, email: str, timestamp: str) -> sqlite3.Row:
-    """注册或登录后自动发放 TRIAL_DAYS 天试用；已发放的记录保持不变"""
+    """注册或登录后发放试用激活码；试用期从客户端激活时开始计算"""
     trial = connection.execute(
         "SELECT * FROM trial_requests WHERE user_id = ? OR email = ? ORDER BY created_at DESC LIMIT 1",
         (user_id, email),
     ).fetchone()
     if trial and trial["status"] != "pending":
         return trial
-    expires_at = trial_expires_at(timestamp)
     if trial:
         connection.execute(
             """UPDATE trial_requests SET status = 'issued', code = COALESCE(code, ?), duration_days = ?,
-               expires_at = COALESCE(expires_at, ?), issued_at = COALESCE(issued_at, ?) WHERE id = ?""",
-            (new_trial_code(), TRIAL_DAYS, expires_at, timestamp, trial["id"]),
+               issued_at = COALESCE(issued_at, ?) WHERE id = ?""",
+            (new_trial_code(), TRIAL_DAYS, timestamp, trial["id"]),
         )
         return connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial["id"],)).fetchone()
     trial_id = str(uuid.uuid4())
     connection.execute(
         """INSERT INTO trial_requests
            (id, user_id, email, code, status, plan, duration_days, created_at, issued_at, expires_at)
-           VALUES (?, ?, ?, ?, 'issued', 'trial', ?, ?, ?, ?)""",
-        (trial_id, user_id, email, new_trial_code(), TRIAL_DAYS, timestamp, timestamp, expires_at),
+           VALUES (?, ?, ?, ?, 'issued', 'trial', ?, ?, ?, NULL)""",
+        (trial_id, user_id, email, new_trial_code(), TRIAL_DAYS, timestamp, timestamp),
     )
     return connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial_id,)).fetchone()
+
+
+def migrate_trial_expiries(connection: sqlite3.Connection) -> None:
+    """试用期改为从激活时间开始：把旧的“申请时间 + 3 天”到期时间改为“激活时间 + 3 天”"""
+    rows = connection.execute(
+        "SELECT * FROM trial_requests WHERE activated_at IS NOT NULL"
+    ).fetchall()
+    for trial in rows:
+        days = int(trial["duration_days"] or TRIAL_DAYS)
+        try:
+            old_expires = trial_expires_at(trial["created_at"], days)
+            new_expires = trial_expires_at(trial["activated_at"], days)
+        except (TypeError, ValueError):
+            continue
+        if not trial["expires_at"] or trial["expires_at"] == old_expires:
+            connection.execute(
+                "UPDATE trial_requests SET status = 'activated', expires_at = ? WHERE id = ?",
+                (new_expires, trial["id"]),
+            )
 
 
 class FeedbackRecord(BaseModel):
@@ -1647,7 +1669,7 @@ def admin_db_rows(
             emails = [row["email"] for row in rows]
             placeholders = ",".join("?" * len(emails))
             for trial in connection.execute(
-                f"SELECT email, code, expires_at FROM trial_requests WHERE email IN ({placeholders}) ORDER BY created_at",
+                f"SELECT email, code, status, expires_at FROM trial_requests WHERE email IN ({placeholders}) ORDER BY created_at",
                 emails,
             ):
                 trials[str(trial["email"]).lower()] = trial
@@ -1670,6 +1692,8 @@ def admin_db_rows(
     records = []
     if table == "users":
         columns.extend(["试用剩余天数", "授权剩余天数"])
+    if table == "trial_requests":
+        columns.append("试用剩余天数")
     if table == "order_events":
         columns.append("邮箱")
     for row in rows:
@@ -1678,11 +1702,19 @@ def admin_db_rows(
             item["plan"] = plan_label(str(row["plan"]))
         if table == "order_events":
             item["邮箱"] = event_emails.get(str(row["order_id"]), "")
+        if table == "trial_requests":
+            if row["status"] != "activated":
+                item["试用剩余天数"] = "激活后开始计算"
+            else:
+                days = trial_days_left(row["expires_at"])
+                item["试用剩余天数"] = f"{days} 天" if days > 0 else "已过期"
         if table == "users":
             email = str(row["email"]).lower()
             trial = trials.get(email)
             if trial is None:
                 item["试用剩余天数"] = "未领取"
+            elif trial["status"] != "activated":
+                item["试用剩余天数"] = f"未激活 · {trial['code']}"
             else:
                 days = trial_days_left(trial["expires_at"])
                 item["试用剩余天数"] = (
@@ -1942,15 +1974,7 @@ async def create_order(payload: OrderRequest, authorization: str = Header(defaul
         order = connection.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     finally:
         connection.close()
-    try:
-        await send_email(email, f"遂新脱敏 订单确认 {order_no}", order_email_content(order))
-        email_sent = True
-        warning = None
-    except Exception as exc:
-        LOGGER.error("%s", exc)
-        email_sent = False
-        warning = "订单已创建，但确认邮件发送失败；请通过支持邮箱联系我们。"
-    return {"order": public_order(order), "email_sent": email_sent, "warning": warning}
+    return {"order": public_order(order), "email_sent": False}
 
 
 @app.post("/api/v1/orders/lookup")
@@ -2146,10 +2170,12 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
             if trial["activated_machine"]:
                 return {"ok": False, "error": "试用码已绑定其他设备，请联系支持邮箱解绑"}
             timestamp = now_iso()
+            expires_at = trial_expires_at(timestamp, int(trial["duration_days"] or TRIAL_DAYS))
             with connection:
                 connection.execute(
-                    "UPDATE trial_requests SET activated_at = ?, activated_machine = ? WHERE id = ?",
-                    (timestamp, machine, trial["id"]),
+                    "UPDATE trial_requests SET status = 'activated', activated_at = ?, activated_machine = ?, "
+                    "expires_at = ? WHERE id = ?",
+                    (timestamp, machine, expires_at, trial["id"]),
                 )
             return {"ok": True, "order_no": trial["code"], "devices_used": 1, "devices_limit": 1, "trial": True}
         if has_pending_refund(connection, order["order_no"]):
@@ -2459,11 +2485,14 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
             already_activated = trial["activated_machine"] == machine
             if not already_activated:
                 timestamp = now_iso()
+                expires_at = trial_expires_at(timestamp, int(trial["duration_days"] or TRIAL_DAYS))
                 with connection:
                     connection.execute(
-                        "UPDATE trial_requests SET activated_at = ?, activated_machine = ? WHERE id = ?",
-                        (timestamp, machine, trial["id"]),
+                        "UPDATE trial_requests SET status = 'activated', activated_at = ?, activated_machine = ?, "
+                        "expires_at = ? WHERE id = ?",
+                        (timestamp, machine, expires_at, trial["id"]),
                     )
+                trial = connection.execute("SELECT * FROM trial_requests WHERE id = ?", (trial["id"],)).fetchone()
             return {"license": issue_trial_license(trial, machine), "already_activated": already_activated}
         if has_pending_refund(connection, order["order_no"]):
             raise HTTPException(status_code=409, detail="该订单正在退款审核中，请等待审核结果后再激活")

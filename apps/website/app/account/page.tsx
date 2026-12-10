@@ -630,8 +630,14 @@ export default function AccountPage() {
               <p className="legal-updated">
                 试用期：
                 {trial.status === "activated" ? "已激活" : trial.status === "issued" ? "已开通" : "已登记"}
-                {trial.expires_at && ` · 到期 ${fmtDate(trial.expires_at)}`}
-                {` · ${trial.days_left > 0 ? `剩余 ${trial.days_left} 天` : "已到期"}`}
+                {trial.status === "activated" ? (
+                  <>
+                    {trial.expires_at && ` · 到期 ${fmtDate(trial.expires_at)}`}
+                    {` · ${trial.days_left > 0 ? `剩余 ${trial.days_left} 天` : "已到期"}`}
+                  </>
+                ) : (
+                  ` · 激活后开始计算 ${trial.duration_days} 天`
+                )}
                 {trial.code && <> · 激活码：<code className="trial-code">{trial.code}</code></>}
               </p>
             )}
