@@ -341,6 +341,33 @@ button, input, textarea, select { font: inherit; }
 .user-dropdown a:hover,
 .user-dropdown button:hover { background: #f7faff; color: var(--primary); }
 .user-dropdown button:last-child { border-bottom: 0; color: #dc2626; }
+.user-avatar-wrap { position: relative; display: inline-flex; flex: none; }
+.notify-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.user-notify-badge { position: absolute; top: -6px; right: -7px; box-shadow: 0 0 0 2px #fff; }
+.user-dropdown a .notify-badge,
+.user-dropdown button .notify-badge { margin-left: auto; }
+.notify-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  vertical-align: middle;
+}
 .btn-outline { border: 1px solid #c9d7e6; color: #24435c; background: #fff; }
 .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
 .site-modal {
@@ -1459,6 +1486,9 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .order-actions.order-actions-foot { margin: 0; padding: 0 24px 20px; }
 .order-refund { padding: 0 24px 18px; }
 .order-invoice { padding: 0 24px 18px; }
+.order-extra { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 0 24px 18px; }
+.order-extra.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+.order-extra-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .invoice-details { border-top: 1px dashed #e8dcc4; padding-top: 10px; font-size: 12.5px; color: #5b6472; }
 .invoice-details summary { cursor: pointer; font-weight: 700; color: #1f5ae0; }
 .invoice-details p { margin: 6px 0 0; word-break: break-all; }
@@ -1524,6 +1554,8 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
   .order-code-row code { font-size: 19px; }
   .order-refund { padding: 0 18px 16px; }
   .order-invoice { padding: 0 18px 16px; }
+  .order-extra { padding: 0 18px 16px; }
+  .order-extra.two-col { grid-template-columns: 1fr; }
   .refund-modal { padding: 22px 18px 18px; }
 }
 

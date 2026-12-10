@@ -53,6 +53,15 @@ export type Refund = {
   handled_at?: string;
 };
 
+export type NotificationSummary = {
+  invoice_count: number;
+  feedback_count: number;
+  total: number;
+  invoice_nos: string[];
+  invoice_order_nos: string[];
+  feedback_nos: string[];
+};
+
 export type LicenseSummary = {
   activated: boolean;
   plan_label: string;
@@ -210,6 +219,14 @@ export function cancelInvoice(invoice_no: string, email?: string) {
     method: "POST",
     body: JSON.stringify({ email: email || "" }),
   });
+}
+
+export function fetchNotifications() {
+  return request<NotificationSummary>("/api/v1/notifications");
+}
+
+export function markNotificationsRead(kind: "invoice" | "feedback") {
+  return request<{ ok: boolean }>(`/api/v1/notifications/${kind}/read`, { method: "POST" });
 }
 
 export function fetchMyTrial() {

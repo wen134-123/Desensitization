@@ -3,7 +3,9 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   email_verified INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
-  last_login_at TEXT
+  last_login_at TEXT,
+  invoice_seen_at TEXT,
+  feedback_seen_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS auth_codes (

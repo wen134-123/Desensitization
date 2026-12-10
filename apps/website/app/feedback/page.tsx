@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DisabledButton } from "@/components/disabled-button";
-import { fetchMyUserFeedback, hasSessionToken, submitUserFeedback, type UserFeedback } from "@/lib/api";
+import { fetchMyUserFeedback, fetchNotifications, hasSessionToken, markNotificationsRead, submitUserFeedback, type UserFeedback } from "@/lib/api";
 
 function fmtTime(value?: string | null) {
   if (!value) return "";
@@ -21,6 +21,7 @@ function fmtTime(value?: string | null) {
 export default function FeedbackPage() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [feedbacks, setFeedbacks] = useState<UserFeedback[]>([]);
+  const [unreadFeedbackNos, setUnreadFeedbackNos] = useState<string[]>([]);
   const [category, setCategory] = useState<"suggestion" | "bug" | "other">("suggestion");
   const [content, setContent] = useState("");
   const [contact, setContact] = useState("");
@@ -45,6 +46,12 @@ export default function FeedbackPage() {
     setLoggedIn(true);
     void fetchMyUserFeedback()
       .then((result) => setFeedbacks(result.feedbacks))
+      .catch(() => undefined);
+    void fetchNotifications()
+      .then((result) => {
+        setUnreadFeedbackNos(result.feedback_nos);
+        if (result.feedback_count > 0) void markNotificationsRead("feedback");
+      })
       .catch(() => undefined);
   }, []);
 
@@ -145,7 +152,10 @@ export default function FeedbackPage() {
                 {feedbacks.map((item) => (
                   <article className="feedback-item" key={item.feedback_no}>
                     <div className="feedback-head">
-                      <b>{item.category_label}</b>
+                      <b>
+                        {unreadFeedbackNos.includes(item.feedback_no) && <span className="notify-dot" aria-label="有处理进度更新" />}
+                        {item.category_label}
+                      </b>
                       <em className={`feedback-status ${item.status === "handled" ? "is-handled" : "is-pending"}`}>
                         {item.status === "handled" ? "已处理" : "待处理"}
                       </em>

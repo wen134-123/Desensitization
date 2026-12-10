@@ -361,6 +361,12 @@ def init_db() -> None:
         for column in ("revoked_at", "refund_no"):
             if code_columns and column not in code_columns:
                 connection.execute(f"ALTER TABLE activation_codes ADD COLUMN {column} TEXT")
+        user_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(users)").fetchall()
+        }
+        for column in ("invoice_seen_at", "feedback_seen_at"):
+            if user_columns and column not in user_columns:
+                connection.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT")
         connection.execute("DROP INDEX IF EXISTS idx_invoices_order")
         connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_order_code "
@@ -2804,6 +2810,64 @@ def my_invoices(authorization: str = Header(default="")) -> dict[str, Any]:
     finally:
         connection.close()
     return {"invoices": [public_invoice(row) for row in rows]}
+
+
+@app.get("/api/v1/notifications")
+def my_notifications(authorization: str = Header(default="")) -> dict[str, Any]:
+    """个人中心与意见反馈的红点数量：发票状态变化、反馈处理变化"""
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    email = normalize_email(session["email"])
+    connection = connect_db()
+    try:
+        user = connection.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        invoice_seen = user["invoice_seen_at"] if user is not None else None
+        feedback_seen = user["feedback_seen_at"] if user is not None else None
+        invoice_rows = connection.execute(
+            """SELECT invoice_no, order_no FROM invoices
+               WHERE email = ? COLLATE NOCASE AND status IN ('issued', 'rejected')
+                 AND (? IS NULL OR updated_at > ?)""",
+            (email, invoice_seen, invoice_seen),
+        ).fetchall()
+        feedback_rows = connection.execute(
+            """SELECT feedback_no FROM user_feedback
+               WHERE email = ? COLLATE NOCASE AND status = 'handled'
+                 AND (? IS NULL OR handled_at > ?)""",
+            (email, feedback_seen, feedback_seen),
+        ).fetchall()
+    finally:
+        connection.close()
+    return {
+        "invoice_count": len(invoice_rows),
+        "feedback_count": len(feedback_rows),
+        "total": len(invoice_rows) + len(feedback_rows),
+        "invoice_nos": [row["invoice_no"] for row in invoice_rows],
+        "invoice_order_nos": sorted({row["order_no"] for row in invoice_rows}),
+        "feedback_nos": [row["feedback_no"] for row in feedback_rows],
+    }
+
+
+@app.post("/api/v1/notifications/{kind}/read")
+def mark_notifications_read(kind: str, authorization: str = Header(default="")) -> dict[str, Any]:
+    if kind not in {"invoice", "feedback"}:
+        raise HTTPException(status_code=400, detail="通知类型无效")
+    session = read_session(authorization)
+    if not session:
+        raise HTTPException(status_code=401, detail="未登录")
+    column = "invoice_seen_at" if kind == "invoice" else "feedback_seen_at"
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        with connection:
+            updated = connection.execute(
+                f"UPDATE users SET {column} = ? WHERE id = ?", (timestamp, session["user_id"])
+            )
+        if updated.rowcount == 0:
+            raise HTTPException(status_code=404, detail="未找到用户")
+    finally:
+        connection.close()
+    return {"ok": True, "kind": kind, "seen_at": timestamp}
 
 
 @app.get("/api/v1/admin/invoices/export.csv")

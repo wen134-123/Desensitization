@@ -9,9 +9,11 @@ import {
   fetchMyInvoices,
   fetchMyTrial,
   fetchMyOrders,
+  fetchNotifications,
   hasSessionToken,
   logout,
   lookupOrder,
+  markNotificationsRead,
   requestCode,
   setSessionToken,
   verifyCode,
@@ -60,10 +62,10 @@ function invoiceStatusLabel(status: Invoice["status"]) {
   return "待开具";
 }
 
-function InvoiceDetails({ invoice, onCancel }: { invoice: Invoice; onCancel?: (invoice: Invoice) => void }) {
+function InvoiceDetails({ invoice, onCancel, unread = false }: { invoice: Invoice; onCancel?: (invoice: Invoice) => void; unread?: boolean }) {
   return (
     <details className="invoice-details">
-      <summary>开票信息 · {invoiceStatusLabel(invoice.status)} · ¥{(invoice.amount_cents / 100).toFixed(2)}</summary>
+      <summary>{unread && <span className="notify-dot" aria-label="有状态更新" />}开票信息 · {invoiceStatusLabel(invoice.status)} · ¥{(invoice.amount_cents / 100).toFixed(2)}</summary>
       <p>申请编号：{invoice.invoice_no}</p>
       <p>开票金额：¥{(invoice.amount_cents / 100).toFixed(2)}</p>
       <p>抬头：{invoice.title}（{invoice.title_type === "company" ? "单位" : "个人"}）</p>
@@ -109,6 +111,7 @@ function OrderCard({
   onInvoice,
   onRefund,
   onCancelInvoice,
+  unreadInvoiceNos = [],
 }: {
   order: Order;
   invoices?: Invoice[];
@@ -116,6 +119,7 @@ function OrderCard({
   onInvoice?: () => void;
   onRefund?: (code: string, amountCents: number) => void;
   onCancelInvoice?: (invoice: Invoice) => void;
+  unreadInvoiceNos?: string[];
 }) {
   const paid = order.status === "paid";
   const status = orderStatusMeta(order);
@@ -264,15 +268,28 @@ function OrderCard({
                 )}
               </div>
             )}
-            {refund && <RefundDetails refund={refund} />}
           </div>
         );
       })}
-      {invoices.length > 0 && (
-        <div className="order-invoice">
-          {invoices.map((invoice) => (
-            <InvoiceDetails key={invoice.invoice_no} invoice={invoice} onCancel={onCancelInvoice} />
-          ))}
+      {(refunds.length > 0 || invoices.length > 0) && (
+        <div className={`order-extra${refunds.length > 0 && invoices.length > 0 ? " two-col" : ""}`}>
+          {refunds.length > 0 && (
+            <div className="order-extra-col">
+              {refunds.map((refund) => <RefundDetails key={refund.refund_no} refund={refund} />)}
+            </div>
+          )}
+          {invoices.length > 0 && (
+            <div className="order-extra-col">
+              {invoices.map((invoice) => (
+                <InvoiceDetails
+                  key={invoice.invoice_no}
+                  invoice={invoice}
+                  onCancel={onCancelInvoice}
+                  unread={unreadInvoiceNos.includes(invoice.invoice_no)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
       {!codes.length && order.refund_status && (
@@ -298,6 +315,7 @@ export default function AccountPage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [unreadInvoiceNos, setUnreadInvoiceNos] = useState<string[]>([]);
   const [trial, setTrial] = useState<Trial | null>(null);
   const [invoiceTitleType, setInvoiceTitleType] = useState<"personal" | "company">("company");
   const [invoiceTitle, setInvoiceTitle] = useState("");
@@ -356,6 +374,20 @@ export default function AccountPage() {
             ? "请勾选开票信息确认"
             : "";
 
+  const loadInvoiceNotifications = async () => {
+    if (!hasSessionToken()) {
+      setUnreadInvoiceNos([]);
+      return;
+    }
+    try {
+      const result = await fetchNotifications();
+      setUnreadInvoiceNos(result.invoice_nos);
+      if (result.invoice_count > 0) await markNotificationsRead("invoice");
+    } catch {
+      setUnreadInvoiceNos([]);
+    }
+  };
+
   const loadUser = async () => {
     if (!hasSessionToken()) return;
     try {
@@ -367,6 +399,7 @@ export default function AccountPage() {
       setInvoices(invoiceResult.invoices);
       const trialResult = await fetchMyTrial();
       setTrial(trialResult.trial);
+      await loadInvoiceNotifications();
     } catch {
       clearSessionToken();
       setUser(null);
@@ -388,6 +421,7 @@ export default function AccountPage() {
         if (cancelled) return;
         setInvoices(invoiceResult.invoices);
         setTrial(trialResult.trial);
+        await loadInvoiceNotifications();
       } catch {
         if (!cancelled) clearSessionToken();
       }
@@ -652,6 +686,7 @@ export default function AccountPage() {
                       onCancelInvoice={order.status === "paid"
                         ? (invoice) => void cancelInvoiceRequest(order, invoice)
                         : undefined}
+                      unreadInvoiceNos={unreadInvoiceNos}
                     />
                   ))
                 : <p>暂无订单。</p>}

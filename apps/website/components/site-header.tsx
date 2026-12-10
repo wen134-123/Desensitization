@@ -4,7 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthModal } from "@/components/auth-modal";
-import { clearSessionToken, fetchCurrentUser, hasSessionToken, logout, type CurrentUser } from "@/lib/api";
+import {
+  clearSessionToken,
+  fetchCurrentUser,
+  fetchNotifications,
+  hasSessionToken,
+  logout,
+  type CurrentUser,
+  type NotificationSummary,
+} from "@/lib/api";
 
 const navigation = [
   { href: "/#features", label: "核心能力" },
@@ -23,11 +31,13 @@ export function SiteHeader() {
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationSummary | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const loadUser = async () => {
     if (!hasSessionToken()) {
       setUser(null);
+      setNotifications(null);
       return;
     }
     try {
@@ -39,9 +49,26 @@ export function SiteHeader() {
     }
   };
 
+  const loadNotifications = async () => {
+    if (!hasSessionToken()) {
+      setNotifications(null);
+      return;
+    }
+    try {
+      setNotifications(await fetchNotifications());
+    } catch {
+      setNotifications(null);
+    }
+  };
+
   useEffect(() => {
     void loadUser();
+    void loadNotifications();
   }, [pathname]);
+
+  useEffect(() => {
+    if (menuOpen) void loadNotifications();
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -70,8 +97,11 @@ export function SiteHeader() {
     } finally {
       clearSessionToken();
       setUser(null);
+      setNotifications(null);
     }
   };
+
+  const badgeText = (count: number) => (count > 99 ? "99+" : String(count));
 
   return (
     <>
@@ -93,7 +123,14 @@ export function SiteHeader() {
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((value) => !value)}
               >
-                <span className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</span>
+                <span className="user-avatar-wrap">
+                  <span className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</span>
+                  {notifications && notifications.total > 0 && (
+                    <span className="notify-badge user-notify-badge" aria-label={`${notifications.total} 条未读通知`}>
+                      {badgeText(notifications.total)}
+                    </span>
+                  )}
+                </span>
                 <span className="user-name">{user.email}</span>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
@@ -103,8 +140,18 @@ export function SiteHeader() {
                     <strong>当前登录</strong>
                     <span>{user.email}</span>
                   </div>
-                  <Link href="/account" role="menuitem">个人中心</Link>
-                  <Link href="/feedback" role="menuitem">意见反馈</Link>
+                  <Link href="/account" role="menuitem">
+                    <span>个人中心</span>
+                    {notifications && notifications.invoice_count > 0 && (
+                      <span className="notify-badge">{badgeText(notifications.invoice_count)}</span>
+                    )}
+                  </Link>
+                  <Link href="/feedback" role="menuitem">
+                    <span>意见反馈</span>
+                    {notifications && notifications.feedback_count > 0 && (
+                      <span className="notify-badge">{badgeText(notifications.feedback_count)}</span>
+                    )}
+                  </Link>
                   <button type="button" role="menuitem" onClick={handleLogout}>退出登录</button>
                 </div>
               )}
@@ -165,7 +212,7 @@ export function SiteHeader() {
           <path d="m6 10 6-6 6 6M12 4v16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <AuthModal open={authOpen} mode={authMode} onClose={() => setAuthOpen(false)} onSuccess={(email) => setUser({ email })} />
+      <AuthModal open={authOpen} mode={authMode} onClose={() => setAuthOpen(false)} onSuccess={(email) => { setUser({ email }); void loadNotifications(); }} />
     </>
   );
 }
