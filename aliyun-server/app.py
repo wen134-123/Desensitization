@@ -555,6 +555,7 @@ def public_order(order: sqlite3.Row, connection: sqlite3.Connection | None = Non
     finally:
         if own_connection:
             connection.close()
+    active_code = next((item["code"] for item in codes if not item["refunded"]), None)
     return {
         "order_no": order["order_no"],
         "email": order["email"],
@@ -564,7 +565,7 @@ def public_order(order: sqlite3.Row, connection: sqlite3.Connection | None = Non
         "status": order["status"],
         "created_at": order["created_at"],
         "paid_at": order["paid_at"],
-        "activation_code": codes[0]["code"] if codes else order["activation_code"],
+        "activation_code": active_code or (codes[0]["code"] if codes else order["activation_code"]),
         "activation_codes": codes,
     }
 
@@ -1045,6 +1046,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     input { min-width: 260px; padding: 10px 14px; border: 1px solid #c9d7e6; border-radius: 10px; background: #fff; }
     button { padding: 10px 16px; border: 0; border-radius: 10px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; }
     button.secondary { background: #eef2f8; color: #24435c; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
     .card { background: #fff; border: 1px solid #e3ebf5; border-radius: 16px; overflow: auto; box-shadow: 0 14px 40px rgba(15,35,60,.07); }
     table { width: max-content; min-width: 100%; border-collapse: collapse; }
     th, td { padding: 12px 14px; border-bottom: 1px solid #edf2f8; text-align: left; vertical-align: top; max-width: 460px; overflow-wrap: anywhere; font-size: 13px; }
@@ -1062,6 +1064,30 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .dialog input { display: block; width: 100%; min-width: 0; margin-top: 6px; }
     .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
     .error { color: #c0392b; font-size: 13px; margin: 4px 0 0; }
+    th.actions, td.actions { position: sticky; right: 0; background: #fff; box-shadow: -10px 0 16px rgba(15,35,60,.05); white-space: nowrap; }
+    th.actions { background: #f7faff; z-index: 1; }
+    tr:hover td.actions { background: #fafcff; }
+    .link-btn { background: none; padding: 0; border-radius: 0; color: #1664ff; font-weight: 700; }
+    .link-btn + .link-btn { margin-left: 12px; }
+    .link-btn.danger { color: #c0392b; }
+    .refund-dialog { width: min(560px, 100%); border-radius: 20px; padding: 28px; }
+    .refund-dialog h3 { margin: 0 0 4px; font-size: 20px; }
+    .refund-order { margin: 0 0 4px; font-size: 13px; color: #64748b; }
+    .refund-amount { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #f7faff; border: 1px solid #e3ebf5; }
+    .refund-amount span { font-size: 13px; font-weight: 700; color: #5b6472; }
+    .refund-amount b { font-size: 24px; color: #22314a; }
+    .code-list { display: grid; gap: 8px; margin: 12px 0 16px; }
+    .code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #fbfcfe; border: 1px solid #e8eef7; }
+    .code-row code { font-size: 13px; color: #24435c; }
+    .chip { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .chip.used { background: #e9f8ef; color: #15803d; }
+    .chip.unused { background: #f1f3f6; color: #6b7280; }
+    .chip.refunded { background: #fdecec; color: #b91c1c; }
+    .refund-tip { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #fffaf0; border: 1px solid #f0e2c0; color: #8a6a1f; font-size: 12.5px; }
+    .refund-tip.danger { background: #fdecec; border-color: #f5c2c2; color: #b91c1c; }
+    .dialog textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 10px 12px; border: 1px solid #c9d7e6; border-radius: 10px; font: inherit; }
+    .dialog label.check { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: #24435c; }
+    .dialog label.check input { width: auto; min-width: 0; margin: 0; }
   </style>
 </head>
 <body>
@@ -1196,15 +1222,15 @@ ADMIN_UI_HTML = r"""<!doctype html>
         return value;
       };
       const isFeedback = data.table === "user_feedback";
-      const actionHead = isInvoice || isRefund || isFeedback || isOrders ? "<th>操作</th>" : "";
+      const actionHead = isInvoice || isRefund || isFeedback || isOrders ? '<th class="actions">操作</th>' : "";
       const actionCell = (row) => isInvoice
-        ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button> <button class="secondary" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
+        ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="issueInvoice('${row.invoice_no}')">开具</button><button class="link-btn" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
-          ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="decideRefund('${row.refund_no}','approved')">批准</button> <button class="secondary" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
+          ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="decideRefund('${row.refund_no}','approved')">批准</button><button class="link-btn danger" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
           : isFeedback
-            ? `<td>${row.status === "new" ? `<button class="secondary" onclick="handleFeedback('${row.feedback_no}')">标记已处理</button>` : ""}</td>`
+            ? `<td class="actions">${row.status === "new" ? `<button class="link-btn" onclick="handleFeedback('${row.feedback_no}')">标记已处理</button>` : ""}</td>`
             : isOrders
-              ? `<td>${row.status === "paid" ? `<button class="secondary" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
+              ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
               : "";
       document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`).join("")}</tbody></table>`;
     }
@@ -1248,28 +1274,90 @@ ADMIN_UI_HTML = r"""<!doctype html>
     }
 
     async function manualRefund(orderNo) {
-      const code = window.prompt(`手动退款订单 ${orderNo}\n如需只退指定未激活激活码，请输入激活码；留空则退所有未使用的激活码：`, "");
-      if (code === null) return;
-      if (!window.confirm(`请先在支付宝商家后台完成退款。\n\n确认订单 ${orderNo} 已完成退款，并作废对应未使用激活码？`)) return;
-      const note = window.prompt("处理备注（选填）：", "管理员手动退款");
-      if (note === null) return;
+      const response = await fetch(`/api/v1/admin/orders/${encodeURIComponent(orderNo)}/refund-info`, {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const info = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(info.detail || info.error || "加载退款信息失败"); return; }
+      const order = info.order;
+      const codes = info.codes || [];
+      const eligible = codes.filter((item) => item.activated_devices > 0 && !item.refunded);
+      const blocked = Boolean(info.invoice_blocked || info.pending_refund || !eligible.length);
+      const codeRows = codes.map((item) => {
+        const label = item.refunded ? "已退款" : item.activated_devices > 0 ? "已使用" : "未使用";
+        const cls = item.refunded ? "refunded" : item.activated_devices > 0 ? "used" : "unused";
+        return `<div class="code-row"><div><b>激活码 ${item.slot}/${codes.length}</b><br><code>${escapeHtml(item.code)}</code></div><span class="chip ${cls}">${label}</span></div>`;
+      }).join("");
+      const warning = info.invoice_blocked
+        ? '<p class="refund-tip danger">该订单已开票或开票处理中，不能退款。</p>'
+        : info.pending_refund
+          ? '<p class="refund-tip danger">该订单已有待审核退款申请，请先到退款申请中处理。</p>'
+          : eligible.length
+            ? '<p class="refund-tip">仅“已使用”的激活码可手动退款；未使用的激活码请让用户自行申请。请先在支付宝商家后台完成退款。</p>'
+            : '<p class="refund-tip danger">没有可退款的已使用激活码。</p>';
+      document.body.insertAdjacentHTML("beforeend", `
+        <div class="overlay" id="refundOverlay">
+          <div class="dialog refund-dialog" role="dialog" aria-modal="true">
+            <h3>手动退款</h3>
+            <p class="refund-order">订单 ${escapeHtml(order.order_no)} · ${escapeHtml(order.email)}</p>
+            <div class="refund-amount"><span>订单金额</span><b>¥${(order.amount_cents / 100).toFixed(2)}</b></div>
+            <div class="code-list">${codeRows || '<p class="muted">该订单没有激活码</p>'}</div>
+            ${warning}
+            <label>处理备注（选填）
+              <textarea id="refundNote" rows="2">管理员手动退款</textarea>
+            </label>
+            <label class="check"><input type="checkbox" id="refundAck"> 我已在支付宝商家后台完成退款</label>
+            <p class="error" id="refundError" hidden></p>
+            <div class="actions">
+              <button class="secondary" type="button" onclick="closeRefundModal()">取消</button>
+              <button type="button" id="refundConfirmBtn" onclick="submitManualRefund('${order.order_no}')" disabled>确认已退款并作废</button>
+            </div>
+          </div>
+        </div>`);
+      const ack = document.getElementById("refundAck");
+      if (ack) {
+        ack.addEventListener("change", () => {
+          const btn = document.getElementById("refundConfirmBtn");
+          if (btn) btn.disabled = !ack.checked || blocked;
+        });
+      }
+    }
+
+    function closeRefundModal() {
+      const overlay = document.getElementById("refundOverlay");
+      if (overlay) overlay.remove();
+    }
+
+    async function submitManualRefund(orderNo) {
+      const noteEl = document.getElementById("refundNote");
+      const errorBox = document.getElementById("refundError");
+      const button = document.getElementById("refundConfirmBtn");
+      const note = noteEl ? noteEl.value.trim() : "";
+      if (button) { button.disabled = true; button.textContent = "处理中…"; }
       const response = await fetch(`/api/v1/admin/orders/${encodeURIComponent(orderNo)}/refund`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
         },
-        body: JSON.stringify({ activation_code: code.trim(), note })
+        body: JSON.stringify({ activation_code: "", note })
       });
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) { alert(payload.detail || payload.error || "退款失败"); return; }
+      if (!response.ok) {
+        if (errorBox) { errorBox.textContent = payload.detail || payload.error || "退款失败"; errorBox.hidden = false; }
+        if (button) { button.disabled = false; button.textContent = "确认已退款并作废"; }
+        return;
+      }
       const total = (payload.refunds || []).reduce((sum, item) => sum + (item.amount_cents || 0), 0);
+      closeRefundModal();
       alert(`已按手动退款处理 ${(payload.refunds || []).length} 个激活码，合计 ¥${(total / 100).toFixed(2)}`);
       refresh();
     }
 
-    async function handleFeedback(feedbackNo) {      const note = window.prompt(`标记 ${feedbackNo} 为已处理\n处理备注（选填）：`, "");
+    async function handleFeedback(feedbackNo) {
+      const note = window.prompt(`标记 ${feedbackNo} 为已处理\n处理备注（选填）：`, "");
       if (note === null) return;
       const response = await fetch(`/api/v1/admin/user-feedback/${encodeURIComponent(feedbackNo)}`, {
         method: "POST",
@@ -2365,14 +2453,11 @@ def apply_refund_success(connection: sqlite3.Connection, order: sqlite3.Row, ref
             "SELECT COUNT(*) AS total FROM activation_codes WHERE order_no = ? AND revoked_at IS NULL",
             (order["order_no"],),
         ).fetchone()["total"]
-        used = connection.execute(
-            "SELECT COUNT(DISTINCT machine_id) AS total FROM activations WHERE order_no = ?", (order["order_no"],)
-        ).fetchone()["total"]
         primary = connection.execute(
             "SELECT code FROM activation_codes WHERE order_no = ? AND revoked_at IS NULL ORDER BY slot LIMIT 1",
             (order["order_no"],),
         ).fetchone()
-        if remaining == 0 and used == 0:
+        if remaining == 0:
             connection.execute(
                 "UPDATE orders SET status = 'refunded', activation_code = NULL, updated_at = ? WHERE id = ?",
                 (timestamp, order["id"]),
@@ -3116,13 +3201,48 @@ async def mark_order_paid(
     return {"order": public_order(updated)}
 
 
+@app.get("/api/v1/admin/orders/{order_no}/refund-info")
+def admin_refund_info(order_no: str, authorization: str = Header(default="")) -> dict[str, Any]:
+    """手动退款弹窗所需的订单与激活码状态"""
+    require_admin_token(authorization)
+    clean_no = compact(order_no, 40).upper()
+    connection = connect_db()
+    try:
+        order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (clean_no,)).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="未找到订单")
+        codes = order_activation_codes(connection, order)
+        invoice_blocked = connection.execute(
+            "SELECT 1 FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued') LIMIT 1",
+            (clean_no,),
+        ).fetchone() is not None
+        pending_refund = connection.execute(
+            "SELECT 1 FROM refund_requests WHERE order_no = ? AND status = 'pending' LIMIT 1",
+            (clean_no,),
+        ).fetchone() is not None
+    finally:
+        connection.close()
+    return {
+        "order": {
+            "order_no": order["order_no"],
+            "email": order["email"],
+            "amount_cents": order["amount_cents"],
+            "currency": order["currency"],
+            "status": order["status"],
+        },
+        "codes": codes,
+        "invoice_blocked": invoice_blocked,
+        "pending_refund": pending_refund,
+    }
+
+
 @app.post("/api/v1/admin/orders/{order_no}/refund")
 def admin_refund_order(
     order_no: str,
     payload: AdminOrderRefundRequest,
     authorization: str = Header(default=""),
 ) -> dict[str, Any]:
-    """管理员手动退款：仅处理未使用且未退款的激活码；已开票订单禁止退款"""
+    """管理员手动退款：仅处理已使用且未退款的激活码；已开票订单禁止退款"""
     require_admin_token(authorization)
     clean_no = compact(order_no, 40).upper()
     code = compact(payload.activation_code, 80).upper()
@@ -3150,19 +3270,19 @@ def admin_refund_order(
             target = next((item for item in codes if item["code"] == code), None)
             if target is None:
                 raise HTTPException(status_code=404, detail="激活码不属于该订单")
-            if target["activated_devices"] > 0:
-                raise HTTPException(status_code=400, detail="该激活码已使用，不支持退款")
+            if target["activated_devices"] == 0:
+                raise HTTPException(status_code=400, detail="该激活码未使用，请由用户自行申请退款")
             if target["refunded"]:
                 raise HTTPException(status_code=400, detail="该激活码已退款")
             targets = [target]
         else:
-            # 双设备订单中已使用的激活码跳过，仅退未使用且未退款的激活码
+            # 双设备订单中未使用的激活码跳过，仅处理已使用且未退款的激活码
             targets = [
                 item for item in codes
-                if item["activated_devices"] == 0 and not item["refunded"]
+                if item["activated_devices"] > 0 and not item["refunded"]
             ]
         if not targets:
-            raise HTTPException(status_code=400, detail="没有可退款的未使用激活码")
+            raise HTTPException(status_code=400, detail="没有可退款的已使用激活码")
         timestamp = now_iso()
         note = compact(payload.note, 300) or "管理员手动退款"
         refund_ids: list[str] = []
