@@ -924,6 +924,7 @@ ADMIN_COLUMN_LABELS = {
     "users": {
         "id": "用户 ID", "email": "邮箱", "email_verified": "邮箱已验证",
         "created_at": "注册时间", "last_login_at": "最近登录",
+        "invoice_seen_at": "发票通知已读时间", "feedback_seen_at": "反馈通知已读时间",
     },
     "auth_codes": {
         "id": "记录 ID", "email": "邮箱", "purpose": "用途", "code_hash": "验证码哈希",
@@ -954,6 +955,7 @@ ADMIN_COLUMN_LABELS = {
     "activation_codes": {
         "id": "记录 ID", "order_no": "订单号", "code": "激活码",
         "slot": "设备序号", "device_limit": "可绑定设备数", "created_at": "创建时间",
+        "revoked_at": "退款作废时间", "refund_no": "退款编号",
     },
     "subscriptions": {
         "id": "订阅 ID", "order_id": "订单 ID", "order_no": "订单号", "user_id": "用户 ID",
@@ -1119,13 +1121,53 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const labels = COLUMN_LABELS[data.table] || {};
       const isInvoice = data.table === "invoices";
       const isRefund = data.table === "refund_requests";
-      const isFeedback = data.table === "user_feedback";
-      const feedbackCategories = { suggestion: "功能建议", bug: "问题反馈", other: "其他" };
-      const cellValue = (row, column) => {
-        if (isFeedback && column === "status") return row[column] === "handled" ? "已处理" : "待处理";
-        if (isFeedback && column === "category") return feedbackCategories[row[column]] || row[column];
-        return row[column];
+      const STATUS_LABELS = {
+        orders: { pending: "待支付", paid: "已支付", refunded: "已退款", cancelled: "已取消" },
+        invoices: { pending: "待开具", issued: "已开具", rejected: "已驳回", cancelled: "已撤销" },
+        refund_requests: { pending: "待审核", approved: "已退款", rejected: "已驳回" },
+        user_feedback: { new: "待处理", handled: "已处理" },
+        trial_requests: { pending: "待发放", issued: "已发放", activated: "已激活" },
       };
+      const VALUE_LABELS = {
+        payment_provider: { alipay: "支付宝", manual: "人工", wechat: "微信" },
+        currency: { CNY: "人民币", USD: "美元" },
+        title_type: { personal: "个人", company: "单位" },
+        purpose: { login: "登录", signup: "注册" },
+        category: { suggestion: "功能建议", bug: "问题反馈", other: "其他", PERSON: "人名", COMPANY: "公司", ADDRESS: "地址" },
+        plan: { trial: "试用" },
+        event: {
+          order_created: "创建订单", paid: "支付成功", activated: "激活",
+          refund_requested: "申请退款", refunded: "整单退款", code_refunded: "激活码退款",
+        },
+        decision: { accept: "采纳", reject: "不采纳" },
+        context_mode: { hash: "哈希", result: "脱敏结果", short: "短上下文", full: "完整上下文" },
+        domain: {
+          bidding_finance: "招投标财务", legal: "法律", finance_audit: "财务审计",
+          trade_cross_border: "跨境贸易", medical_health: "医疗健康",
+          hr_organization: "人力资源", intellectual_property: "知识产权", government_it: "政府信息化",
+        },
+        platform: { darwin: "macOS", win32: "Windows", linux: "Linux" },
+        email_verified: { 1: "是", 0: "否" },
+      };
+      const isDateColumn = (column) => /(_at|expires_at|starts_at)$/.test(column);
+      const formatDate = (value) => {
+        const text = String(value);
+        let normalized = text;
+        if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)) normalized = text.replace(" ", "T") + "Z";
+        const date = new Date(normalized);
+        if (Number.isNaN(date.getTime())) return text;
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      };
+      const cellValue = (row, column) => {
+        const value = row[column];
+        if (isDateColumn(column) && value) return formatDate(value);
+        if (column === "status") return (STATUS_LABELS[data.table] || {})[value] || value;
+        const labels = VALUE_LABELS[column];
+        if (labels && labels[value] !== undefined) return labels[value];
+        return value;
+      };
+      const isFeedback = data.table === "user_feedback";
       const actionHead = isInvoice || isRefund || isFeedback ? "<th>操作</th>" : "";
       const actionCell = (row) => isInvoice
         ? `<td>${row.status === "pending" ? `<button class="secondary" onclick="issueInvoice('${row.invoice_no}')">开具</button> <button class="secondary" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
@@ -1653,10 +1695,9 @@ def admin_db_rows(
                 item["授权剩余天数"] = "未激活"
             else:
                 days = trial_days_left(subscription["expires_at"])
-                label = plan_label(subscription["plan"])
                 item["授权剩余天数"] = (
-                    f"{days} 天 · {label} · 到期 {str(subscription['expires_at'])[:10]}"
-                    if days > 0 else f"已过期 · {label}"
+                    f"{days} 天 · 到期 {str(subscription['expires_at'])[:10]}"
+                    if days > 0 else "已过期"
                 )
         records.append(item)
     return {"table": table, "columns": columns, "rows": records, "total": total}

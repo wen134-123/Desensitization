@@ -617,8 +617,8 @@ export default function AccountPage() {
                     {license.permanent
                       ? "已激活 · 永久"
                       : license.expired
-                        ? `已过期 · ${license.plan_label}`
-                        : `已激活 · 剩余 ${license.days_left} 天 · ${license.plan_label}`}
+                        ? "已过期"
+                        : `已激活 · 剩余 ${license.days_left} 天`}
                   </b>
                 </p>
                 {license.expires_at && <p><span>到期时间：</span><b>{fmtDate(license.expires_at)}</b></p>}
