@@ -1322,6 +1322,8 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
   .help-nav::-webkit-scrollbar { display: none; }
   .help-nav a { flex: none; padding: 7px 12px; font-size: 13px; }
   .help-article { padding: 24px 20px; }
+  .help-article .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .help-article .doc-table { min-width: 640px; }
 }
 
 /* 手机端交互：顶部导航弹层、核心能力上下布局、单行场景Tab、双列价格切换 */
