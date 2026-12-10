@@ -1026,6 +1026,29 @@ ADMIN_COLUMN_LABELS = {
 }
 
 
+ADMIN_FILTER_ALIASES = {
+    "orders": {
+        "status": {"待支付": "pending", "已支付": "paid", "已退款": "refunded", "已取消": "cancelled"},
+        "payment_provider": {"支付宝": "alipay", "人工": "manual"},
+        "currency": {"人民币": "CNY"},
+    },
+    "invoices": {
+        "status": {"待开具": "pending", "已开具": "issued", "已驳回": "rejected", "已撤销": "cancelled"},
+        "title_type": {"个人": "personal", "单位": "company"},
+    },
+    "refund_requests": {
+        "status": {"待审核": "pending", "已退款": "approved", "已驳回": "rejected"},
+    },
+    "user_feedback": {
+        "status": {"待处理": "new", "已处理": "handled"},
+        "category": {"功能建议": "suggestion", "问题反馈": "bug", "其他": "other"},
+    },
+    "trial_requests": {
+        "status": {"待发放": "pending", "已发放": "issued", "已激活": "activated", "已驳回": "rejected"},
+    },
+}
+
+
 ADMIN_UI_HTML = r"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1038,9 +1061,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
     header { position: sticky; top: 0; z-index: 2; padding: 18px 28px; background: rgba(255,255,255,.92); border-bottom: 1px solid #e3ebf5; backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     h1 { margin: 0; font-size: 19px; }
     main { max-width: 1440px; margin: 24px auto; padding: 0 20px; }
-    .tabs { display: flex; flex-wrap: nowrap; gap: 10px; padding-bottom: 16px; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-    .tab { flex: none; border: 1px solid #dbe5f2; background: #fff; color: #24435c; border-radius: 999px; padding: 9px 14px; cursor: pointer; white-space: nowrap; font-weight: 700; }
-    .tab.active { background: #1664ff; border-color: #1664ff; color: #fff; }
+    .tabs { display: flex; flex-wrap: nowrap; gap: 2px; padding: 8px; margin-bottom: 14px; background: #fff; border: 1px solid #e3ebf5; border-radius: 14px; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
+    .tab.active { background: #f0f6ff; border-color: #d7e6fb; color: #1664ff; }
     .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
     input, button { font: inherit; }
     input { min-width: 260px; padding: 10px 14px; border: 1px solid #c9d7e6; border-radius: 10px; background: #fff; }
@@ -1052,17 +1075,25 @@ ADMIN_UI_HTML = r"""<!doctype html>
     th, td { padding: 12px 14px; border-bottom: 1px solid #edf2f8; text-align: left; vertical-align: top; max-width: 460px; overflow-wrap: anywhere; font-size: 13px; }
     th { background: #f7faff; color: #40536f; white-space: nowrap; position: sticky; top: 0; }
     tr:hover td { background: #fafcff; }
+    .filter-row th { position: static; background: #fbfcff; padding: 6px 8px; }
+    .filter-row th.actions { position: sticky; right: 0; background: #fbfcff; }
+    .col-filter { width: 100%; min-width: 96px; padding: 6px 8px; border-radius: 8px; font-size: 12px; }
+    .pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; color: #40536f; font-size: 13px; }
+    .pager button { padding: 6px 12px; border-radius: 8px; background: #eef2f8; color: #24435c; font-weight: 700; }
+    .pager button.active { background: #1664ff; color: #fff; }
+    .pager select { padding: 6px 10px; border: 1px solid #c9d7e6; border-radius: 8px; background: #fff; font: inherit; }
     .login { max-width: 420px; margin: 12vh auto; background: #fff; padding: 34px; border-radius: 18px; box-shadow: 0 24px 64px rgba(15,35,60,.16); }
     .login h2 { margin: 0 0 18px; }
     .muted { color: #64748b; }
     .status { padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3ebf5; margin-bottom: 14px; }
     .empty { padding: 40px; text-align: center; color: #64748b; }
     .overlay { position: fixed; inset: 0; z-index: 10; background: rgba(15,35,60,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .dialog { background: #fff; border-radius: 16px; padding: 24px; width: min(440px, 100%); box-shadow: 0 24px 64px rgba(15,35,60,.24); }
-    .dialog h3 { margin: 0 0 14px; font-size: 17px; }
+    .dialog { background: #fff; border-radius: 16px; padding: 0; width: min(560px, 100%); max-width: 960px; max-height: 600px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(15,35,60,.24); }
+    .dialog h3 { margin: 0; font-size: 17px; padding: 24px 28px 10px; flex: none; }
+    .dialog-body { padding: 0 28px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
     .dialog label { display: block; font-size: 13px; color: #40536f; margin-bottom: 12px; }
     .dialog input { display: block; width: 100%; min-width: 0; margin-top: 6px; }
-    .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+    .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin: 0; padding: 14px 28px 20px; border-top: 1px solid #edf2f8; flex: none; background: #fff; }
     .error { color: #c0392b; font-size: 13px; margin: 4px 0 0; }
     th.actions, td.actions { position: sticky; right: 0; background: #fff; box-shadow: -10px 0 16px rgba(15,35,60,.05); white-space: nowrap; }
     th.actions { background: #f7faff; z-index: 1; }
@@ -1070,7 +1101,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .link-btn { background: none; padding: 0; border-radius: 0; color: #1664ff; font-weight: 700; }
     .link-btn + .link-btn { margin-left: 12px; }
     .link-btn.danger { color: #c0392b; }
-    .refund-dialog { width: min(560px, 100%); border-radius: 20px; padding: 28px; }
+    .refund-dialog { width: min(560px, 100%); border-radius: 20px; }
     .refund-dialog h3 { margin: 0 0 4px; font-size: 20px; }
     .refund-order { margin: 0 0 4px; font-size: 13px; color: #64748b; }
     .refund-amount { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #f7faff; border: 1px solid #e3ebf5; }
@@ -1113,6 +1144,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
     const COLUMN_LABELS = __COLUMN_LABELS_JSON__;
     let activeTable = "users";
     let searchTerm = "";
+    let currentPage = 0;
+    let pageSize = 20;
+    let columnFilters = {};
 
     async function api(path) {
       const response = await fetch(path, {
@@ -1132,12 +1166,14 @@ ADMIN_UI_HTML = r"""<!doctype html>
         <main>
           <div class="tabs">${Object.entries(TABLES).map(([key, label]) => `<button class="tab" data-key="${key}" onclick="selectTable('${key}')">${label}</button>`).join("")}</div>
           <div class="toolbar">
-            <input id="search" placeholder="搜索本表字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter')refresh()">
-            <button onclick="refresh()">搜索</button>
+            <input id="search" placeholder="搜索本表字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
+            <button onclick="currentPage=0;refresh()">搜索</button>
+            <button class="secondary" onclick="applyFilters()">应用表头筛选</button>
             <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
             <span class="muted" id="count"></span>
           </div>
           <div id="result" class="card"></div>
+          <div id="pager" class="pager"></div>
         </main>`;
       setActiveTab();
     }
@@ -1147,7 +1183,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const exportBtn = document.getElementById("exportBtn");
       if (exportBtn) exportBtn.hidden = activeTable !== "invoices";
       const search = document.getElementById("search");
-      if (search) search.placeholder = activeTable === "invoices" ? "搜索本表字段...（输 pending 筛待开票）" : "搜索本表字段...";
+      if (search) search.placeholder = activeTable === "invoices" ? "搜索本表字段...（状态下拉用表头筛选）" : "搜索本表字段...（状态请用表头筛选）";
     }
 
     function saveToken() {
@@ -1166,9 +1202,56 @@ ADMIN_UI_HTML = r"""<!doctype html>
     function selectTable(key) {
       activeTable = key;
       searchTerm = "";
+      currentPage = 0;
+      columnFilters = {};
       document.getElementById("search").value = "";
       setActiveTab();
       refresh();
+    }
+
+    function applyFilters() {
+      const next = {};
+      document.querySelectorAll(".col-filter").forEach((input) => {
+        const value = input.value.trim();
+        if (value) next[input.dataset.col] = value;
+      });
+      columnFilters = next;
+      currentPage = 0;
+      refresh();
+    }
+
+    function changePage(page) {
+      if (page < 0) return;
+      currentPage = page;
+      refresh();
+    }
+
+    function changePageSize(size) {
+      pageSize = Number(size) || 20;
+      currentPage = 0;
+      refresh();
+    }
+
+    function renderPager(data) {
+      const pager = document.getElementById("pager");
+      if (!pager) return;
+      const total = data.total ?? 0;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage >= totalPages) currentPage = totalPages - 1;
+      const pages = [];
+      const start = Math.max(0, currentPage - 2);
+      const end = Math.min(totalPages, start + 5);
+      for (let i = start; i < end; i += 1) {
+        pages.push(`<button class="${i === currentPage ? "active" : ""}" onclick="changePage(${i})">${i + 1}</button>`);
+      }
+      pager.innerHTML = `
+        <button ${currentPage <= 0 ? "disabled" : ""} onclick="changePage(${currentPage - 1})">上一页</button>
+        ${pages.join("")}
+        <button ${currentPage >= totalPages - 1 ? "disabled" : ""} onclick="changePage(${currentPage + 1})">下一页</button>
+        <span>第 ${currentPage + 1} / ${totalPages} 页 · 共 ${total} 条</span>
+        <select onchange="changePageSize(this.value)">
+          ${[20, 50, 100].map((size) => `<option value="${size}" ${size === pageSize ? "selected" : ""}>每页 ${size} 条</option>`).join("")}
+        </select>`;
     }
 
     function escapeHtml(value) {
@@ -1179,7 +1262,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const columns = data.columns || [];
       const rows = data.rows || [];
       document.getElementById("count").textContent = `共 ${data.total ?? rows.length} 条`;
-      if (!rows.length) { document.getElementById("result").innerHTML = '<div class="empty">暂无数据</div>'; return; }
+      renderPager(data);
       const labels = COLUMN_LABELS[data.table] || {};
       const isInvoice = data.table === "invoices";
       const isRefund = data.table === "refund_requests";
@@ -1242,7 +1325,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
             : isOrders
               ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
               : "";
-      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(c => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`).join("")}</tbody></table>`;
+      const filterRow = `<tr class="filter-row">${columns.map((column) => `<th><input class="col-filter" data-col="${column}" placeholder="筛选" value="${escapeHtml(columnFilters[column] || "")}" onkeydown="if(event.key==='Enter'){event.preventDefault();applyFilters()}"></th>`).join("")}${actionHead ? '<th class="actions"></th>' : ""}</tr>`;
+      const bodyRows = rows.length
+        ? rows.map((row) => `<tr>${columns.map((c) => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`).join("")
+        : `<tr><td class="empty" colspan="${columns.length + (actionHead ? 1 : 0)}">暂无数据</td></tr>`;
+      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr>${filterRow}</thead><tbody>${bodyRows}</tbody></table>`;
     }
 
     async function exportInvoices() {
@@ -1312,17 +1399,19 @@ ADMIN_UI_HTML = r"""<!doctype html>
         <div class="overlay" id="refundOverlay">
           <div class="dialog refund-dialog" role="dialog" aria-modal="true">
             <h3>手动退款</h3>
-            <p class="refund-order">订单 ${escapeHtml(order.order_no)} · ${escapeHtml(order.email)}</p>
-            <div class="refund-amount"><span>订单金额</span><b>¥${(order.amount_cents / 100).toFixed(2)}</b></div>
-            <div class="refund-amount refund-amount-total"><span>本次退款金额</span><b>¥${(refundTotal / 100).toFixed(2)}</b></div>
-            <div class="code-list">${codeRows || '<p class="muted">该订单没有激活码</p>'}</div>
-            ${warning}
-            <p class="refund-trace">处理记录可在后台“退款申请”和“订单事件”表中追溯，退款原因标记为“管理员手动退款”。</p>
-            <label>处理备注（选填）
-              <textarea id="refundNote" rows="2">管理员手动退款</textarea>
-            </label>
-            <label class="check"><input type="checkbox" id="refundAck"> 我已在支付宝商家后台完成退款</label>
-            <p class="error" id="refundError" hidden></p>
+            <div class="dialog-body">
+              <p class="refund-order">订单 ${escapeHtml(order.order_no)} · ${escapeHtml(order.email)}</p>
+              <div class="refund-amount"><span>订单金额</span><b>¥${(order.amount_cents / 100).toFixed(2)}</b></div>
+              <div class="refund-amount refund-amount-total"><span>本次退款金额</span><b>¥${(refundTotal / 100).toFixed(2)}</b></div>
+              <div class="code-list">${codeRows || '<p class="muted">该订单没有激活码</p>'}</div>
+              ${warning}
+              <p class="refund-trace">处理记录可在后台“退款申请”和“订单事件”表中追溯，退款原因标记为“管理员手动退款”。</p>
+              <label>处理备注（选填）
+                <textarea id="refundNote" rows="2">管理员手动退款</textarea>
+              </label>
+              <label class="check"><input type="checkbox" id="refundAck"> 我已在支付宝商家后台完成退款</label>
+              <p class="error" id="refundError" hidden></p>
+            </div>
             <div class="actions">
               <button class="secondary" type="button" onclick="closeRefundModal()">取消</button>
               <button type="button" id="refundConfirmBtn" onclick="submitManualRefund('${order.order_no}')" disabled>确认已退款并作废</button>
@@ -1393,16 +1482,18 @@ ADMIN_UI_HTML = r"""<!doctype html>
         <div class="overlay" id="issueOverlay">
           <form class="dialog" id="issueForm">
             <h3>开具发票 ${invoiceNo}</h3>
-            <label>数电票号码（必填）
-              <input id="invoiceNumber" maxlength="80" required autocomplete="off">
-            </label>
-            <label>发票链接（选填，数电票版式文件 URL）
-              <input id="invoiceUrl" maxlength="500" autocomplete="off">
-            </label>
-            <label>服务商（选填）
-              <input id="invoiceProvider" maxlength="60" value="数电普票" autocomplete="off">
-            </label>
-            <p class="error" id="issueError" hidden></p>
+            <div class="dialog-body">
+              <label>数电票号码（必填）
+                <input id="invoiceNumber" maxlength="80" required autocomplete="off">
+              </label>
+              <label>发票链接（选填，数电票版式文件 URL）
+                <input id="invoiceUrl" maxlength="500" autocomplete="off">
+              </label>
+              <label>服务商（选填）
+                <input id="invoiceProvider" maxlength="60" value="数电普票" autocomplete="off">
+              </label>
+              <p class="error" id="issueError" hidden></p>
+            </div>
             <div class="actions">
               <button type="button" class="secondary" onclick="closeIssueModal()">取消</button>
               <button type="submit">提交开具</button>
@@ -1473,11 +1564,14 @@ ADMIN_UI_HTML = r"""<!doctype html>
     async function refresh() {
       searchTerm = document.getElementById("search").value.trim();
       try {
-        const [meta, rows] = await Promise.all([
-          api(`/api/v1/admin/db/tables`),
-          api(`/api/v1/admin/db/rows/${activeTable}?limit=100&search=${encodeURIComponent(searchTerm)}`)
-        ]);
-        document.getElementById("count").textContent = `共 ${meta.tables[activeTable] ?? 0} 条`;
+        const params = new URLSearchParams({
+          limit: String(pageSize),
+          offset: String(currentPage * pageSize),
+        });
+        if (searchTerm) params.set("search", searchTerm);
+        const activeFilters = Object.fromEntries(Object.entries(columnFilters).filter(([, value]) => value));
+        if (Object.keys(activeFilters).length) params.set("filters", JSON.stringify(activeFilters));
+        const rows = await api(`/api/v1/admin/db/rows/${activeTable}?${params.toString()}`);
         renderRows(rows);
       } catch (error) {
         if (error.message === "unauthorized") { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
@@ -1759,6 +1853,7 @@ def admin_db_rows(
     limit: int = 100,
     offset: int = 0,
     search: str = "",
+    filters: str = "",
     _: None = Depends(require_admin_token),
 ) -> dict[str, Any]:
     if table not in ADMIN_TABLES:
@@ -1779,6 +1874,22 @@ def admin_db_rows(
                 f'CAST("{column}" AS TEXT) LIKE ? ESCAPE \'\\\'' for column in columns
             ) + ")")
             params.extend([f"%{escaped}%"] * len(columns))
+        try:
+            parsed_filters = json.loads(filters) if filters else {}
+        except json.JSONDecodeError:
+            parsed_filters = {}
+        if isinstance(parsed_filters, dict):
+            aliases = ADMIN_FILTER_ALIASES.get(table, {})
+            for column, value in parsed_filters.items():
+                if column not in columns:
+                    continue
+                text = compact(value, 200)
+                if not text:
+                    continue
+                text = aliases.get(column, {}).get(text, text)
+                escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                clauses.append(f'CAST("{column}" AS TEXT) LIKE ? ESCAPE \'\\\'')
+                params.append(f"%{escaped}%")
         where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         total = connection.execute(f'SELECT COUNT(*) FROM "{table}"{where_sql}', params).fetchone()[0]
         rows = connection.execute(
