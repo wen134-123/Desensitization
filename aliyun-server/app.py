@@ -1058,32 +1058,30 @@ ADMIN_UI_HTML = r"""<!doctype html>
   <title>遂新脱敏 · 数据库查看</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; background: #f3f6fb; color: #172b4d; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
-    header { position: sticky; top: 0; z-index: 2; padding: 18px 28px; background: rgba(255,255,255,.92); border-bottom: 1px solid #e3ebf5; backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    h1 { margin: 0; font-size: 19px; }
-    main { max-width: 1440px; margin: 24px auto; padding: 0 20px; }
-    .tabs { display: flex; flex-wrap: nowrap; gap: 2px; padding: 8px; margin-bottom: 14px; background: #fff; border: 1px solid #e3ebf5; border-radius: 14px; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-    .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
-    .tab.active { background: #f0f6ff; border-color: #d7e6fb; color: #1664ff; }
-    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    body { margin: 0; background: #fff; color: #172b4d; font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+    #app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header { height: 56px; flex: none; padding: 0 20px; background: #fff; border-bottom: 1px solid #edf2f8; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 17px; }
+    main { flex: 1; min-height: 0; max-width: none; margin: 0; padding: 12px 20px 0; display: flex; flex-direction: column; }
+    .tabs { flex: none; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0 12px; height: 42px; align-items: center; background: #fff; border-bottom: 1px solid #edf2f8; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
+    .tab.active { background: #f2f7ff; color: #1664ff; }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
     input, button { font: inherit; }
-    input { min-width: 260px; padding: 10px 14px; border: 1px solid #c9d7e6; border-radius: 10px; background: #fff; }
-    button { padding: 10px 16px; border: 0; border-radius: 10px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; }
-    button.secondary { background: #eef2f8; color: #24435c; }
+    input { min-width: 260px; padding: 7px 12px; border: 1px solid #dbe5f2; border-radius: 8px; background: #fff; }
+    button { padding: 7px 12px; border: 0; border-radius: 8px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; font-size: 13px; }
+    button.secondary { background: #f3f6fb; color: #24435c; }
     button:disabled { opacity: .5; cursor: not-allowed; }
-    .card { background: #fff; border: 1px solid #e3ebf5; border-radius: 16px; overflow: auto; box-shadow: 0 14px 40px rgba(15,35,60,.07); }
+    .card { flex: 1; min-height: 0; overflow: auto; background: #fff; border: 0; border-radius: 0; box-shadow: none; }
     table { width: max-content; min-width: 100%; border-collapse: collapse; }
-    th, td { padding: 12px 14px; border-bottom: 1px solid #edf2f8; text-align: left; vertical-align: top; max-width: 460px; overflow-wrap: anywhere; font-size: 13px; }
-    th { background: #f7faff; color: #40536f; white-space: nowrap; position: sticky; top: 0; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #f0f4f9; text-align: left; vertical-align: top; max-width: 460px; overflow-wrap: anywhere; font-size: 13px; }
+    th { background: #fff; color: #40536f; white-space: nowrap; position: sticky; top: 0; z-index: 1; border-bottom: 1px solid #e8eef7; }
     tr:hover td { background: #fafcff; }
-    .filter-row th { position: static; background: #fbfcff; padding: 6px 8px; }
-    .filter-row th.actions { position: sticky; right: 0; background: #fbfcff; }
-    .col-filter { width: 100%; min-width: 96px; padding: 6px 8px; border-radius: 8px; font-size: 12px; }
-    .pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; color: #40536f; font-size: 13px; }
+    .pager { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; padding: 10px 0 12px; border-top: 1px solid #edf2f8; background: #fff; color: #40536f; font-size: 13px; }
     .pager button { padding: 6px 12px; border-radius: 8px; background: #eef2f8; color: #24435c; font-weight: 700; }
     .pager button.active { background: #1664ff; color: #fff; }
-    .pager select { padding: 6px 10px; border: 1px solid #c9d7e6; border-radius: 8px; background: #fff; font: inherit; }
-    .login { max-width: 420px; margin: 12vh auto; background: #fff; padding: 34px; border-radius: 18px; box-shadow: 0 24px 64px rgba(15,35,60,.16); }
+    .pager select { padding: 6px 10px; border: 1px solid #dbe5f2; border-radius: 8px; background: #fff; font: inherit; }
+    .login { max-width: 420px; margin: auto; background: #fff; padding: 34px; border-radius: 18px; border: 1px solid #e3ebf5; box-shadow: 0 18px 48px rgba(15,35,60,.10); }
     .login h2 { margin: 0 0 18px; }
     .muted { color: #64748b; }
     .status { padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3ebf5; margin-bottom: 14px; }
@@ -1148,7 +1146,6 @@ ADMIN_UI_HTML = r"""<!doctype html>
     let searchTerm = "";
     let currentPage = 0;
     let pageSize = 20;
-    let columnFilters = {};
 
     async function api(path) {
       const response = await fetch(path, {
@@ -1165,12 +1162,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <div><h1>遂新脱敏 · 数据库查看</h1><span class="muted">只读视图 · 发票开具除外</span></div>
           <div><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
         </header>
+        <div class="tabs">${Object.entries(TABLES).map(([key, label]) => `<button class="tab" data-key="${key}" onclick="selectTable('${key}')">${label}</button>`).join("")}</div>
         <main>
-          <div class="tabs">${Object.entries(TABLES).map(([key, label]) => `<button class="tab" data-key="${key}" onclick="selectTable('${key}')">${label}</button>`).join("")}</div>
           <div class="toolbar">
-            <input id="search" placeholder="搜索本表字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
+            <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
             <button onclick="currentPage=0;refresh()">搜索</button>
-            <button class="secondary" onclick="applyFilters()">应用表头筛选</button>
             <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
             <span class="muted" id="count"></span>
           </div>
@@ -1205,20 +1201,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       activeTable = key;
       searchTerm = "";
       currentPage = 0;
-      columnFilters = {};
       document.getElementById("search").value = "";
       setActiveTab();
-      refresh();
-    }
-
-    function applyFilters() {
-      const next = {};
-      document.querySelectorAll(".col-filter").forEach((input) => {
-        const value = input.value.trim();
-        if (value) next[input.dataset.col] = value;
-      });
-      columnFilters = next;
-      currentPage = 0;
       refresh();
     }
 
@@ -1327,7 +1311,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
             : isOrders
               ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
               : "";
-      const filterRow = `<tr class="filter-row">${columns.map((column) => `<th><input class="col-filter" data-col="${column}" placeholder="筛选" value="${escapeHtml(columnFilters[column] || "")}" onkeydown="if(event.key==='Enter'){event.preventDefault();applyFilters()}"></th>`).join("")}${actionHead ? '<th class="actions"></th>' : ""}</tr>`;
+      const filterRow = "";
       const bodyRows = rows.length
         ? rows.map((row) => `<tr>${columns.map((c) => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`).join("")
         : `<tr><td class="empty" colspan="${columns.length + (actionHead ? 1 : 0)}">暂无数据</td></tr>`;
@@ -1582,8 +1566,6 @@ ADMIN_UI_HTML = r"""<!doctype html>
           offset: String(currentPage * pageSize),
         });
         if (searchTerm) params.set("search", searchTerm);
-        const activeFilters = Object.fromEntries(Object.entries(columnFilters).filter(([, value]) => value));
-        if (Object.keys(activeFilters).length) params.set("filters", JSON.stringify(activeFilters));
         const rows = await api(`/api/v1/admin/db/rows/${activeTable}?${params.toString()}`);
         renderRows(rows);
       } catch (error) {
@@ -1883,10 +1865,19 @@ def admin_db_rows(
             clauses.append("status != 'pending'")
         if search:
             escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            clauses.append("(" + " OR ".join(
+            search_clauses = [
                 f'CAST("{column}" AS TEXT) LIKE ? ESCAPE \'\\\'' for column in columns
-            ) + ")")
-            params.extend([f"%{escaped}%"] * len(columns))
+            ]
+            search_params = [f"%{escaped}%"] * len(columns)
+            # 支持中文状态/类型搜索，如“已支付”“已开具”
+            alias_clauses = []
+            for column, mapping in ADMIN_FILTER_ALIASES.get(table, {}).items():
+                raw = mapping.get(search)
+                if raw and column in columns:
+                    alias_clauses.append(f'CAST("{column}" AS TEXT) LIKE ?')
+                    search_params.append(f"%{raw}%")
+            clauses.append("(" + " OR ".join(search_clauses + alias_clauses) + ")")
+            params.extend(search_params)
         try:
             parsed_filters = json.loads(filters) if filters else {}
         except json.JSONDecodeError:
