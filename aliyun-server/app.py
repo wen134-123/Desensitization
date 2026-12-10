@@ -1076,6 +1076,15 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .refund-amount { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #f7faff; border: 1px solid #e3ebf5; }
     .refund-amount span { font-size: 13px; font-weight: 700; color: #5b6472; }
     .refund-amount b { font-size: 24px; color: #22314a; }
+    .refund-amount-total { background: #f0fbf4; border-color: #cdebd7; }
+    .refund-amount-total b { color: #15803d; }
+    .code-flags { display: flex; align-items: center; gap: 8px; }
+    .refund-check {
+      width: 20px; height: 20px; border-radius: 50%; background: #16a34a; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800; line-height: 1;
+    }
+    .refund-trace { margin: 0 0 14px; font-size: 12px; color: #64748b; }
     .code-list { display: grid; gap: 8px; margin: 12px 0 16px; }
     .code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #fbfcfe; border: 1px solid #e8eef7; }
     .code-row code { font-size: 13px; color: #24435c; }
@@ -1192,6 +1201,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         event: {
           order_created: "创建订单", paid: "支付成功", activated: "激活",
           refund_requested: "申请退款", refunded: "整单退款", code_refunded: "激活码退款",
+          refund_manual: "管理员手动退款",
         },
         decision: { accept: "采纳", reject: "不采纳" },
         context_mode: { hash: "哈希", result: "脱敏结果", short: "短上下文", full: "完整上下文" },
@@ -1283,11 +1293,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const order = info.order;
       const codes = info.codes || [];
       const eligible = codes.filter((item) => item.activated_devices > 0 && !item.refunded);
+      const refundTotal = eligible.reduce((sum, item) => sum + (item.amount_cents || 0), 0);
       const blocked = Boolean(info.invoice_blocked || info.pending_refund || !eligible.length);
       const codeRows = codes.map((item) => {
         const label = item.refunded ? "已退款" : item.activated_devices > 0 ? "已使用" : "未使用";
         const cls = item.refunded ? "refunded" : item.activated_devices > 0 ? "used" : "unused";
-        return `<div class="code-row"><div><b>激活码 ${item.slot}/${codes.length}</b><br><code>${escapeHtml(item.code)}</code></div><span class="chip ${cls}">${label}</span></div>`;
+        const checked = item.activated_devices > 0 && !item.refunded;
+        return `<div class="code-row"><div><b>激活码 ${item.slot}/${codes.length}</b><br><code>${escapeHtml(item.code)}</code></div><div class="code-flags">${checked ? '<span class="refund-check" title="本次退款">✓</span>' : ""}<span class="chip ${cls}">${label}</span></div></div>`;
       }).join("");
       const warning = info.invoice_blocked
         ? '<p class="refund-tip danger">该订单已开票或开票处理中，不能退款。</p>'
@@ -1302,8 +1314,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <h3>手动退款</h3>
             <p class="refund-order">订单 ${escapeHtml(order.order_no)} · ${escapeHtml(order.email)}</p>
             <div class="refund-amount"><span>订单金额</span><b>¥${(order.amount_cents / 100).toFixed(2)}</b></div>
+            <div class="refund-amount refund-amount-total"><span>本次退款金额</span><b>¥${(refundTotal / 100).toFixed(2)}</b></div>
             <div class="code-list">${codeRows || '<p class="muted">该订单没有激活码</p>'}</div>
             ${warning}
+            <p class="refund-trace">处理记录可在后台“退款申请”和“订单事件”表中追溯，退款原因标记为“管理员手动退款”。</p>
             <label>处理备注（选填）
               <textarea id="refundNote" rows="2">管理员手动退款</textarea>
             </label>
@@ -3300,7 +3314,8 @@ def admin_refund_order(
                 )
                 connection.execute(
                     "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'refund_manual', ?, ?)",
-                    (str(uuid.uuid4()), order["id"], refund_no, timestamp),
+                    (str(uuid.uuid4()), order["id"],
+                     f"{target['code']} · {refund_no} · ¥{target['amount_cents'] / 100:.2f}", timestamp),
                 )
                 refund_row = connection.execute(
                     "SELECT * FROM refund_requests WHERE id = ?", (refund_id,)
