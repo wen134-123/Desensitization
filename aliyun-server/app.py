@@ -2394,14 +2394,15 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
                 raise HTTPException(status_code=404, detail="激活码无效或订单未支付")
             if trial["activated_machine"] and trial["activated_machine"] != machine:
                 raise HTTPException(status_code=409, detail="试用码已绑定其他设备，请联系支持邮箱解绑")
-            if not trial["activated_machine"]:
+            already_activated = trial["activated_machine"] == machine
+            if not already_activated:
                 timestamp = now_iso()
                 with connection:
                     connection.execute(
                         "UPDATE trial_requests SET activated_at = ?, activated_machine = ? WHERE id = ?",
                         (timestamp, machine, trial["id"]),
                     )
-            return {"license": issue_trial_license(trial, machine)}
+            return {"license": issue_trial_license(trial, machine), "already_activated": already_activated}
         if has_pending_refund(connection, order["order_no"]):
             raise HTTPException(status_code=409, detail="该订单正在退款审核中，请等待审核结果后再激活")
         limit = int(code_row["device_limit"]) if code_row is not None else max(1, int(plan_meta(order["plan"]).get("devices", 1)))
