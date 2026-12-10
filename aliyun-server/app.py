@@ -2841,7 +2841,15 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
             (order_no, order_no, machine),
         ).fetchall()
         if order["status"] != "paid" or (machine_codes and all(row["revoked_at"] for row in machine_codes)):
-            # 订单已退款或该设备使用的激活码已作废：下发已过期许可证，客户端下次同步即失效
+            # 订单已退款或该设备使用的激活码已作废：若本机试用仍有效则回退到试用，否则下发已过期许可证
+            trial = connection.execute(
+                "SELECT * FROM trial_requests WHERE activated_machine = ? AND status IN ('issued', 'activated') "
+                "ORDER BY expires_at DESC LIMIT 1",
+                (machine,),
+            ).fetchone()
+            trial_expires = parse_iso(trial["expires_at"]) if trial is not None else None
+            if trial is not None and trial_expires is not None and trial_expires > datetime.now(timezone.utc):
+                return {"license": issue_trial_license(trial, machine), "fallback": "trial"}
             return {"license": issue_expired_license(order, machine), "revoked": True}
         return {"license": issue_license(order, machine, connection)}
     finally:
