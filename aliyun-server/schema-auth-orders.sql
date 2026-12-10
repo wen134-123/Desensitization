@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   invoice_number TEXT,
   invoice_url TEXT,
   reject_reason TEXT,
+  reject_count INTEGER NOT NULL DEFAULT 0,
   activation_code TEXT,
   slot INTEGER,
   created_at TEXT NOT NULL,

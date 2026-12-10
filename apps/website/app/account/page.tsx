@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DisabledButton } from "@/components/disabled-button";
 import {
+  cancelInvoice,
   clearSessionToken,
   fetchCurrentUser,
   fetchMyInvoices,
@@ -55,10 +56,11 @@ function orderStatusMeta(order: Order) {
 function invoiceStatusLabel(status: Invoice["status"]) {
   if (status === "issued") return "已开具";
   if (status === "rejected") return "已驳回";
+  if (status === "cancelled") return "已撤销";
   return "待开具";
 }
 
-function InvoiceDetails({ invoice }: { invoice: Invoice }) {
+function InvoiceDetails({ invoice, onCancel }: { invoice: Invoice; onCancel?: (invoice: Invoice) => void }) {
   return (
     <details className="invoice-details">
       <summary>开票信息 · {invoiceStatusLabel(invoice.status)} · ¥{(invoice.amount_cents / 100).toFixed(2)}</summary>
@@ -74,6 +76,14 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
       )}
       {invoice.issued_at && <p>开具时间：{fmtTime(invoice.issued_at)}</p>}
       {invoice.status === "rejected" && invoice.reject_reason && <p>驳回原因：{invoice.reject_reason}</p>}
+      {invoice.status === "rejected" && (
+        (invoice.reject_count ?? 0) >= 2
+          ? <p>已驳回 2 次，不可再次提交，请联系支持邮箱</p>
+          : <p>可在订单卡片中修改信息后重新提交一次</p>
+      )}
+      {invoice.status === "pending" && onCancel && (
+        <button className="btn btn-ghost" type="button" onClick={() => onCancel(invoice)}>撤销申请</button>
+      )}
     </details>
   );
 }
@@ -98,12 +108,14 @@ function OrderCard({
   refunds = [],
   onInvoice,
   onRefund,
+  onCancelInvoice,
 }: {
   order: Order;
   invoices?: Invoice[];
   refunds?: Refund[];
   onInvoice?: () => void;
   onRefund?: (code: string, amountCents: number) => void;
+  onCancelInvoice?: (invoice: Invoice) => void;
 }) {
   const paid = order.status === "paid";
   const status = orderStatusMeta(order);
@@ -127,14 +139,18 @@ function OrderCard({
   const invoiceRemaining = order.invoice_remaining_cents ?? Math.max(0, invoiceableFromCodes - invoicedFromList);
   const pendingInvoice = order.has_pending_invoice ?? invoices.some((invoice) => invoice.status === "pending");
   const hasIssuedInvoice = invoices.some((invoice) => invoice.status === "issued");
-  const rejectedInvoice = invoices.find((invoice) => invoice.status === "rejected");
-  const invoiceLabel = pendingInvoice
-    ? "开票处理中"
-    : invoiceRemaining > 0
-      ? `${rejectedInvoice ? "重新申请开票" : hasIssuedInvoice ? "申请剩余开票" : "申请开票"} · ¥${(invoiceRemaining / 100).toFixed(2)}`
-      : hasIssuedInvoice
-        ? "重新开票"
-        : "申请开票";
+  const latestInvoice = [...invoices].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const latestRejected = latestInvoice?.status === "rejected" ? latestInvoice : undefined;
+  const resubmitBlocked = Boolean(latestRejected && (latestRejected.reject_count ?? 0) >= 2);
+  const invoiceLabel = resubmitBlocked
+    ? "不可再申请开票"
+    : pendingInvoice
+      ? "开票处理中"
+      : invoiceRemaining > 0
+        ? `${latestRejected ? "重新申请开票" : hasIssuedInvoice ? "申请剩余开票" : "申请开票"} · ¥${(invoiceRemaining / 100).toFixed(2)}`
+        : hasIssuedInvoice
+          ? "重新开票"
+          : "申请开票";
   const invoiceDisabledReason = "激活码未使用（下载客户端后可激活使用），不支持开票";
 
   const copyCode = async (code: string) => {
@@ -168,12 +184,18 @@ function OrderCard({
         </div>
         {onInvoice && (
           <div className="order-actions order-actions-main">
-            {pendingInvoice || (!hasIssuedInvoice && invoiceRemaining <= 0) ? (
+            {pendingInvoice || resubmitBlocked || (!hasIssuedInvoice && invoiceRemaining <= 0) ? (
               <DisabledButton
                 className="btn btn-dark"
                 type="button"
                 disabled
-                disabledReason={pendingInvoice ? "开票申请已提交，请等待处理结果" : invoiceDisabledReason}
+                disabledReason={
+                  pendingInvoice
+                    ? "开票申请已提交，请等待处理结果"
+                    : resubmitBlocked
+                      ? "该发票申请已驳回两次，不再支持重新提交，请联系支持邮箱"
+                      : invoiceDisabledReason
+                }
               >
                 {invoiceLabel}
               </DisabledButton>
@@ -249,7 +271,7 @@ function OrderCard({
       {invoices.length > 0 && (
         <div className="order-invoice">
           {invoices.map((invoice) => (
-            <InvoiceDetails key={invoice.invoice_no} invoice={invoice} />
+            <InvoiceDetails key={invoice.invoice_no} invoice={invoice} onCancel={onCancelInvoice} />
           ))}
         </div>
       )}
@@ -300,8 +322,6 @@ export default function AccountPage() {
   const [refundReason, setRefundReason] = useState("");
   const [refundMsg, setRefundMsg] = useState("");
   const [refundErr, setRefundErr] = useState(false);
-  const [orderMsg, setOrderMsg] = useState("");
-  const [orderMsgTone, setOrderMsgTone] = useState<"ok" | "error">("error");
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | null>(null);
 
@@ -453,10 +473,9 @@ export default function AccountPage() {
       });
       setRefundTarget(null);
       setRefundMsg("");
-      setOrderMsgTone("ok");
-      setOrderMsg(result.auto_refunded
+      showToast(result.auto_refunded
         ? `退款完成：${result.message}（申请编号 ${result.refund.refund_no}），款项 1-3 个工作日到账。`
-        : `退款申请已提交（${result.refund.refund_no}）：${result.message || "等待人工审核"}`);
+        : `退款申请已提交（申请编号 ${result.refund.refund_no}）：${result.message || "等待人工审核"}`);
       if (user) await loadUser();
       else await findOrder();
     } catch (error) {
@@ -518,10 +537,24 @@ export default function AccountPage() {
       if (user) {
         const invoiceResult = await fetchMyInvoices();
         setInvoices(invoiceResult.invoices);
+      } else if (lookupResult.order) {
+        await findOrder();
       }
     } catch (error) {
       setInvoiceStatus(error instanceof Error ? error.message : "发票申请失败");
       setInvoiceError(true);
+    }
+  };
+
+  const cancelInvoiceRequest = async (order: Order, invoice: Invoice) => {
+    if (!window.confirm(`确认撤销开票申请 ${invoice.invoice_no}？`)) return;
+    try {
+      await cancelInvoice(invoice.invoice_no, order.email);
+      showToast("开票申请已撤销");
+      if (user) await loadUser();
+      else await findOrder();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "撤销开票申请失败");
     }
   };
 
@@ -602,24 +635,22 @@ export default function AccountPage() {
         {user && (
           <section className="account-section">
             <h2>我的订单</h2>
-            {orderMsg && (
-              <p className="legal-updated" style={{ color: orderMsgTone === "ok" ? "#15803d" : "#b91c1c", fontWeight: 700 }}>
-                {orderMsg}
-              </p>
-            )}
             <div className="order-list">
               {orders.length
                 ? orders.map((order) => (
                     <OrderCard
                       key={order.order_no}
                       order={order}
-                      invoices={invoiceByOrder.get(order.order_no)}
+                      invoices={invoiceByOrder.get(order.order_no) ?? order.invoices}
                       refunds={order.refunds}
                       onInvoice={order.status === "paid"
-                        ? () => invoiceFor(order, invoiceByOrder.get(order.order_no) ?? [])
+                        ? () => invoiceFor(order, invoiceByOrder.get(order.order_no) ?? order.invoices ?? [])
                         : undefined}
                       onRefund={order.status === "paid"
                         ? (code, amountCents) => openRefund(order, code, amountCents)
+                        : undefined}
+                      onCancelInvoice={order.status === "paid"
+                        ? (invoice) => void cancelInvoiceRequest(order, invoice)
                         : undefined}
                     />
                   ))
@@ -737,18 +768,19 @@ export default function AccountPage() {
               查询订单
             </DisabledButton>
             <div className="order-list">
-              {lookupResult.order && orderMsg && (
-                <p className="legal-updated" style={{ color: orderMsgTone === "ok" ? "#15803d" : "#b91c1c", fontWeight: 700 }}>{orderMsg}</p>
-              )}
               {lookupResult.order && (
                 <OrderCard
                   order={lookupResult.order}
+                  invoices={lookupResult.order.invoices}
                   refunds={lookupResult.order.refunds ?? []}
                   onInvoice={lookupResult.order.status === "paid"
-                    ? () => invoiceFor(lookupResult.order!, [])
+                    ? () => invoiceFor(lookupResult.order!, lookupResult.order!.invoices ?? [])
                     : undefined}
                   onRefund={lookupResult.order.status === "paid"
                     ? (code, amountCents) => openRefund(lookupResult.order!, code, amountCents)
+                    : undefined}
+                  onCancelInvoice={lookupResult.order.status === "paid"
+                    ? (invoice) => void cancelInvoiceRequest(lookupResult.order!, invoice)
                     : undefined}
                 />
               )}

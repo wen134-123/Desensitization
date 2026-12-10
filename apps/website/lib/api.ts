@@ -36,6 +36,7 @@ export type Order = {
   refund_note?: string | null;
   refund_created_at?: string | null;
   refunds?: Refund[];
+  invoices?: Invoice[];
 };
 
 export type Refund = {
@@ -82,10 +83,11 @@ export type Invoice = {
   receive_email: string;
   phone?: string;
   remark?: string;
-  status: "pending" | "issued" | "rejected";
+  status: "pending" | "issued" | "rejected" | "cancelled";
   invoice_number?: string;
   invoice_url?: string;
   reject_reason?: string | null;
+  reject_count?: number;
   created_at: string;
   issued_at?: string;
 };
@@ -200,6 +202,13 @@ export function requestInvoice(input: {
   return request<{ invoice: Invoice }>("/api/v1/invoices", {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+export function cancelInvoice(invoice_no: string, email?: string) {
+  return request<{ invoice: Invoice }>(`/api/v1/invoices/${encodeURIComponent(invoice_no)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ email: email || "" }),
   });
 }
 

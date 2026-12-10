@@ -341,9 +341,14 @@ def init_db() -> None:
         invoice_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(invoices)").fetchall()
         }
-        for column, ddl in (("reject_reason", "TEXT"), ("activation_code", "TEXT"), ("slot", "INTEGER")):
+        for column, ddl in (("reject_reason", "TEXT"), ("reject_count", "INTEGER NOT NULL DEFAULT 0"),
+                            ("activation_code", "TEXT"), ("slot", "INTEGER")):
             if invoice_columns and column not in invoice_columns:
                 connection.execute(f"ALTER TABLE invoices ADD COLUMN {column} {ddl}")
+        # 历史驳回记录按已驳回一次处理，保证仍可重新提交一次
+        connection.execute(
+            "UPDATE invoices SET reject_count = 1 WHERE status = 'rejected' AND reject_count = 0"
+        )
         refund_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(refund_requests)").fetchall()
         }
@@ -602,6 +607,11 @@ def order_state(connection: sqlite3.Connection, order_no: str) -> dict[str, Any]
         "refund_note": refund["handled_note"] if refund else None,
         "refund_created_at": refund["created_at"] if refund else None,
         "refunds": [public_refund(item) for item in refund_rows],
+        "invoices": [
+            public_invoice(item) for item in connection.execute(
+                "SELECT * FROM invoices WHERE order_no = ? ORDER BY created_at DESC", (order_no,)
+            ).fetchall()
+        ],
     }
     order = connection.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
     if order is not None:
@@ -650,6 +660,7 @@ def public_invoice(invoice: sqlite3.Row) -> dict[str, Any]:
         "invoice_number": invoice["invoice_number"],
         "invoice_url": invoice["invoice_url"],
         "reject_reason": invoice["reject_reason"],
+        "reject_count": invoice["reject_count"],
         "created_at": invoice["created_at"],
         "issued_at": invoice["issued_at"],
     }
@@ -839,6 +850,10 @@ class InvoiceRequest(BaseModel):
     agree: bool = False
 
 
+class InvoiceCancelRequest(BaseModel):
+    email: str = Field(default="", max_length=254)
+
+
 class UserFeedbackRequest(BaseModel):
     category: Literal["suggestion", "bug", "other"] = "suggestion"
     content: str = Field(min_length=5, max_length=2000)
@@ -927,7 +942,7 @@ ADMIN_COLUMN_LABELS = {
         "title_type": "抬头类型", "title": "抬头", "taxpayer_id": "纳税人识别号",
         "receive_email": "接收邮箱", "phone": "手机号", "remark": "备注", "status": "状态",
         "provider": "开票服务商", "invoice_number": "数电票号码", "invoice_url": "发票链接",
-        "reject_reason": "驳回原因", "activation_code": "对应激活码", "slot": "设备序号",
+        "reject_reason": "驳回原因", "reject_count": "驳回次数", "activation_code": "对应激活码", "slot": "设备序号",
         "created_at": "申请时间", "updated_at": "更新时间", "issued_at": "开具时间",
     },
     "activation_codes": {
@@ -2686,13 +2701,15 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
         amount_cents = state["invoice_remaining_cents"]
         if amount_cents <= 0:
             raise HTTPException(status_code=409, detail="当前已激活的激活码已全部开票，如需重新开票请联系支持邮箱")
-        existing = connection.execute(
-            "SELECT * FROM invoices WHERE order_no = ? AND status = 'rejected' ORDER BY created_at DESC LIMIT 1",
+        latest_invoice = connection.execute(
+            "SELECT * FROM invoices WHERE order_no = ? ORDER BY created_at DESC, updated_at DESC LIMIT 1",
             (order_no,),
         ).fetchone()
-        if existing is not None:
-            # 驳回后允许修改信息重新提交，沿用原申请编号
-            invoice_no = existing["invoice_no"]
+        if latest_invoice is not None and latest_invoice["status"] == "rejected":
+            # 驳回后允许修改信息重新提交，但只允许再提交一次（驳回两次后不再接受）
+            if int(latest_invoice["reject_count"] or 0) >= 2:
+                raise HTTPException(status_code=400, detail="该发票申请已驳回两次，不再支持重新提交，请联系支持邮箱")
+            invoice_no = latest_invoice["invoice_no"]
             resubmitted = True
             with connection:
                 connection.execute(
@@ -2704,7 +2721,7 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
                     (
                         payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
                         receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None,
-                        amount_cents, now_iso(), existing["id"],
+                        amount_cents, now_iso(), latest_invoice["id"],
                     ),
                 )
         else:
@@ -2738,6 +2755,39 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
     except Exception as exc:
         LOGGER.error("invoice email failed: %s", exc)
     return {"invoice": public_invoice(invoice)}
+
+
+@app.post("/api/v1/invoices/{invoice_no}/cancel")
+def cancel_invoice(
+    invoice_no: str,
+    payload: InvoiceCancelRequest,
+    authorization: str = Header(default=""),
+) -> dict[str, Any]:
+    """撤销尚未开具的发票申请"""
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    clean_no = compact(invoice_no, 40).upper()
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="请填写申请开票时使用的邮箱")
+    connection = connect_db()
+    try:
+        invoice = connection.execute("SELECT * FROM invoices WHERE invoice_no = ?", (clean_no,)).fetchone()
+        if invoice is None:
+            raise HTTPException(status_code=404, detail="未找到发票申请")
+        if normalize_email(invoice["email"]) != email:
+            raise HTTPException(status_code=403, detail="邮箱与开票申请不匹配")
+        if invoice["status"] != "pending":
+            raise HTTPException(status_code=409, detail="仅待开具的发票申请可以撤销")
+        timestamp = now_iso()
+        with connection:
+            connection.execute(
+                "UPDATE invoices SET status = 'cancelled', updated_at = ? WHERE id = ?",
+                (timestamp, invoice["id"]),
+            )
+        updated = connection.execute("SELECT * FROM invoices WHERE id = ?", (invoice["id"],)).fetchone()
+    finally:
+        connection.close()
+    return {"invoice": public_invoice(updated)}
 
 
 @app.get("/api/v1/invoices/mine")
@@ -2811,11 +2861,12 @@ async def update_invoice(
             connection.execute(
                 """UPDATE invoices SET status = ?, provider = ?, invoice_number = ?, invoice_url = ?,
                    reject_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
+                   reject_count = CASE WHEN ? = 'rejected' AND status != 'rejected' THEN reject_count + 1 ELSE reject_count END,
                    updated_at = ?, issued_at = CASE WHEN ? = 'issued' THEN ? ELSE issued_at END
                    WHERE invoice_no = ?""",
                 (payload.status, compact(payload.provider, 60) or None, compact(payload.invoice_number, 80) or None,
                  compact(payload.invoice_url, 500) or None, payload.status, compact(payload.note, 300) or None,
-                 timestamp, payload.status, timestamp, clean_no),
+                 payload.status, timestamp, payload.status, timestamp, clean_no),
             )
         updated = connection.execute("SELECT * FROM invoices WHERE invoice_no = ?", (clean_no,)).fetchone()
     finally:
