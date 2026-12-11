@@ -1932,6 +1932,22 @@ def _context(text: str, start: int, end: int, width: int = 28) -> str:
     return re.sub(r"\s+", " ", snippet).strip()
 
 
+FULL_CONTEXT_LIMIT = 800
+
+
+def _full_context(text: str, start: int, end: int, limit: int = FULL_CONTEXT_LIMIT) -> str:
+    """返回命中处的完整原文（段落级）；超长时保留命中附近的窗口并加省略号。"""
+    text = text or ""
+    if len(text) <= limit:
+        return re.sub(r"\s+", " ", text).strip()
+    half = max(0, (limit - max(0, end - start)) // 2)
+    begin = max(0, start - half)
+    finish = min(len(text), end + half)
+    prefix = "……" if begin > 0 else ""
+    suffix = "……" if finish < len(text) else ""
+    return prefix + re.sub(r"\s+", " ", text[begin:finish]).strip() + suffix
+
+
 def _table_contexts(doc) -> dict[str, str]:
     """为表格段落生成行/列标题上下文，避免独立单元格金额无法判断含义。"""
     contexts: dict[str, str] = {}
@@ -2221,6 +2237,9 @@ def _aggregate(records: list[tuple[str, list[Hit], str]]) -> Analysis:
                     "context": _context_with_prefix(text, hit.start, hit.end, context_prefix),
                     "context_left_truncated": hit.start > 28,
                     "context_right_truncated": hit.end + 28 < len(text),
+                    # 完整原文：供复核列表悬停查看，避免只显示 28 字窗口
+                    "full_context": ((context_prefix + _full_context(text, hit.start, hit.end)).strip()
+                                     if context_prefix else _full_context(text, hit.start, hit.end)),
                 }
                 item["occurrences"].append(occurrence)
             if len(item["contexts"]) < 3:

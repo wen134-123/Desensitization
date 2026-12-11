@@ -137,6 +137,43 @@
     show(el);
   }
 
+  // 悬停提示：单例气泡挂到 body，fixed 定位并做视口边界翻转，避免被列表容器裁剪
+  var hoverTipEl = null;
+  function ensureHoverTip() {
+    if (hoverTipEl && document.body.contains(hoverTipEl)) return hoverTipEl;
+    hoverTipEl = document.createElement("div");
+    hoverTipEl.className = "hover-tip";
+    hoverTipEl.hidden = true;
+    document.body.appendChild(hoverTipEl);
+    window.addEventListener("scroll", hideHoverTip, true);
+    window.addEventListener("resize", hideHoverTip);
+    return hoverTipEl;
+  }
+
+  function showHoverTip(anchor, text) {
+    var tip = ensureHoverTip();
+    if (!text) { tip.hidden = true; return; }
+    tip.textContent = text;
+    tip.style.left = "0px";
+    tip.style.top = "0px";
+    tip.hidden = false;
+    var rect = anchor.getBoundingClientRect();
+    var box = tip.getBoundingClientRect();
+    var pad = 10;
+    var top = rect.bottom + 6;
+    if (top + box.height > window.innerHeight - pad) {
+      top = rect.top - box.height - 6;
+      if (top < pad) top = Math.max(pad, window.innerHeight - box.height - pad);
+    }
+    var left = Math.min(Math.max(pad, rect.left), Math.max(pad, window.innerWidth - box.width - pad));
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+
+  function hideHoverTip() {
+    if (hoverTipEl) hoverTipEl.hidden = true;
+  }
+
   function simpleHash(text) {
     var value = String(text || "");
     var hash = 0x811c9dc5;
@@ -911,9 +948,6 @@
         contextParts.forEach(function (part, partIndex) {
           if (!part) return;
           if (part.length > 2 && part.startsWith("⟦") && part.endsWith("⟧")) {
-            if (leftTruncated) {
-              occurrenceText.appendChild(document.createTextNode("……"));
-            }
             var hit = document.createElement("mark");
             hit.className = "context-hit";
             hit.textContent = part.slice(1, -1);
@@ -925,10 +959,18 @@
         if (rightTruncated) {
           occurrenceText.appendChild(document.createTextNode("……"));
         }
-        var fullContext = String(occurrence.context || "").replace(/[⟦⟧]/g, "").trim();
+        var rawFullContext = occurrence.full_context ? String(occurrence.full_context) : "";
+        var fullContext = String(rawFullContext || occurrence.context || "")
+          .replace(/[⟦⟧]/g, "").trim();
         var tooltipContext = fullContext || "该命中片段附近没有其他文字";
-        occurrenceLabel.dataset.fullContext = tooltipContext;
+        if (!rawFullContext) {
+          tooltipContext += "\n\n（当前识别结果未包含完整原文，重启客户端后重新识别该文档即可查看）";
+        }
         occurrenceText.setAttribute("aria-label", "第 " + (index + 1) + " 处：" + tooltipContext);
+        occurrenceText.addEventListener("mouseenter", function () {
+          showHoverTip(occurrenceText, tooltipContext);
+        });
+        occurrenceText.addEventListener("mouseleave", hideHoverTip);
         occurrenceLabel.appendChild(occurrenceBox); occurrenceLabel.appendChild(occurrenceText);
         occurrenceWrap.appendChild(occurrenceLabel);
       });
@@ -1225,6 +1267,8 @@
     applyFeedbackModeConstraints($("nerFeedbackDomain").value);
     $("feedbackConfirm").disabled = true;
     $("feedbackConfirm").textContent = "保存到本机";
+    if ($("feedbackCancel")) $("feedbackCancel").textContent = "取消";
+    showFeedbackViewBtn();
     renderFeedbackPreview(records);
     checkFeedbackUploadConfig();
     setAlert($("feedbackError"), "", "error");
@@ -1253,16 +1297,19 @@
     }
     var btn = $("nerFeedbackBtn");
     var confirmBtn = $("feedbackConfirm");
+    var cancelBtn = $("feedbackCancel");
+    var consentBox = $("feedbackConsent");
     var uploadChecked = $("feedbackUpload").checked;
     var uploadRecords = uploadChecked ? prepareFeedbackUploadRecords(records, feedbackContextMode()) : [];
     if (uploadChecked && !uploadRecords.length) {
       setAlert($("feedbackError"), "没有可上传的有效片段；请检查上下文粒度或先取消上传。", "warning");
       return;
     }
-    closeFeedbackModal();
+    var savedPath = "";
     btn.disabled = true;
     confirmBtn.disabled = true;
-    btn.textContent = "保存中…";
+    confirmBtn.textContent = "保存中…";
+    setAlert($("feedbackError"), "", "error");
     fetch("/api/ner/feedback/export", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1277,8 +1324,11 @@
         return data;
       });
     }).then(function (data) {
+      savedPath = data.path || "";
       showFeedbackViewBtn();
+      var message = "✓ 已保存 " + data.written + " 条反馈到本机数据集：\n" + (savedPath || "(路径未返回)");
       if (!uploadChecked) {
+        setAlert($("feedbackError"), message, "success");
         toast("✓ 已保存 " + data.written + " 条反馈到本机数据集");
         return data;
       }
@@ -1297,16 +1347,28 @@
           return uploadData;
         });
       }).then(function (uploadData) {
-        toast("✓ 已保存 " + data.written + " 条，并按你的勾选上传 " + uploadData.uploaded + " 条片段");
+        var done = message + "\n✓ 已上传 " + uploadData.uploaded + " 条片段到云端（" + (uploadData.endpoint_host || "已配置") + "）";
+        setAlert($("feedbackError"), done, "success");
+        toast("✓ 已保存 " + data.written + " 条，并上传 " + uploadData.uploaded + " 条片段");
         return uploadData;
       });
     }).catch(function (err) {
+      var message = savedPath
+        ? "已保存到本机：\n" + savedPath + "\n但云端上传失败：" + err.message
+        : "保存失败：" + err.message;
+      setAlert($("feedbackError"), message, "error");
       toast(err.message, true);
     }).finally(function () {
       btn.disabled = false;
       btn.textContent = "识别质量反馈";
-      confirmBtn.disabled = false;
-      confirmBtn.textContent = "保存到本机";
+      if (savedPath) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "已保存";
+        if (cancelBtn) cancelBtn.textContent = "完成";
+      } else {
+        confirmBtn.disabled = !(consentBox && consentBox.checked);
+        confirmBtn.textContent = uploadChecked ? "保存并上传选中片段" : "保存到本机";
+      }
     });
   }
 
@@ -1890,6 +1952,9 @@
     });
     $("feedbackUpload").addEventListener("change", function () {
       $("feedbackConfirm").textContent = this.checked ? "保存并上传选中片段" : "保存到本机";
+      if (this.checked) {
+        $("feedbackUploadStatus").textContent = "已开启云端上传：点击下方「保存并上传选中片段」后才会发送逐条确认的片段。";
+      }
       try {
         renderFeedbackPreview(collectNerFeedbackRecords());
       } catch (_) {}
