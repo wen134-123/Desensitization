@@ -253,25 +253,44 @@ curl -fsS "https://你的域名/api/v1/feedback/export.training.jsonl" \
 
 后台审核 + 一键训练：
 
-1. 后台进入“识别反馈提交”，对提交点击“通过”；
+1. 后台进入“识别反馈提交”，点“通过”时会先展示片段内容与隐私粒度；仅哈希/仅结果的提交会标注“不可训练”；
 2. 点击“开始训练（已审核样本）”，创建训练任务；
 3. 训练机运行 worker 后会自动领取任务并训练：
 
 ```bash
+export BIDREACT_TRAINING_URL='https://你的域名'
 export BIDREACT_TRAINING_TOKEN='服务端 .env 里的 TRAINING_WORKER_TOKEN'
 .venv-build/bin/python tools/training_worker.py
 ```
 
-训练产物写入 `models/ner-candidate-<任务编号>`，后台“训练任务”页签可查看状态和结果。模型发布仍需人工跑回归门禁，不会自动替换线上模型。
+worker 只使用本任务快照训练，训练完成后自动运行 `tools/release_gate.py`：
+
+- 门禁未通过：任务标记失败，样本退回待训练，后台不能发版；
+- 门禁通过：任务标记完成，并上传模型产物压缩包，支持训练机与打包机分离。
+
+任务被领取后若 worker 崩溃，服务端会在 `TRAINING_JOB_TIMEOUT_HOURS`（默认 6 小时）后自动回收；后台也可对“训练中/失败”的任务点“重置”。
 
 训练完成后，后台“训练任务”点击“提交发版”，创建发版任务。打包机运行：
 
 ```bash
+export BIDREACT_TRAINING_URL='https://你的域名'
 export BIDREACT_TRAINING_TOKEN='服务端 .env 里的 TRAINING_WORKER_TOKEN'
 .venv-build/bin/python tools/release_worker.py
 ```
 
-发版 worker 会替换候选模型、打包 `BidRedact-<版本>.dmg`，上传安装包并更新 `manifest.json`；客户端检查更新后即可看到新版本并由用户手动更新。
+发版约束：
+
+- 只有门禁通过的任务才能提交发版；
+- 版本号必须高于线上 `manifest.json` 的当前版本，且同一训练任务只能发版一次；
+- 服务端会重新计算安装包 sha256 并与 worker 上报值比对；
+- 发版 worker 优先下载训练机回传的模型产物，找不到时才用本地 `model_output` 路径；
+- 发布成功后恢复源码里的版本号，模型备份只保留最近 3 份。
+
+回归测试：
+
+```bash
+python3 tools/test_feedback_training_flow.py
+```
 
 Cloudflare 资源命名与部署约定：
 

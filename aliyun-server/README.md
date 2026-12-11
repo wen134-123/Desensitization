@@ -32,6 +32,8 @@ openssl rand -hex 32   # 每个 secret 生成一次
 - `BIDREACT_DOMAIN`：已解析到服务器 IP 的真实域名
 - `FEEDBACK_UPLOAD_TOKEN`：客户端内置的反馈上传令牌（只允许提交）
 - `FEEDBACK_EXPORT_TOKEN`：服务端导出令牌（导出/训练集接口，禁止下发客户端）
+- `TRAINING_WORKER_TOKEN`：训练/发版 worker 令牌（领取任务、回传模型、发布安装包）
+- `TRAINING_JOB_TIMEOUT_HOURS`：训练/发版任务超时回收小时数，默认 6
 - `ADMIN_TOKEN`：管理订单/删除反馈等管理接口令牌
 - `AUTH_JWT_SECRET`、`AUTH_PEPPER`：登录安全参数
 - `RESEND_API_KEY`、`EMAIL_FROM`：邮件服务配置

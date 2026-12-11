@@ -42,9 +42,16 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
 FEEDBACK_TOKEN = os.environ.get("FEEDBACK_TOKEN", "").strip()
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "").strip()
 # 上传令牌随客户端分发，只允许提交反馈；导出令牌只保存在服务端，禁止使用上传令牌导出数据
-FEEDBACK_UPLOAD_TOKEN = os.environ.get("FEEDBACK_UPLOAD_TOKEN", "").strip() or FEEDBACK_TOKEN
-FEEDBACK_EXPORT_TOKEN = os.environ.get("FEEDBACK_EXPORT_TOKEN", "").strip() or ADMIN_TOKEN
+FEEDBACK_UPLOAD_TOKEN = os.environ.get("FEEDBACK_UPLOAD_TOKEN", "").strip()
+FEEDBACK_EXPORT_TOKEN = os.environ.get("FEEDBACK_EXPORT_TOKEN", "").strip()
 TRAINING_WORKER_TOKEN = os.environ.get("TRAINING_WORKER_TOKEN", "").strip()
+TRAINING_JOB_TIMEOUT_HOURS = int(os.environ.get("TRAINING_JOB_TIMEOUT_HOURS", "6"))
+
+
+def token_matches(presented: str, expected: str) -> bool:
+    if not expected or not presented:
+        return False
+    return hmac.compare_digest(presented.encode("utf-8"), expected.encode("utf-8"))
 AUTH_JWT_SECRET = os.environ.get("AUTH_JWT_SECRET", "").strip()
 AUTH_PEPPER = os.environ.get("AUTH_PEPPER", "").strip()
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
@@ -429,6 +436,16 @@ def init_db() -> None:
         ):
             if feedback_columns and column not in feedback_columns:
                 connection.execute(f"ALTER TABLE feedback_submissions ADD COLUMN {column} {ddl}")
+        training_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(training_jobs)").fetchall()
+        }
+        for column, ddl in (
+            ("gate_status", "TEXT NOT NULL DEFAULT 'pending'"),
+            ("gate_report", "TEXT"),
+            ("artifact_key", "TEXT"),
+        ):
+            if training_columns and column not in training_columns:
+                connection.execute(f"ALTER TABLE training_jobs ADD COLUMN {column} {ddl}")
         connection.execute("DROP INDEX IF EXISTS idx_invoices_order")
         connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_order_code "
@@ -876,6 +893,9 @@ class TrainingJobStatusRequest(BaseModel):
     note: str = Field(default="", max_length=2000)
     model_output: str = Field(default="", max_length=500)
     metrics: str = Field(default="", max_length=2000)
+    sample_count: int | None = Field(default=None, ge=0)
+    gate_status: Literal["passed", "failed", "skipped"] = "skipped"
+    gate_report: str = Field(default="", max_length=2000)
 
 
 class ReleaseRequest(BaseModel):
@@ -1003,13 +1023,13 @@ def require_feedback_token(
 ) -> bool:
     if not FEEDBACK_UPLOAD_TOKEN:
         raise HTTPException(status_code=503, detail="FEEDBACK_UPLOAD_TOKEN is not configured")
-    if x_bidredact_feedback_token != FEEDBACK_UPLOAD_TOKEN:
+    if not token_matches(x_bidredact_feedback_token, FEEDBACK_UPLOAD_TOKEN):
         raise HTTPException(status_code=401, detail="invalid feedback token")
     return True
 
 
 def require_admin_token(authorization: str = Header(default="")) -> None:
-    if not ADMIN_TOKEN or authorization != f"Bearer {ADMIN_TOKEN}":
+    if not ADMIN_TOKEN or not token_matches(authorization, f"Bearer {ADMIN_TOKEN}"):
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
@@ -1018,7 +1038,7 @@ def require_training_worker(
 ) -> None:
     if not TRAINING_WORKER_TOKEN:
         raise HTTPException(status_code=503, detail="TRAINING_WORKER_TOKEN is not configured")
-    if x_bidredact_training_token != TRAINING_WORKER_TOKEN:
+    if not token_matches(x_bidredact_training_token, TRAINING_WORKER_TOKEN):
         raise HTTPException(status_code=401, detail="invalid training worker token")
 
 
@@ -1108,7 +1128,8 @@ ADMIN_COLUMN_LABELS = {
     "training_jobs": {
         "id": "记录 ID", "job_no": "任务编号", "status": "状态", "requested_by": "发起人",
         "submission_ids": "反馈提交", "sample_count": "样本数", "model_output": "模型输出",
-        "metrics": "评估指标", "note": "备注", "created_at": "创建时间",
+        "metrics": "评估指标", "gate_status": "门禁", "gate_report": "门禁报告",
+        "artifact_key": "模型产物", "note": "备注", "created_at": "创建时间",
         "started_at": "开始时间", "finished_at": "完成时间",
     },
     "release_jobs": {
@@ -1166,10 +1187,16 @@ ADMIN_UI_HTML = r"""<!doctype html>
     * { box-sizing: border-box; }
     body { margin: 0; background: #fff; color: #172b4d; font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
     #app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    header { height: 56px; flex: none; padding: 0 20px; background: #fff; border-bottom: 1px solid #edf2f8; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    header { height: 56px; flex: none; padding: 0 20px; background: #fff; border-bottom: 1px solid #edf2f8; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
     h1 { margin: 0; font-size: 17px; }
+    header .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+    header .header-actions { justify-self: end; display: flex; gap: 8px; }
+    .group-tabs { justify-self: center; display: flex; align-items: center; gap: 4px; }
+    .group-tab { border: 0; background: transparent; color: #40536f; border-radius: 999px; padding: 7px 14px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13.5px; }
+    .group-tab:hover { background: #f5f8fd; }
+    .group-tab.active { background: #eef4ff; color: #1664ff; }
     main { flex: 1; min-height: 0; max-width: none; margin: 0; padding: 12px 20px 0; display: flex; flex-direction: column; }
-    .tabs { flex: none; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0 12px; height: 42px; align-items: center; background: #fff; border-bottom: 1px solid #edf2f8; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .tabs { flex: none; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0 12px; height: 38px; align-items: center; background: #fff; border-bottom: 1px solid #edf2f8; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
     .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
     .tab.active { background: #f2f7ff; color: #1664ff; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
@@ -1248,7 +1275,14 @@ ADMIN_UI_HTML = r"""<!doctype html>
   <script>
     const TABLES = __TABLES_JSON__;
     const COLUMN_LABELS = __COLUMN_LABELS_JSON__;
+    const GROUPS = [
+      { key: "site", label: "官网业务", tables: ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests"] },
+      { key: "users", label: "用户与反馈", tables: ["users", "user_feedback"] },
+      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
+      { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
+    ];
     let activeTable = "users";
+    let activeGroup = "users";
     let searchTerm = "";
     let currentPage = 0;
     let pageSize = 20;
@@ -1262,13 +1296,34 @@ ADMIN_UI_HTML = r"""<!doctype html>
       return response.json();
     }
 
+    function groupFor(table) {
+      const found = GROUPS.find((group) => group.tables.includes(table));
+      return found ? found.key : GROUPS[0].key;
+    }
+
+    function groupTables(groupKey) {
+      const group = GROUPS.find((item) => item.key === groupKey) || GROUPS[0];
+      return group.tables.filter((key) => TABLES[key]);
+    }
+
+    function selectGroup(groupKey) {
+      activeGroup = groupKey;
+      const tables = groupTables(groupKey);
+      activeTable = tables.includes(activeTable) ? activeTable : tables[0];
+      searchTerm = "";
+      currentPage = 0;
+      shell();
+      refresh();
+    }
+
     function shell() {
       document.getElementById("app").innerHTML = `
         <header>
-          <div><h1>遂新脱敏 · 数据库查看</h1><span class="muted">只读视图 · 发票开具除外</span></div>
-          <div><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
+          <div class="brand"><h1>遂新脱敏</h1><span class="muted">管理后台</span></div>
+          <nav class="group-tabs">${GROUPS.map((group) => `<button class="group-tab ${group.key === activeGroup ? "active" : ""}" onclick="selectGroup('${group.key}')">${group.label}</button>`).join("")}</nav>
+          <div class="header-actions"><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
         </header>
-        <div class="tabs">${Object.entries(TABLES).map(([key, label]) => `<button class="tab" data-key="${key}" onclick="selectTable('${key}')">${label}</button>`).join("")}</div>
+        <div class="tabs">${groupTables(activeGroup).map((key) => `<button class="tab ${key === activeTable ? "active" : ""}" data-key="${key}" onclick="selectTable('${key}')">${TABLES[key]}</button>`).join("")}</div>
         <main>
           <div class="toolbar">
             <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
@@ -1290,7 +1345,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const trainingBtn = document.getElementById("trainingBtn");
       if (trainingBtn) trainingBtn.hidden = !(activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs");
       const search = document.getElementById("search");
-      if (search) search.placeholder = activeTable === "invoices" ? "搜索本表字段...（状态下拉用表头筛选）" : "搜索本表字段...（状态请用表头筛选）";
+      if (search) search.placeholder = "搜索本表全部字段，支持中文状态（如 已支付）";
     }
 
     function saveToken() {
@@ -1308,6 +1363,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function selectTable(key) {
       activeTable = key;
+      activeGroup = groupFor(key);
       searchTerm = "";
       currentPage = 0;
       document.getElementById("search").value = "";
@@ -1364,6 +1420,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const isOrders = data.table === "orders";
       const isFeedbackSubmission = data.table === "feedback_submissions";
       const isTrainingJob = data.table === "training_jobs";
+      const isReleaseJob = data.table === "release_jobs";
       const STATUS_LABELS = {
         orders: { pending: "待支付", paid: "已支付", refunded: "已退款", cancelled: "已取消" },
         invoices: { pending: "待开具", issued: "已开具", rejected: "已驳回", cancelled: "已撤销" },
@@ -1386,6 +1443,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           refund_manual: "管理员手动退款",
         },
         decision: { accept: "采纳", reject: "不采纳" },
+        gate_status: { passed: "通过", failed: "未通过", skipped: "未执行", pending: "待执行" },
         context_mode: { hash: "哈希", result: "脱敏结果", short: "短上下文", full: "完整上下文" },
         domain: {
           bidding_finance: "招投标财务", legal: "法律", finance_audit: "财务审计",
@@ -1415,7 +1473,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         return value;
       };
       const isFeedback = data.table === "user_feedback";
-      const actionHead = isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob ? '<th class="actions">操作</th>' : "";
+      const actionHead = isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob ? '<th class="actions">操作</th>' : "";
       const actionCell = (row) => isInvoice
         ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="issueInvoice('${row.invoice_no}')">开具</button><button class="link-btn" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
@@ -1425,8 +1483,20 @@ ADMIN_UI_HTML = r"""<!doctype html>
             : isFeedbackSubmission
               ? `<td class="actions">${row.review_status === "pending" ? `<button class="link-btn" onclick="reviewFeedbackSubmission('${row.submission_id}','approved')">通过</button><button class="link-btn danger" onclick="reviewFeedbackSubmission('${row.submission_id}','rejected')">拒绝</button>` : ""}</td>`
               : isTrainingJob
-                ? `<td class="actions">${row.status === "completed" ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button>` : ""}</td>`
-                : isOrders
+                ? `<td class="actions">${
+                    row.status === "completed"
+                      ? (row.gate_status === "passed"
+                          ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button>`
+                          : `<span class="muted">门禁未通过</span>`)
+                      : (row.status === "running" || row.status === "failed"
+                          ? `<button class="link-btn" onclick="resetJob('training','${row.job_no}')">重置</button>`
+                          : "")
+                  }</td>`
+                : isReleaseJob
+                  ? `<td class="actions">${row.status === "running" || row.status === "failed"
+                      ? `<button class="link-btn" onclick="resetJob('release','${row.release_no}')">重置</button>`
+                      : ""}</td>`
+                  : isOrders
                 ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
                 : "";
       const filterRow = "";
@@ -1592,8 +1662,26 @@ ADMIN_UI_HTML = r"""<!doctype html>
     }
 
     async function reviewFeedbackSubmission(submissionId, status) {
+      let detail;
+      try {
+        const info = await fetch(`/api/v1/admin/feedback/${encodeURIComponent(submissionId)}`, {
+          headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+        });
+        detail = await info.json();
+        if (!info.ok) throw new Error(detail.detail || "读取反馈详情失败");
+      } catch (err) {
+        alert(err.message);
+        return;
+      }
+      const modeLabels = { hash: "仅哈希", result: "判定+实体", short: "短上下文", full: "完整片段" };
+      const lines = (detail.records || []).slice(0, 8).map((r) =>
+        `· [${r.category}] ${r.decision === "accept" ? "真实" : "误报"}：${(r.context || r.entity || "").replace(/[⟦⟧]/g, "")}`);
       const label = status === "approved" ? "通过" : "拒绝";
-      const note = window.prompt(`${label}反馈 ${submissionId}\n审核备注（选填）：`, "");
+      const trainable = detail.trainable
+        ? ""
+        : "\\n\\n⚠ 该提交为「" + (modeLabels[detail.context_mode] || detail.context_mode) + "」，没有可用于训练的上下文，只能作为判定统计。";
+      if (!window.confirm(`${label}反馈 ${submissionId}\\n隐私粒度：${modeLabels[detail.context_mode] || detail.context_mode}\\n记录数：${(detail.records || []).length}\\n\\n${lines.join("\\n")}${trainable}\\n\\n确认${label}？`)) return;
+      const note = window.prompt(`${label}反馈 ${submissionId}\\n审核备注（选填）：`, "");
       if (note === null) return;
       const response = await fetch(`/api/v1/admin/feedback/${encodeURIComponent(submissionId)}/review`, {
         method: "POST",
@@ -1606,6 +1694,21 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) { alert(payload.error || payload.detail || "审核失败"); return; }
+      refresh();
+    }
+
+    async function resetJob(kind, id) {
+      const url = kind === "training"
+        ? `/api/v1/admin/training/jobs/${encodeURIComponent(id)}/reset`
+        : `/api/v1/admin/release/jobs/${encodeURIComponent(id)}/reset`;
+      if (!window.confirm(`确认重置 ${id}？任务会回到待处理状态，由 worker 重新领取。`)) return;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(payload.error || payload.detail || "重置失败"); return; }
       refresh();
     }
 
@@ -1624,6 +1727,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!response.ok) { alert(payload.error || payload.detail || "创建训练任务失败"); return; }
       alert(`已创建训练任务 ${payload.job_no}，样本 ${payload.sample_count} 条。\n本机训练 worker 领取后会自动开始训练。`);
       activeTable = "training_jobs";
+      activeGroup = "model";
       searchTerm = "";
       currentPage = 0;
       shell();
@@ -1649,6 +1753,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!response.ok) { alert(payload.error || payload.detail || "提交发版失败"); return; }
       alert(`已创建发版任务 ${payload.release_no}（版本 ${payload.version}）。\\n发版 worker 打包并上传后，客户端即可看到更新。`);
       activeTable = "release_jobs";
+      activeGroup = "model";
       searchTerm = "";
       currentPage = 0;
       shell();
@@ -1767,7 +1872,7 @@ def require_export_token(
 ) -> None:
     if not FEEDBACK_EXPORT_TOKEN:
         raise HTTPException(status_code=503, detail="FEEDBACK_EXPORT_TOKEN is not configured")
-    if x_bidredact_feedback_token != FEEDBACK_EXPORT_TOKEN:
+    if not token_matches(x_bidredact_feedback_token, FEEDBACK_EXPORT_TOKEN):
         raise HTTPException(status_code=401, detail="invalid export token")
 
 
@@ -2144,7 +2249,10 @@ def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any
         submission_ids = [row["submission_id"] for row in rows]
         samples = training_rows(submission_ids)
         if not samples:
-            raise HTTPException(status_code=400, detail="没有已审核通过且可用于训练的反馈样本")
+            raise HTTPException(
+                status_code=400,
+                detail="没有可训练样本：已审核的提交可能都是「仅哈希/仅结果」模式，这类反馈只能统计判定，无法用于训练",
+            )
         job_no = f"TR-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
         timestamp = now_iso()
         with connection:
@@ -2168,28 +2276,47 @@ def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any
     }
 
 
+def reclaim_stale_jobs(connection: sqlite3.Connection) -> None:
+    """回收长时间停留在 running 的任务，避免 worker 崩溃后任务永久卡死。"""
+    if TRAINING_JOB_TIMEOUT_HOURS <= 0:
+        return
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=TRAINING_JOB_TIMEOUT_HOURS)).isoformat().replace("+00:00", "Z")
+    with connection:
+        connection.execute(
+            """UPDATE training_jobs SET status = 'pending', started_at = NULL,
+                      note = COALESCE(note, '') || '（超时自动回收）'
+               WHERE status = 'running' AND started_at IS NOT NULL AND started_at < ?""",
+            (cutoff,),
+        )
+        connection.execute(
+            """UPDATE release_jobs SET status = 'pending', started_at = NULL,
+                      note = COALESCE(note, '') || '（超时自动回收）'
+               WHERE status = 'running' AND started_at IS NOT NULL AND started_at < ?""",
+            (cutoff,),
+        )
+
+
 @app.get("/api/v1/training/jobs/next")
 def next_training_job(_: None = Depends(require_training_worker)) -> dict[str, Any]:
     connection = connect_db()
     try:
-        job = connection.execute(
-            "SELECT * FROM training_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1"
-        ).fetchone()
-        if job is None:
-            return {"job": None, "samples": []}
+        reclaim_stale_jobs(connection)
         timestamp = now_iso()
         with connection:
-            connection.execute(
-                "UPDATE training_jobs SET status = 'running', started_at = ? WHERE id = ?",
-                (timestamp, job["id"]),
-            )
+            # 单条 UPDATE ... RETURNING 保证多个 worker 并发时不会领到同一任务
+            job = connection.execute(
+                """UPDATE training_jobs SET status = 'running', started_at = ?
+                   WHERE id = (SELECT id FROM training_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1)
+                   RETURNING *""",
+                (timestamp,),
+            ).fetchone()
+        if job is None:
+            return {"job": None, "samples": []}
         submission_ids = json.loads(job["submission_ids"] or "[]")
         samples = training_rows(submission_ids)
     finally:
         connection.close()
     result = dict(job)
-    result["status"] = "running"
-    result["started_at"] = timestamp
     return {"job": result, "samples": samples}
 
 
@@ -2210,15 +2337,24 @@ def update_training_job(
         ).fetchone()
         if job is None:
             raise HTTPException(status_code=404, detail="training job not found")
+        if job["status"] == "completed":
+            raise HTTPException(status_code=409, detail="任务已完成，不能再改写状态")
         with connection:
             connection.execute(
                 """UPDATE training_jobs
-                   SET status = ?, finished_at = ?, note = ?, model_output = ?, metrics = ?
-                   WHERE job_no = ?""",
+                   SET status = ?, finished_at = ?, note = ?, model_output = ?, metrics = ?,
+                       sample_count = COALESCE(?, sample_count), gate_status = ?, gate_report = ?
+                   WHERE job_no = ? AND status = 'running'""",
                 (payload.status, timestamp, compact(payload.note, 2000) or None,
                  compact(payload.model_output, 500) or None, compact(payload.metrics, 2000) or None,
+                 payload.sample_count, payload.gate_status, compact(payload.gate_report, 2000) or None,
                  normalized),
             )
+            updated = connection.execute(
+                "SELECT status FROM training_jobs WHERE job_no = ?", (normalized,)
+            ).fetchone()["status"]
+            if updated != payload.status:
+                raise HTTPException(status_code=409, detail="任务状态已变化，请重新领取")
             if payload.status == "failed":
                 # 失败的样本退回待训练状态，修复问题后可重新发起任务
                 connection.execute(
@@ -2227,7 +2363,48 @@ def update_training_job(
                 )
     finally:
         connection.close()
-    return {"accepted": True, "job_no": normalized, "status": payload.status}
+    return {"accepted": True, "job_no": normalized, "status": payload.status,
+            "gate_status": payload.gate_status}
+
+
+@app.post("/api/v1/admin/training/jobs/{job_no}/reset")
+def reset_training_job(job_no: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    """把卡住或失败的任务重置为待领取；样本绑定保留，避免重复建任务。"""
+    normalized = compact(job_no, 40)
+    connection = connect_db()
+    try:
+        job = connection.execute(
+            "SELECT * FROM training_jobs WHERE job_no = ?", (normalized,)
+        ).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="training job not found")
+        if job["status"] == "completed":
+            raise HTTPException(status_code=400, detail="已完成的任务不能重置")
+        with connection:
+            connection.execute(
+                """UPDATE training_jobs SET status = 'pending', started_at = NULL, finished_at = NULL,
+                          gate_status = 'pending', gate_report = NULL
+                   WHERE job_no = ?""",
+                (normalized,),
+            )
+    finally:
+        connection.close()
+    return {"accepted": True, "job_no": normalized, "status": "pending"}
+
+
+def current_manifest_version() -> str:
+    path = RELEASE_DIR / "manifest.json"
+    if not path.is_file():
+        return ""
+    try:
+        return str(json.loads(path.read_text(encoding="utf-8")).get("version") or "")
+    except (OSError, json.JSONDecodeError):
+        return ""
+
+
+def version_tuple(value: str) -> tuple[int, ...]:
+    numbers = re.findall(r"\d+", str(value or ""))
+    return tuple(int(number) for number in numbers) if numbers else (0,)
 
 
 @app.post("/api/v1/admin/training/jobs/{job_no}/release")
@@ -2246,6 +2423,29 @@ def create_release_job(
             raise HTTPException(status_code=404, detail="training job not found")
         if job["status"] != "completed":
             raise HTTPException(status_code=400, detail="训练尚未完成，不能发版")
+        if job["gate_status"] != "passed":
+            raise HTTPException(
+                status_code=400,
+                detail="发布门禁未通过，禁止发版。请在训练任务里查看门禁报告",
+            )
+        existing = connection.execute(
+            "SELECT release_no FROM release_jobs WHERE job_no = ? AND status != 'failed'",
+            (normalized,),
+        ).fetchone()
+        if existing is not None:
+            raise HTTPException(status_code=409, detail=f"该训练任务已有发版任务：{existing['release_no']}")
+        latest = current_manifest_version()
+        if latest and version_tuple(payload.version) <= version_tuple(latest):
+            raise HTTPException(
+                status_code=400,
+                detail=f"版本号必须高于线上当前版本 {latest}",
+            )
+        pending_same_version = connection.execute(
+            "SELECT release_no FROM release_jobs WHERE version = ? AND status IN ('pending', 'running')",
+            (payload.version,),
+        ).fetchone()
+        if pending_same_version is not None:
+            raise HTTPException(status_code=409, detail=f"版本 {payload.version} 已有进行中的发版任务")
         release_no = f"RL-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
         timestamp = now_iso()
         with connection:
@@ -2265,23 +2465,20 @@ def create_release_job(
 def next_release_job(_: None = Depends(require_training_worker)) -> dict[str, Any]:
     connection = connect_db()
     try:
-        job = connection.execute(
-            "SELECT * FROM release_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1"
-        ).fetchone()
-        if job is None:
-            return {"job": None}
+        reclaim_stale_jobs(connection)
         timestamp = now_iso()
         with connection:
-            connection.execute(
-                "UPDATE release_jobs SET status = 'running', started_at = ? WHERE id = ?",
-                (timestamp, job["id"]),
-            )
+            job = connection.execute(
+                """UPDATE release_jobs SET status = 'running', started_at = ?
+                   WHERE id = (SELECT id FROM release_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1)
+                   RETURNING *""",
+                (timestamp,),
+            ).fetchone()
+        if job is None:
+            return {"job": None}
     finally:
         connection.close()
-    result = dict(job)
-    result["status"] = "running"
-    result["started_at"] = timestamp
-    return {"job": result}
+    return {"job": dict(job)}
 
 
 @app.post("/api/v1/training/releases/{release_no}/publish")
@@ -2311,13 +2508,19 @@ async def publish_release(
         ).fetchone()
         if job is None:
             raise HTTPException(status_code=404, detail="release job not found")
+        if job["status"] != "running":
+            raise HTTPException(status_code=409, detail="发版任务不在进行中，不能发布")
         if job["version"] != version:
             raise HTTPException(status_code=400, detail="version does not match release job")
+        latest = current_manifest_version()
+        if latest and version_tuple(version) <= version_tuple(latest):
+            raise HTTPException(status_code=400, detail=f"版本号必须高于线上当前版本 {latest}")
         package_key = f"BidRedact-{version}{suffix}"
         releases_dir = RELEASE_DIR / "releases"
         releases_dir.mkdir(parents=True, exist_ok=True)
         target = releases_dir / package_key
         written = 0
+        hasher = hashlib.sha256()
         try:
             with target.open("wb") as stream:
                 while True:
@@ -2327,6 +2530,7 @@ async def publish_release(
                     written += len(chunk)
                     if written > 1024 * 1024 * 1024:
                         raise HTTPException(status_code=413, detail="package too large")
+                    hasher.update(chunk)
                     stream.write(chunk)
         except HTTPException:
             target.unlink(missing_ok=True)
@@ -2339,6 +2543,11 @@ async def publish_release(
         if written != size:
             target.unlink(missing_ok=True)
             raise HTTPException(status_code=400, detail="package size mismatch")
+        # 服务端重新计算哈希，避免清单写入错误的 sha256 导致所有客户端校验失败
+        actual_digest = hasher.hexdigest()
+        if not hmac.compare_digest(actual_digest, digest):
+            target.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail="sha256 mismatch")
         manifest_path = RELEASE_DIR / "manifest.json"
         manifest = {
             "version": version,
@@ -2356,7 +2565,7 @@ async def publish_release(
                 """UPDATE release_jobs
                    SET status = 'completed', package_key = ?, sha256 = ?, size = ?, finished_at = ?
                    WHERE release_no = ?""",
-                (package_key, digest, written, now_iso(), normalized),
+                (package_key, actual_digest, written, now_iso(), normalized),
             )
     finally:
         connection.close()
@@ -2374,14 +2583,133 @@ def fail_release(
     try:
         with connection:
             updated = connection.execute(
-                "UPDATE release_jobs SET status = 'failed', note = ?, finished_at = ? WHERE release_no = ?",
+                "UPDATE release_jobs SET status = 'failed', note = ?, finished_at = ? WHERE release_no = ? AND status = 'running'",
                 (compact(payload.note, 2000) or None, now_iso(), normalized),
             ).rowcount
         if updated == 0:
-            raise HTTPException(status_code=404, detail="release job not found")
+            raise HTTPException(status_code=409, detail="发版任务不在进行中")
     finally:
         connection.close()
     return {"accepted": True, "release_no": normalized, "status": "failed"}
+
+
+@app.post("/api/v1/admin/release/jobs/{release_no}/reset")
+def reset_release_job(release_no: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    normalized = compact(release_no, 40)
+    connection = connect_db()
+    try:
+        job = connection.execute(
+            "SELECT * FROM release_jobs WHERE release_no = ?", (normalized,)
+        ).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="release job not found")
+        if job["status"] == "completed":
+            raise HTTPException(status_code=400, detail="已发布的版本不能重置，请提交新版本")
+        with connection:
+            connection.execute(
+                "UPDATE release_jobs SET status = 'pending', started_at = NULL, finished_at = NULL WHERE release_no = ?",
+                (normalized,),
+            )
+    finally:
+        connection.close()
+    return {"accepted": True, "release_no": normalized, "status": "pending"}
+
+
+@app.post("/api/v1/training/jobs/{job_no}/artifact")
+async def upload_training_artifact(
+    job_no: str,
+    file: UploadFile = File(...),
+    _: None = Depends(require_training_worker),
+) -> dict[str, Any]:
+    """训练机上传候选模型压缩包，发版机可从服务端下载，支持训练与打包分机部署。"""
+    normalized = compact(job_no, 40)
+    if not re.fullmatch(r"TR-[0-9]{8}-[0-9]{6}", normalized):
+        raise HTTPException(status_code=400, detail="invalid job number")
+    connection = connect_db()
+    try:
+        job = connection.execute(
+            "SELECT job_no FROM training_jobs WHERE job_no = ?", (normalized,)
+        ).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="training job not found")
+        artifacts_dir = RELEASE_DIR / "artifacts"
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        artifact_key = f"{normalized}.zip"
+        target = artifacts_dir / artifact_key
+        written = 0
+        try:
+            with target.open("wb") as stream:
+                while True:
+                    chunk = await file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > 512 * 1024 * 1024:
+                        raise HTTPException(status_code=413, detail="artifact too large")
+                    stream.write(chunk)
+        except HTTPException:
+            target.unlink(missing_ok=True)
+            raise
+        finally:
+            await file.close()
+        with connection:
+            connection.execute(
+                "UPDATE training_jobs SET artifact_key = ? WHERE job_no = ?",
+                (artifact_key, normalized),
+            )
+    finally:
+        connection.close()
+    return {"accepted": True, "job_no": normalized, "artifact_key": artifact_key, "size": written}
+
+
+@app.get("/api/v1/training/jobs/{job_no}/artifact")
+def download_training_artifact(job_no: str, _: None = Depends(require_training_worker)) -> FileResponse:
+    normalized = compact(job_no, 40)
+    connection = connect_db()
+    try:
+        job = connection.execute(
+            "SELECT artifact_key FROM training_jobs WHERE job_no = ?", (normalized,)
+        ).fetchone()
+    finally:
+        connection.close()
+    if job is None or not job["artifact_key"]:
+        raise HTTPException(status_code=404, detail="artifact not found")
+    path = (RELEASE_DIR / "artifacts" / job["artifact_key"]).resolve()
+    if (RELEASE_DIR / "artifacts").resolve() not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="artifact not found")
+    return FileResponse(path, filename=path.name, media_type="application/zip",
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/v1/admin/feedback/{submission_id}")
+def feedback_detail(submission_id: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    """审核弹窗用：返回提交信息、隐私粒度和逐条反馈内容。"""
+    normalized = re.sub(r"[^0-9a-zA-Z_-]", "", submission_id[:64])
+    connection = connect_db()
+    try:
+        submission = connection.execute(
+            "SELECT * FROM feedback_submissions WHERE submission_id = ?", (normalized,)
+        ).fetchone()
+        if submission is None:
+            raise HTTPException(status_code=404, detail="feedback not found")
+        privacy = connection.execute(
+            "SELECT context_mode FROM feedback_submission_privacy WHERE submission_id = ?",
+            (normalized,),
+        ).fetchone()
+        records = connection.execute(
+            "SELECT category, entity, decision, context, occurrence_id FROM feedback_records "
+            "WHERE submission_id = ? ORDER BY id ASC LIMIT 500",
+            (normalized,),
+        ).fetchall()
+    finally:
+        connection.close()
+    context_mode = privacy["context_mode"] if privacy is not None else "unknown"
+    return {
+        "submission": dict(submission),
+        "context_mode": context_mode,
+        "trainable": context_mode in ("short", "full"),
+        "records": [dict(row) for row in records],
+    }
 
 
 @app.get("/admin", include_in_schema=False)

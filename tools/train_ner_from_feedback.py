@@ -8,6 +8,7 @@ import random
 import shutil
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 import hanlp
@@ -24,6 +25,7 @@ if str(ROOT) not in sys.path:
 from tools.ner_training_data import build_training_samples, load_jsonl, load_local_feedback
 
 LABEL_TO_TAG = {"PERSON": "PERSON", "COMPANY": "ORGANIZATION", "ADDRESS": "LOCATION"}
+MODEL_META_FILE = "model_meta.json"
 
 
 class OnnxNerWrapper(torch.nn.Module):
@@ -45,8 +47,14 @@ class OnnxNerWrapper(torch.nn.Module):
         return logits[:, 1:-1]
 
 
-def load_samples(user_feedback: bool) -> list[dict]:
-    feedback = load_local_feedback() if user_feedback else []
+def load_samples(user_feedback: bool, feedback_dir: Path | None = None) -> list[dict]:
+    """加载训练样本；指定 feedback_dir 时只读取该目录的反馈快照，避免累积污染。"""
+    if feedback_dir is not None:
+        feedback = []
+        for path in sorted(Path(feedback_dir).glob("*.jsonl")):
+            feedback.extend(load_jsonl(path))
+    else:
+        feedback = load_local_feedback() if user_feedback else []
     seed_file = ROOT / "datasets" / "ner" / "seed_core.jsonl"
     seed = load_jsonl(seed_file) if seed_file.exists() else []
     synthetic_file = ROOT / "datasets" / "ner" / "synthetic.jsonl"
@@ -81,6 +89,26 @@ def tags_for(text: str, spans: list[dict]) -> list[str]:
                 tags[index] = f"M-{label}"
             tags[end - 1] = f"E-{label}"
     return tags
+
+
+def write_model_meta(output_dir: Path, sample_count: int, best_dev_f1: float | None,
+                     app_version: str, extra: dict | None = None) -> Path:
+    """生成 model_meta.json；缺少该文件时客户端会拒绝加载模型。"""
+    meta = {
+        "version": output_dir.name,
+        "created_at": datetime.now(timezone.utc).date().isoformat(),
+        "tagging_scheme": "BMESO-compatible",
+        "labels": json.loads((output_dir / "labels.json").read_text(encoding="utf-8")),
+        "source": "human review feedback (cloud + local)",
+        "training_samples": sample_count,
+        "best_dev_f1": best_dev_f1,
+        "app_version": app_version,
+    }
+    if extra:
+        meta.update(extra)
+    path = output_dir / MODEL_META_FILE
+    path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def save_export(dataset: list[dict], split: dict[str, list[dict]], output: Path) -> None:
@@ -132,10 +160,14 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=ROOT / "models" / "ner-candidate")
     parser.add_argument("--export-only", action="store_true")
+    parser.add_argument("--feedback-dir", type=Path, default=None,
+                        help="只读取该目录的反馈快照；不传则读取全部累积反馈")
+    parser.add_argument("--model-version", default="", help="写入 model_meta.json 的版本号，默认取输出目录名")
+    parser.add_argument("--app-version", default="", help="写入 model_meta.json 的应用版本")
     args = parser.parse_args()
 
     random.seed(args.seed)
-    samples = load_samples(user_feedback=True)
+    samples = load_samples(user_feedback=True, feedback_dir=args.feedback_dir)
     positives = [sample for sample in samples if sample.get("spans")]
     negatives = [sample for sample in samples if not sample.get("spans")]
     random.shuffle(positives)
@@ -168,8 +200,9 @@ def main() -> None:
     print("span_labels=", Counter(span["label"] for sample in samples for span in sample.get("spans", [])))
 
     model = hanlp.load(hanlp_ner.MSRA_NER_ELECTRA_SMALL_ZH)
+    best_dev_f1 = None
     if not args.export_only:
-        model.fit(
+        summary = model.fit(
             train_records,
             dev_records,
             str(args.output / "hanlp"),
@@ -191,6 +224,14 @@ def main() -> None:
             devices=None,
             seed=args.seed,
         )
+        if isinstance(summary, dict):
+            for key in ("best_dev_f1", "dev_f1", "f1"):
+                if key in summary:
+                    try:
+                        best_dev_f1 = float(summary[key])
+                    except (TypeError, ValueError):
+                        best_dev_f1 = None
+                    break
 
     export_onnx(
         model,
@@ -198,7 +239,23 @@ def main() -> None:
         ROOT / "models" / "ner" / "labels.json",
         args.output,
     )
+    meta_path = write_model_meta(
+        args.output,
+        sample_count=len(tagged),
+        best_dev_f1=best_dev_f1,
+        app_version=args.app_version,
+        extra={
+            "model_version": args.model_version or args.output.name,
+            "feedback_dir": str(args.feedback_dir) if args.feedback_dir else "",
+            "notes": "由云端反馈训练流程自动生成",
+        },
+    )
+    if args.model_version:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["version"] = args.model_version
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"candidate_model={args.output / 'model.onnx'}")
+    print(f"model_meta={meta_path}")
 
 
 if __name__ == "__main__":
