@@ -329,8 +329,7 @@ def run_release(base_url: str, token: str, release: dict) -> None:
         meter.report(96.0, f"上传安装包 {package.name}…")
         meter.raise_ceiling(99.5)
         upload_release(base_url, token, release, package, meter)
-        meter.report(99.8, "更新发布清单…")
-        # 发布成功后恢复源码版本号，避免工作区长期处于脏状态
+        # 发布成功后服务端会把进度置为 100%，这里不再补报以免 409 噪声
         restore_version(webapp_original, spec_original)
         print(f"[{release_no}] 发版完成：{version}", flush=True)
     except Exception as exc:
