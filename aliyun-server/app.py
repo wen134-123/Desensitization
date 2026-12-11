@@ -76,6 +76,10 @@ VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
 # 高风险领域禁止上传原文与上下文，服务端强制降级为 hash 模式
 FEEDBACK_HIGH_RISK_DOMAINS = {"legal", "finance_audit", "trade_cross_border", "medical_health"}
+# 手动导入训练样本：实体位置标记符与单次导入文件大小上限（10MB）
+TRAINING_SAMPLE_MARKER_OPEN = "⟦"
+TRAINING_SAMPLE_MARKER_CLOSE = "⟧"
+TRAINING_SAMPLE_IMPORT_MAX = 10 * 1024 * 1024
 USER_FEEDBACK_CATEGORY_LABELS = {"suggestion": "功能建议", "bug": "问题反馈", "other": "其他"}
 # 订阅制套餐：单/双设备 × 4 档时长；amount_cents 为占位测试价（单位：分）
 PLANS = {
@@ -443,9 +447,26 @@ def init_db() -> None:
             ("gate_status", "TEXT NOT NULL DEFAULT 'pending'"),
             ("gate_report", "TEXT"),
             ("artifact_key", "TEXT"),
+            ("progress", "REAL NOT NULL DEFAULT 0"),
+            ("progress_note", "TEXT"),
         ):
             if training_columns and column not in training_columns:
                 connection.execute(f"ALTER TABLE training_jobs ADD COLUMN {column} {ddl}")
+        release_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(release_jobs)").fetchall()
+        }
+        for column, ddl in (
+            ("progress", "REAL NOT NULL DEFAULT 0"),
+            ("progress_note", "TEXT"),
+        ):
+            if release_columns and column not in release_columns:
+                connection.execute(f"ALTER TABLE release_jobs ADD COLUMN {column} {ddl}")
+        sample_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(training_samples)").fetchall()
+        }
+        for column in ("deleted_at", "delete_batch"):
+            if sample_columns and column not in sample_columns:
+                connection.execute(f"ALTER TABLE training_samples ADD COLUMN {column} TEXT")
         connection.execute("DROP INDEX IF EXISTS idx_invoices_order")
         connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_order_code "
@@ -898,6 +919,33 @@ class TrainingJobStatusRequest(BaseModel):
     gate_report: str = Field(default="", max_length=2000)
 
 
+class TrainingJobProgressRequest(BaseModel):
+    """worker 上报训练进度（0-100，保留一位小数）与当前阶段说明。"""
+
+    progress: float = Field(ge=0, le=100)
+    note: str = Field(default="", max_length=200)
+
+
+class TrainingSampleBulkDeleteRequest(BaseModel):
+    """批量删除手动导入样本：ids 指定多条，或 delete_all 清空整个样本池。"""
+
+    ids: list[int] = Field(default_factory=list)
+    delete_all: bool = False
+
+
+class TrainingSampleRestoreRequest(BaseModel):
+    """按删除批次撤销软删除。"""
+
+    batch: str = Field(min_length=1, max_length=80)
+
+
+class TrainingJobBulkCancelRequest(BaseModel):
+    """批量取消训练任务：job_nos 指定多个，或 cancel_all 取消全部可取消任务。"""
+
+    job_nos: list[str] = Field(default_factory=list)
+    cancel_all: bool = False
+
+
 class ReleaseRequest(BaseModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     notes: str = Field(default="", max_length=1000)
@@ -1055,6 +1103,7 @@ ADMIN_TABLES = {
     "trial_requests": "试用资格",
     "feedback_submissions": "识别反馈提交",
     "feedback_records": "识别反馈记录",
+    "training_samples": "训练样本",
     "feedback_submission_privacy": "识别反馈隐私",
     "training_jobs": "训练任务",
     "release_jobs": "发版任务",
@@ -1125,17 +1174,23 @@ ADMIN_COLUMN_LABELS = {
     "feedback_submission_privacy": {
         "submission_id": "提交 ID", "context_mode": "隐私模式", "created_at": "创建时间",
     },
+    "training_samples": {
+        "id": "样本 ID", "domain": "领域", "text": "文本", "spans": "标注",
+        "decision": "判定", "hard_negative_reason": "负例原因", "note": "备注",
+        "training_job_no": "训练任务", "created_at": "导入时间",
+    },
     "training_jobs": {
         "id": "记录 ID", "job_no": "任务编号", "status": "状态", "requested_by": "发起人",
         "submission_ids": "反馈提交", "sample_count": "样本数", "model_output": "模型输出",
         "metrics": "评估指标", "gate_status": "门禁", "gate_report": "门禁报告",
-        "artifact_key": "模型产物", "note": "备注", "created_at": "创建时间",
+        "artifact_key": "模型产物", "progress": "训练进度", "progress_note": "进度说明",
+        "note": "备注", "created_at": "创建时间",
         "started_at": "开始时间", "finished_at": "完成时间",
     },
     "release_jobs": {
         "id": "记录 ID", "release_no": "发版编号", "job_no": "训练任务", "version": "版本号",
         "notes": "更新说明", "status": "状态", "model_output": "模型目录", "package_key": "安装包", "sha256": "SHA256",
-        "size": "大小（字节）", "note": "备注", "created_at": "创建时间",
+        "size": "大小（字节）", "progress": "发版进度", "progress_note": "进度说明", "note": "备注", "created_at": "创建时间",
         "started_at": "开始时间", "finished_at": "完成时间",
     },
     "user_feedback": {
@@ -1200,6 +1255,35 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
     .tab.active { background: #f2f7ff; color: #1664ff; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
+    .fw-steps { flex: none; display: flex; gap: 6px; align-items: stretch; margin: 0 0 8px; padding: 6px 10px; border: 1px solid #e8eef7; border-radius: 12px; background: linear-gradient(180deg, #fbfdff, #f6f9fe); overflow-x: auto; }
+    .fw-step { flex: 1 1 0; min-width: 130px; position: relative; padding: 5px 9px 5px 28px; border-radius: 9px; cursor: pointer; background: #fff; border: 1px solid #e8eef7; transition: border-color .15s, box-shadow .15s; }
+    .fw-step:hover { border-color: #bcd3ff; }
+    .fw-num { position: absolute; left: 7px; top: 5px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; background: #eef2f8; color: #64748b; }
+    .fw-title { font-size: 12px; font-weight: 700; color: #24435c; line-height: 1.4; }
+    .fw-desc { font-size: 11px; color: #7b8aa1; margin-top: 1px; overflow-wrap: anywhere; line-height: 1.4; }
+    .fw-step.done { border-color: #cdebd7; background: #f6fdf9; }
+    .fw-step.done .fw-num { background: #16a34a; color: #fff; }
+    .fw-step.current { border-color: #bcd3ff; background: #f3f8ff; box-shadow: 0 0 0 2px rgba(22,100,255,.08); }
+    .fw-step.current .fw-num { background: #1664ff; color: #fff; }
+    .fw-step.error { border-color: #f5c2c2; background: #fdf3f3; }
+    .fw-step.error .fw-num { background: #c0392b; color: #fff; }
+    .fw-hint { flex: none; margin: 0 0 8px; padding: 7px 11px; border-radius: 9px; background: #eef4ff; color: #1f5fd0; font-size: 12px; font-weight: 700; }
+    .fw-progress { display: flex; flex-direction: column; gap: 5px; }
+    .fw-progress-track { height: 6px; border-radius: 999px; background: #dce8f8; overflow: hidden; }
+    .fw-progress-track span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1664ff, #4f9bff); transition: width .4s ease; }
+    .fw-progress.running .fw-progress-track span { animation: fw-pulse 1.6s ease-in-out infinite; }
+    .fw-progress-text { font-size: 12px; color: #1f5fd0; font-weight: 600; }
+    .fw-progress.pending .fw-progress-text { color: #8a6d1a; }
+    @keyframes fw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }
+    .fw-banner { position: fixed; top: 70px; right: 18px; z-index: 50; max-width: 420px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid #cdebd7; box-shadow: 0 18px 48px rgba(15,35,60,.18); font-size: 13px; color: #14532d; display: flex; gap: 10px; align-items: flex-start; }
+    .fw-banner.error { border-color: #f5c2c2; color: #b91c1c; }
+    .fw-banner button { flex: none; }
+    /* hidden 属性必须能压过上面的 display:flex，否则横幅/步骤条无法关闭或隐藏 */
+    .fw-banner[hidden], .fw-steps[hidden], .fw-hint[hidden] { display: none !important; }
+    .drop-zone { flex: none; margin: 0 0 10px; padding: 16px; border: 2px dashed #bcd3ff; border-radius: 14px; background: #f7faff; color: #3b5b7a; font-size: 13px; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+    .drop-zone strong { display: block; font-size: 14px; margin-bottom: 4px; color: #1f4f8f; }
+    .drop-zone.dragging { background: #e8f1ff; border-color: #1664ff; }
+    .drop-zone .link-btn { min-width: 0; }
     input, button { font: inherit; }
     input { min-width: 260px; padding: 7px 12px; border: 1px solid #dbe5f2; border-radius: 8px; background: #fff; }
     button { padding: 7px 12px; border: 0; border-radius: 8px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; font-size: 13px; }
@@ -1219,13 +1303,22 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .muted { color: #64748b; }
     .status { padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3ebf5; margin-bottom: 14px; }
     .empty { padding: 40px; text-align: center; color: #64748b; }
-    .overlay { position: fixed; inset: 0; z-index: 10; background: rgba(15,35,60,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .dialog { background: #fff; border-radius: 16px; padding: 0; width: min(560px, 100%); max-width: 960px; max-height: 600px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(15,35,60,.24); }
-    .dialog h3 { margin: 0; font-size: 17px; padding: 24px 28px 10px; flex: none; }
-    .dialog-body { padding: 0 28px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+    .overlay { position: fixed; inset: 0; z-index: 30; background: rgba(10,23,38,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: grid; place-items: center; padding: 20px; }
+    .dialog { position: relative; background: linear-gradient(180deg, #fff 0%, #fbfdff 100%); border: 1px solid rgba(229,234,241,.9); border-radius: 22px; padding: 0; width: min(560px, 100%); max-width: 960px; max-height: min(720px, calc(100vh - 40px)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 32px 88px rgba(8,18,31,.34); animation: modal-in .18s ease; }
+    @keyframes modal-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .dialog h3 { margin: 0; font-size: 19px; padding: 26px 30px 10px; flex: none; }
+    .dialog-body { padding: 0 30px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+    .dialog .modal-close { position: absolute; top: 14px; right: 16px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #64748b; font-size: 24px; line-height: 1; cursor: pointer; }
+    .dialog .modal-close:hover { background: #f3f4f6; color: #0f172a; }
+    .dialog .modal-eyebrow { padding: 26px 30px 0; color: #1664ff; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+    .dialog.has-eyebrow h3 { padding-top: 4px; }
+    .dialog-subtitle { margin: 0 0 4px; color: #5b6b82; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dialog.confirm-dialog { width: min(460px, 100%); }
     .dialog label { display: block; font-size: 13px; color: #40536f; margin-bottom: 12px; }
     .dialog input { display: block; width: 100%; min-width: 0; margin-top: 6px; }
-    .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin: 0; padding: 14px 28px 20px; border-top: 1px solid #edf2f8; flex: none; background: #fff; }
+    .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin: 0; padding: 16px 30px 22px; border-top: 1px solid #edf2f8; flex: none; background: #fff; }
+    .dialog .actions button { padding: 10px 20px; border-radius: 10px; font-size: 14px; }
+    .dialog .actions button.danger { background: #c0392b; }
     .error { color: #c0392b; font-size: 13px; margin: 4px 0 0; }
     th.actions, td.actions { position: sticky; right: 0; background: #fff; box-shadow: -10px 0 16px rgba(15,35,60,.05); white-space: nowrap; }
     th.actions { background: #f7faff; z-index: 1; }
@@ -1233,6 +1326,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .link-btn { background: none; padding: 0; border-radius: 0; color: #1664ff; font-weight: 700; }
     .link-btn + .link-btn { margin-left: 12px; }
     .link-btn.danger { color: #c0392b; }
+    .select-col { width: 40px; text-align: center; padding-left: 12px; padding-right: 4px; }
+    .select-col input { min-width: 0; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #1664ff; cursor: pointer; }
     .refund-dialog { width: min(560px, 100%); border-radius: 20px; }
     .refund-dialog h3 { margin: 0 0 4px; font-size: 20px; }
     .refund-order { margin: 0 0 4px; font-size: 13px; color: #64748b; }
@@ -1278,7 +1373,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     const GROUPS = [
       { key: "site", label: "官网业务", tables: ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests"] },
       { key: "users", label: "用户与反馈", tables: ["users", "user_feedback"] },
-      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
+      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "training_samples", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
     ];
     let activeTable = "users";
@@ -1286,6 +1381,12 @@ ADMIN_UI_HTML = r"""<!doctype html>
     let searchTerm = "";
     let currentPage = 0;
     let pageSize = 20;
+    let selectedSamples = new Set();
+    let selectedJobs = new Set();
+    let flywheelTimer = null;
+    let flywheelLastJob = null;
+    let flywheelLastRelease = null;
+    let flywheelBannerTimer = null;
 
     async function api(path) {
       const response = await fetch(path, {
@@ -1316,6 +1417,155 @@ ADMIN_UI_HTML = r"""<!doctype html>
       refresh();
     }
 
+    function syncFlywheelPoll() {
+      if (activeGroup === "model") {
+        if (!flywheelTimer) {
+          flywheelTimer = setInterval(function () {
+            if (!document.hidden) loadFlywheelSummary();
+          }, 2000);
+        }
+        loadFlywheelSummary();
+      } else if (flywheelTimer) {
+        clearInterval(flywheelTimer);
+        flywheelTimer = null;
+      }
+    }
+
+    async function loadFlywheelSummary() {
+      let summary;
+      try {
+        summary = await api("/api/v1/admin/flywheel/summary");
+      } catch (error) {
+        if (error.message === "unauthorized") { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); }
+        return;
+      }
+      renderFlywheel(summary);
+      detectFlywheelTransition(summary);
+    }
+
+    function detectFlywheelTransition(summary) {
+      const job = summary.training_job;
+      const prevJob = flywheelLastJob;
+      if (prevJob && job && prevJob.job_no === job.job_no && prevJob.status !== job.status) {
+        if (job.status === "completed") {
+          if (job.gate_status === "passed") {
+            showFlywheelBanner("训练任务 " + job.job_no + " 已完成并通过门禁，可以提交发版。", false);
+          } else {
+            showFlywheelBanner("训练任务 " + job.job_no + " 已完成，但发布门禁未通过。", true);
+          }
+        } else if (job.status === "failed") {
+          showFlywheelBanner("训练任务 " + job.job_no + " 训练失败，请查看任务备注。", true);
+        } else if (job.status === "running") {
+          showFlywheelBanner("训练任务 " + job.job_no + " 已开始训练…", false);
+        }
+      }
+      flywheelLastJob = job ? { job_no: job.job_no, status: job.status, gate_status: job.gate_status } : null;
+      const rel = summary.release_job;
+      const prevRel = flywheelLastRelease;
+      if (prevRel && rel && prevRel.release_no === rel.release_no && prevRel.status !== rel.status && rel.status === "completed") {
+        showFlywheelBanner("版本 " + rel.version + " 已发布，客户端检查更新即可获取。", false);
+      }
+      flywheelLastRelease = rel ? { release_no: rel.release_no, status: rel.status, version: rel.version } : null;
+    }
+
+    function showFlywheelBanner(text, isError) {
+      const el = document.getElementById("flywheelBanner");
+      if (!el) return;
+      el.className = "fw-banner" + (isError ? " error" : "");
+      el.innerHTML = `<span>${escapeHtml(text)}</span><button class="secondary" type="button" onclick="dismissFlywheelBanner()">知道了</button>`;
+      el.hidden = false;
+      if (flywheelBannerTimer) clearTimeout(flywheelBannerTimer);
+      flywheelBannerTimer = setTimeout(function () { el.hidden = true; }, 15000);
+    }
+
+    function dismissFlywheelBanner() {
+      const el = document.getElementById("flywheelBanner");
+      if (el) el.hidden = true;
+    }
+
+    function renderFlywheel(summary) {
+      const wrap = document.getElementById("flywheelSteps");
+      const hint = document.getElementById("flywheelHint");
+      if (!wrap) return;
+      if (activeGroup !== "model") {
+        wrap.hidden = true;
+        if (hint) hint.hidden = true;
+        return;
+      }
+      wrap.hidden = false;
+      if (hint) hint.hidden = false;
+      const job = summary.training_job;
+      const rel = summary.release_job;
+      const jStatus = job ? job.status : "";
+      const gate = job ? job.gate_status : "";
+      const samplesReady = (summary.samples_total || 0) + (summary.approved_unused || 0) > 0;
+      const pendingSamples = (summary.samples_unused || 0) + (summary.approved_unused || 0);
+      const sampleDesc = (summary.samples_total || 0)
+        ? `样本池 ${summary.samples_total} 条${summary.pending_reviews ? ` · 待审 ${summary.pending_reviews}` : ""}`
+        : "等待导入样本";
+      const steps = [
+        { table: "training_samples", title: "导入训练样本", state: samplesReady ? "done" : "current", desc: sampleDesc },
+        {
+          table: "training_jobs", title: "开始训练",
+          state: !samplesReady ? "todo" : (!job ? "current" : ((jStatus === "pending" || jStatus === "running") ? "current" : "done")),
+          desc: !job ? "点击「开始训练」" : (jStatus === "running"
+            ? `训练中 ${Number(job.progress || 0).toFixed(1)}%`
+            : ({ pending: "等待 worker 领取", completed: "已训练", failed: "训练失败" }[jStatus] || jStatus))
+        },
+        {
+          table: "training_jobs", title: "训练完成 · 门禁",
+          state: !job ? "todo" : (jStatus === "completed" ? (gate === "passed" ? "done" : "error") : "todo"),
+          desc: !job ? "待训练" : ({ passed: "门禁通过", failed: "门禁未通过", skipped: "未执行门禁", pending: "待执行" }[gate] || "待执行")
+        },
+        {
+          table: "release_jobs", title: "提交发版",
+          state: rel ? (rel.status === "completed" ? "done" : "current") : (jStatus === "completed" && gate === "passed" ? "current" : "todo"),
+          desc: rel ? (rel.status === "running"
+            ? `打包中 ${Number(rel.progress || 0).toFixed(1)}%`
+            : ({ pending: "待发版", completed: "已发布", failed: "发版失败" }[rel.status] || rel.status)) : "训练通过后可发版"
+        },
+        {
+          table: "release_jobs", title: "客户端更新",
+          state: rel && rel.status === "completed" ? "done" : "todo",
+          desc: summary.online_version ? `线上版本 ${summary.online_version}` : "暂无版本"
+        }
+      ];
+      wrap.innerHTML = steps.map(function (step, index) {
+        const mark = step.state === "done" ? "✓" : step.state === "error" ? "!" : String(index + 1);
+        return `<div class="fw-step ${step.state}" onclick="selectTable('${step.table}')"><span class="fw-num">${mark}</span><div class="fw-title">${step.title}</div><div class="fw-desc">${escapeHtml(step.desc)}</div></div>`;
+      }).join("");
+      let hintHtml = "";
+      if (job && jStatus === "running") {
+        const percent = Math.max(0, Math.min(100, Number(job.progress) || 1));
+        const percentText = percent.toFixed(1);
+        hintHtml = `<div class="fw-progress running"><div class="fw-progress-track"><span style="width:${percent}%"></span></div><div class="fw-progress-text">训练中 ${percentText}%${job.progress_note ? ` · ${escapeHtml(job.progress_note)}` : ""}</div></div>`;
+      } else if (rel && rel.status === "running") {
+        const relPercent = Math.max(0, Math.min(100, Number(rel.progress) || 1));
+        hintHtml = `<div class="fw-progress running"><div class="fw-progress-track"><span style="width:${relPercent}%"></span></div><div class="fw-progress-text">发版中 ${relPercent.toFixed(1)}%${rel.progress_note ? ` · ${escapeHtml(rel.progress_note)}` : ""}</div></div>`;
+      } else if (rel && rel.status === "pending") {
+        hintHtml = `<div class="fw-progress pending"><div class="fw-progress-text">发版任务已创建，等待本机 release_worker 领取（在 Mac 上启动 tools/release_worker.py 后开始打包）</div></div>`;
+      } else if (job && jStatus === "pending") {
+        hintHtml = `<div class="fw-progress pending"><div class="fw-progress-text">任务已创建，尚未开始：等待本机 training_worker 领取（在 Mac 上启动 tools/training_worker.py 后自动开始）</div></div>`;
+      }
+      if (hint) { hint.innerHTML = hintHtml; hint.hidden = !hintHtml; }
+      const trainBtn = document.getElementById("trainingBtn");
+      if (trainBtn) {
+        const busy = !!job && (jStatus === "pending" || jStatus === "running");
+        const blocked = busy && pendingSamples === 0;
+        trainBtn.disabled = blocked;
+        if (blocked && jStatus === "running") {
+          trainBtn.textContent = "训练进行中…";
+          trainBtn.title = "模型正在本机训练，请等待完成";
+        } else if (blocked && jStatus === "pending") {
+          trainBtn.textContent = "等待 worker 领取…";
+          trainBtn.title = "任务已创建但尚未开始，需在本机启动 training_worker 领取";
+        } else {
+          trainBtn.textContent = "开始训练（已审核样本）";
+          trainBtn.title = "";
+        }
+      }
+    }
+
     function shell() {
       document.getElementById("app").innerHTML = `
         <header>
@@ -1325,17 +1575,31 @@ ADMIN_UI_HTML = r"""<!doctype html>
         </header>
         <div class="tabs">${groupTables(activeGroup).map((key) => `<button class="tab ${key === activeTable ? "active" : ""}" data-key="${key}" onclick="selectTable('${key}')">${TABLES[key]}</button>`).join("")}</div>
         <main>
+          <div id="flywheelBanner" class="fw-banner" hidden></div>
+          <div id="flywheelSteps" class="fw-steps" hidden></div>
+          <div id="flywheelHint" class="fw-hint" hidden></div>
           <div class="toolbar">
             <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
             <button onclick="currentPage=0;refresh()">搜索</button>
             <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
             <button id="trainingBtn" onclick="startTraining()" ${activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs" ? "" : "hidden"}>开始训练（已审核样本）</button>
+            <button id="bulkDeleteSamplesBtn" class="secondary" onclick="deleteSelectedSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>批量删除选中</button>
+            <button id="deleteAllSamplesBtn" class="secondary" onclick="deleteAllSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>全部删除</button>
+            <button id="bulkCancelJobsBtn" class="secondary" onclick="cancelSelectedJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>批量取消选中</button>
+            <button id="cancelAllJobsBtn" class="secondary" onclick="cancelAllJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>全部取消</button>
+            <input type="file" id="sampleFile" accept=".jsonl,.json,text/plain" multiple hidden onchange="uploadTrainingSamples(this)">
             <span class="muted" id="count"></span>
+          </div>
+          <div id="sampleDropZone" class="drop-zone" hidden>
+            <strong>拖拽导入训练样本</strong>
+            <span>把 .jsonl 文件拖到这里（可一次拖入多个），或 <button type="button" class="link-btn" onclick="document.getElementById('sampleFile').click()">点击选择文件</button>（单次 ≤ 10MB）</span>
           </div>
           <div id="result" class="card"></div>
           <div id="pager" class="pager"></div>
         </main>`;
       setActiveTab();
+      setupSampleDropZone();
+      syncFlywheelPoll();
     }
 
     function setActiveTab() {
@@ -1344,6 +1608,16 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (exportBtn) exportBtn.hidden = activeTable !== "invoices";
       const trainingBtn = document.getElementById("trainingBtn");
       if (trainingBtn) trainingBtn.hidden = !(activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs");
+      const bulkBtn = document.getElementById("bulkDeleteSamplesBtn");
+      if (bulkBtn) bulkBtn.hidden = activeTable !== "training_samples";
+      const allBtn = document.getElementById("deleteAllSamplesBtn");
+      if (allBtn) allBtn.hidden = activeTable !== "training_samples";
+      const dropZone = document.getElementById("sampleDropZone");
+      if (dropZone) dropZone.hidden = activeTable !== "training_samples";
+      const bulkCancelBtn = document.getElementById("bulkCancelJobsBtn");
+      if (bulkCancelBtn) bulkCancelBtn.hidden = activeTable !== "training_jobs";
+      const cancelAllBtn = document.getElementById("cancelAllJobsBtn");
+      if (cancelAllBtn) cancelAllBtn.hidden = activeTable !== "training_jobs";
       const search = document.getElementById("search");
       if (search) search.placeholder = "搜索本表全部字段，支持中文状态（如 已支付）";
     }
@@ -1366,6 +1640,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       activeGroup = groupFor(key);
       searchTerm = "";
       currentPage = 0;
+      selectedSamples.clear();
+      selectedJobs.clear();
       document.getElementById("search").value = "";
       setActiveTab();
       refresh();
@@ -1421,6 +1697,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const isFeedbackSubmission = data.table === "feedback_submissions";
       const isTrainingJob = data.table === "training_jobs";
       const isReleaseJob = data.table === "release_jobs";
+      const isTrainingSample = data.table === "training_samples";
       const STATUS_LABELS = {
         orders: { pending: "待支付", paid: "已支付", refunded: "已退款", cancelled: "已取消" },
         invoices: { pending: "待开具", issued: "已开具", rejected: "已驳回", cancelled: "已撤销" },
@@ -1468,12 +1745,20 @@ ADMIN_UI_HTML = r"""<!doctype html>
         if (isDateColumn(column) && value) return formatDate(value);
         if (column === "status") return (STATUS_LABELS[data.table] || {})[value] || value;
         if (column === "review_status") return ({ pending: "待审核", approved: "已通过", rejected: "已拒绝" })[value] || value;
+        if (column === "progress") return value === null || value === undefined ? "0.0%" : `${Number(value).toFixed(1)}%`;
+        if (isTrainingSample && column === "spans") {
+          try {
+            const list = JSON.parse(value || "[]");
+            if (!Array.isArray(list) || !list.length) return "（无）";
+            return list.map((s) => `${s.label || ""}:${s.entity || ""}`).join("；");
+          } catch (e) { return value; }
+        }
         const labels = VALUE_LABELS[column];
         if (labels && labels[value] !== undefined) return labels[value];
         return value;
       };
       const isFeedback = data.table === "user_feedback";
-      const actionHead = isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob ? '<th class="actions">操作</th>' : "";
+      const actionHead = isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
       const actionCell = (row) => isInvoice
         ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="issueInvoice('${row.invoice_no}')">开具</button><button class="link-btn" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
@@ -1486,24 +1771,81 @@ ADMIN_UI_HTML = r"""<!doctype html>
                 ? `<td class="actions">${
                     row.status === "completed"
                       ? (row.gate_status === "passed"
-                          ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button>`
+                          ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button> <button class="link-btn" onclick="restoreJobSamples('${row.job_no}')">恢复样本</button>`
                           : `<span class="muted">门禁未通过</span>`)
-                      : (row.status === "running" || row.status === "failed"
-                          ? `<button class="link-btn" onclick="resetJob('training','${row.job_no}')">重置</button>`
-                          : "")
+                      : `${
+                          row.status === "running" || row.status === "failed"
+                            ? `<button class="link-btn" onclick="resetJob('training','${row.job_no}')">重置</button>`
+                            : ""
+                        }${
+                          row.status === "pending" || row.status === "failed"
+                            ? `<button class="link-btn danger" onclick="cancelTrainingJob('${row.job_no}')">取消任务</button>`
+                            : ""
+                        }`
                   }</td>`
                 : isReleaseJob
                   ? `<td class="actions">${row.status === "running" || row.status === "failed"
                       ? `<button class="link-btn" onclick="resetJob('release','${row.release_no}')">重置</button>`
                       : ""}</td>`
+                  : isTrainingSample
+                    ? `<td class="actions"><button class="link-btn danger" onclick="deleteTrainingSample(${row.id})">删除</button></td>`
                   : isOrders
                 ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
                 : "";
       const filterRow = "";
+      const selectable = isTrainingSample || isTrainingJob;
+      const selectHead = selectable ? `<th class="select-col"><input type="checkbox" id="${isTrainingJob ? "jobSelectAll" : "sampleSelectAll"}" aria-label="全选本页"></th>` : "";
       const bodyRows = rows.length
-        ? rows.map((row) => `<tr>${columns.map((c) => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`).join("")
-        : `<tr><td class="empty" colspan="${columns.length + (actionHead ? 1 : 0)}">暂无数据</td></tr>`;
-      document.getElementById("result").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr>${filterRow}</thead><tbody>${bodyRows}</tbody></table>`;
+        ? rows.map((row) => {
+            let selectCell = "";
+            if (isTrainingSample) {
+              selectCell = `<td class="select-col"><input type="checkbox" class="sample-check" data-id="${row.id}" ${selectedSamples.has(row.id) ? "checked" : ""} aria-label="选择样本 ${row.id}"></td>`;
+            } else if (isTrainingJob) {
+              const cancellable = row.status === "pending" || row.status === "failed";
+              selectCell = `<td class="select-col"><input type="checkbox" class="job-check" data-job="${row.job_no}" ${selectedJobs.has(row.job_no) ? "checked" : ""} ${cancellable ? "" : "disabled"} aria-label="选择任务 ${row.job_no}"></td>`;
+            }
+            return `<tr>${selectCell}${columns.map((c) => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`;
+          }).join("")
+        : `<tr><td class="empty" colspan="${columns.length + (actionHead ? 1 : 0) + (selectable ? 1 : 0)}">暂无数据</td></tr>`;
+      document.getElementById("result").innerHTML = `<table><thead><tr>${selectHead}${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr>${filterRow}</thead><tbody>${bodyRows}</tbody></table>`;
+      if (selectable) bindTableSelection();
+    }
+
+    function bindTableSelection() {
+      const isJobs = activeTable === "training_jobs";
+      const selector = isJobs ? ".job-check:not([disabled])" : ".sample-check";
+      const checks = Array.from(document.querySelectorAll(selector));
+      const selectAll = document.getElementById(isJobs ? "jobSelectAll" : "sampleSelectAll");
+      const selected = isJobs ? selectedJobs : selectedSamples;
+      const btn = document.getElementById(isJobs ? "bulkCancelJobsBtn" : "bulkDeleteSamplesBtn");
+      const baseLabel = isJobs ? "批量取消选中" : "批量删除选中";
+      const readKey = (box) => isJobs ? box.dataset.job : Number(box.dataset.id);
+      const sync = () => {
+        if (btn) btn.textContent = selected.size ? `${baseLabel}（${selected.size}）` : baseLabel;
+        if (selectAll) {
+          const checkedCount = checks.filter((box) => box.checked).length;
+          selectAll.checked = checks.length > 0 && checkedCount === checks.length;
+          selectAll.indeterminate = checkedCount > 0 && checkedCount < checks.length;
+        }
+      };
+      checks.forEach((box) => {
+        box.addEventListener("change", () => {
+          const key = readKey(box);
+          if (box.checked) selected.add(key); else selected.delete(key);
+          sync();
+        });
+      });
+      if (selectAll) {
+        selectAll.addEventListener("change", () => {
+          checks.forEach((box) => {
+            box.checked = selectAll.checked;
+            const key = readKey(box);
+            if (selectAll.checked) selected.add(key); else selected.delete(key);
+          });
+          sync();
+        });
+      }
+      sync();
     }
 
     async function exportInvoices() {
@@ -1670,7 +2012,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         detail = await info.json();
         if (!info.ok) throw new Error(detail.detail || "读取反馈详情失败");
       } catch (err) {
-        alert(err.message);
+        await noticeDialog({ title: "读取反馈详情失败", message: err.message, tone: "error" });
         return;
       }
       const modeLabels = { hash: "仅哈希", result: "判定+实体", short: "短上下文", full: "完整片段" };
@@ -1679,9 +2021,22 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const label = status === "approved" ? "通过" : "拒绝";
       const trainable = detail.trainable
         ? ""
-        : "\\n\\n⚠ 该提交为「" + (modeLabels[detail.context_mode] || detail.context_mode) + "」，没有可用于训练的上下文，只能作为判定统计。";
-      if (!window.confirm(`${label}反馈 ${submissionId}\\n隐私粒度：${modeLabels[detail.context_mode] || detail.context_mode}\\n记录数：${(detail.records || []).length}\\n\\n${lines.join("\\n")}${trainable}\\n\\n确认${label}？`)) return;
-      const note = window.prompt(`${label}反馈 ${submissionId}\\n审核备注（选填）：`, "");
+        : "\n\n⚠ 该提交为「" + (modeLabels[detail.context_mode] || detail.context_mode) + "」，没有可用于训练的上下文，只能作为判定统计。";
+      const confirmMessage = `${label}反馈 ${submissionId}\n隐私粒度：${modeLabels[detail.context_mode] || detail.context_mode}\n记录数：${(detail.records || []).length}\n\n${lines.join("\n")}${trainable}\n\n确认${label}？`;
+      if (!(await confirmDialog({
+        title: `${label}反馈`,
+        eyebrow: "模型飞轮 · 反馈审核",
+        message: confirmMessage,
+        confirmText: label,
+        danger: status !== "approved"
+      }))) return;
+      const note = await promptDialog({
+        title: `${label}反馈 ${submissionId}`,
+        eyebrow: "模型飞轮 · 反馈审核",
+        label: "审核备注（选填）",
+        confirmText: label,
+        defaultValue: ""
+      });
       if (note === null) return;
       const response = await fetch(`/api/v1/admin/feedback/${encodeURIComponent(submissionId)}/review`, {
         method: "POST",
@@ -1693,7 +2048,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       });
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) { alert(payload.error || payload.detail || "审核失败"); return; }
+      if (!response.ok) { await noticeDialog({ title: "审核失败", message: payload.error || payload.detail || "审核失败", tone: "error" }); return; }
       refresh();
     }
 
@@ -1701,19 +2056,47 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const url = kind === "training"
         ? `/api/v1/admin/training/jobs/${encodeURIComponent(id)}/reset`
         : `/api/v1/admin/release/jobs/${encodeURIComponent(id)}/reset`;
-      if (!window.confirm(`确认重置 ${id}？任务会回到待处理状态，由 worker 重新领取。`)) return;
+      if (!(await confirmDialog({
+        title: "重置任务",
+        eyebrow: "模型飞轮",
+        message: `确认重置 ${id}？任务会回到待处理状态，由 worker 重新领取。`,
+        confirmText: "重置"
+      }))) return;
       const response = await fetch(url, {
         method: "POST",
         headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
       });
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) { alert(payload.error || payload.detail || "重置失败"); return; }
+      if (!response.ok) { await noticeDialog({ title: "重置失败", message: payload.error || payload.detail || "重置失败", tone: "error" }); return; }
+      refresh();
+    }
+
+    async function cancelTrainingJob(jobNo) {
+      if (!(await confirmDialog({
+        title: "取消训练任务",
+        eyebrow: "模型飞轮 · 训练任务",
+        message: `确定取消任务 ${jobNo}？该任务占用的训练样本会被释放，可重新发起训练。`,
+        confirmText: "取消任务",
+        danger: true
+      }))) return;
+      const response = await fetch(`/api/v1/admin/training/jobs/${encodeURIComponent(jobNo)}/cancel`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { await noticeDialog({ title: "取消失败", message: payload.error || payload.detail || "取消失败", tone: "error" }); return; }
       refresh();
     }
 
     async function startTraining() {
-      if (!window.confirm("将把所有已审核通过、尚未进入训练的反馈创建为训练任务。\n本机训练 worker 运行时会自动领取任务并开始训练，是否继续？")) return;
+      if (!(await confirmDialog({
+        title: "开始训练",
+        eyebrow: "模型飞轮 · 训练任务",
+        message: "将把所有已审核通过、尚未进入训练的反馈，以及样本池中未使用的手动导入样本，创建为训练任务。\n本机训练 worker 运行时会自动领取任务并开始训练，是否继续？",
+        confirmText: "开始训练"
+      }))) return;
       const response = await fetch("/api/v1/admin/training/jobs", {
         method: "POST",
         headers: {
@@ -1724,8 +2107,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
       });
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) { alert(payload.error || payload.detail || "创建训练任务失败"); return; }
-      alert(`已创建训练任务 ${payload.job_no}，样本 ${payload.sample_count} 条。\n本机训练 worker 领取后会自动开始训练。`);
+      if (!response.ok) { await noticeDialog({ title: "创建训练任务失败", message: payload.error || payload.detail || "创建训练任务失败", tone: "error" }); return; }
+      let tip = `已创建训练任务 ${payload.job_no}，样本 ${payload.sample_count} 条`;
+      if (payload.manual_count) tip += `（含手动导入 ${payload.manual_count} 条）`;
+      tip += "。\n本机训练 worker 领取后会自动开始训练。";
+      await noticeDialog({ title: "训练任务已创建", message: tip, tone: "success" });
       activeTable = "training_jobs";
       activeGroup = "model";
       searchTerm = "";
@@ -1734,11 +2120,374 @@ ADMIN_UI_HTML = r"""<!doctype html>
       refresh();
     }
 
+    async function uploadTrainingSamples(input) {
+      const files = Array.from(input.files || []);
+      input.value = "";
+      if (files.length) await uploadSamplesFiles(files);
+    }
+
+    async function uploadSamplesFiles(files) {
+      const list = Array.from(files || []).filter(Boolean);
+      if (!list.length) return;
+      const totals = { files: 0, parsed: 0, inserted: 0, restored: 0, skipped: 0, errors: [] };
+      for (const file of list) {
+        if (file.size > 10 * 1024 * 1024) {
+          totals.errors.push(`${file.name}：超过 10MB，已跳过`);
+          continue;
+        }
+        const form = new FormData();
+        form.append("file", file);
+        try {
+          const response = await fetch("/api/v1/admin/training/samples/import", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` },
+            body: form
+          });
+          if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            totals.errors.push(`${file.name}：${payload.error || payload.detail || "导入失败"}`);
+            continue;
+          }
+          totals.files += 1;
+          totals.parsed += payload.parsed || 0;
+          totals.inserted += payload.inserted || 0;
+          totals.restored += payload.restored || 0;
+          totals.skipped += payload.skipped_duplicate || 0;
+          (payload.errors || []).forEach((item) => totals.errors.push(list.length > 1 ? `${file.name}｜${item}` : item));
+        } catch (err) {
+          totals.errors.push(`${file.name}：${err.message}`);
+        }
+      }
+      let msg = `文件 ${totals.files} 个，解析 ${totals.parsed} 条，成功导入 ${totals.inserted} 条`;
+      if (totals.restored) msg += `，恢复已删除样本 ${totals.restored} 条`;
+      if (totals.skipped) msg += `，重复跳过 ${totals.skipped} 条`;
+      if (totals.errors.length) {
+        msg += `\n\n错误（共 ${totals.errors.length} 条，仅显示前 10 条）：\n`;
+        msg += totals.errors.slice(0, 10).join("\n");
+      }
+      await noticeDialog({
+        title: "导入完成",
+        message: msg,
+        tone: totals.errors.length ? "warning" : "success"
+      });
+      refresh();
+    }
+
+    function setupSampleDropZone() {
+      const zone = document.getElementById("sampleDropZone");
+      if (!zone) return;
+      ["dragenter", "dragover"].forEach((evt) => zone.addEventListener(evt, (event) => {
+        if (activeTable !== "training_samples") return;
+        event.preventDefault();
+        event.stopPropagation();
+        zone.classList.add("dragging");
+      }));
+      ["dragleave", "dragend"].forEach((evt) => zone.addEventListener(evt, () => zone.classList.remove("dragging")));
+      zone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        zone.classList.remove("dragging");
+        if (activeTable !== "training_samples") return;
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (files && files.length) uploadSamplesFiles(files);
+      });
+      zone.addEventListener("click", (event) => {
+        if (event.target.closest("button")) return;
+        const input = document.getElementById("sampleFile");
+        if (input) input.click();
+      });
+      if (!window.__sampleDropGuard) {
+        window.__sampleDropGuard = true;
+        ["dragover", "drop"].forEach((evt) => document.addEventListener(evt, (event) => {
+          if (activeTable === "training_samples") event.preventDefault();
+        }));
+      }
+    }
+
+    async function deleteTrainingSample(id) {
+      if (!(await confirmDialog({
+        title: "删除训练样本",
+        eyebrow: "模型飞轮 · 训练样本",
+        message: "确定删除这条训练样本？已用于训练的模型不受影响。",
+        confirmText: "删除",
+        danger: true
+      }))) return;
+      try {
+        const response = await fetch(`/api/v1/admin/training/samples/${id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+        });
+        if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) { await noticeDialog({ title: "删除失败", message: payload.error || payload.detail || "删除失败", tone: "error" }); return; }
+        if (payload.undo_batch) {
+          const undo = await confirmDialog({
+            title: "已删除 1 条样本",
+            eyebrow: "可撤销",
+            message: "样本已移入回收站、不再参与训练；如需找回可点击「撤销删除」。",
+            confirmText: "撤销删除",
+            cancelText: "关闭"
+          });
+          if (undo) { await restoreSamples(payload.undo_batch); return; }
+        }
+        selectedSamples.delete(Number(id));
+        refresh();
+      } catch (err) {
+        await noticeDialog({ title: "删除失败", message: err.message, tone: "error" });
+      }
+    }
+
+    async function bulkDeleteTrainingSamples(body, title, message) {
+      if (!(await confirmDialog({ title, eyebrow: "模型飞轮 · 训练样本", message, confirmText: "删除", danger: true }))) return;
+      try {
+        const response = await fetch("/api/v1/admin/training/samples/bulk-delete", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+          },
+          body: JSON.stringify(body)
+        });
+        if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) { await noticeDialog({ title: "删除失败", message: payload.error || payload.detail || "删除失败", tone: "error" }); return; }
+        if (payload.undo_batch) {
+          const undo = await confirmDialog({
+            title: `已删除 ${payload.deleted} 条样本`,
+            eyebrow: "可撤销",
+            message: "样本已移入回收站、不再参与训练；如需找回可点击「撤销删除」。",
+            confirmText: "撤销删除",
+            cancelText: "关闭"
+          });
+          if (undo) { await restoreSamples(payload.undo_batch); return; }
+        }
+        selectedSamples.clear();
+        refresh();
+      } catch (err) {
+        await noticeDialog({ title: "删除失败", message: err.message, tone: "error" });
+      }
+    }
+
+    async function restoreSamples(batch) {
+      try {
+        const response = await fetch("/api/v1/admin/training/samples/restore", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+          },
+          body: JSON.stringify({ batch })
+        });
+        if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) { await noticeDialog({ title: "撤销失败", message: payload.error || payload.detail || "撤销失败", tone: "error" }); return; }
+        selectedSamples.clear();
+        await noticeDialog({ title: "已撤销删除", message: `已恢复 ${payload.restored} 条训练样本。`, tone: "success" });
+        refresh();
+      } catch (err) {
+        await noticeDialog({ title: "撤销失败", message: err.message, tone: "error" });
+      }
+    }
+
+    async function restoreJobSamples(jobNo) {
+      if (!(await confirmDialog({
+        title: "恢复训练样本",
+        eyebrow: "模型飞轮 · 训练样本",
+        message: `训练完成后样本已自动清理。确定恢复任务 ${jobNo} 使用的样本？恢复后它们会重新进入样本池。`,
+        confirmText: "恢复样本",
+        cancelText: "取消"
+      }))) return;
+      await restoreSamples(`auto-${jobNo}`);
+    }
+
+    async function bulkCancelTrainingJobs(body, title, message) {
+      if (!(await confirmDialog({ title, eyebrow: "模型飞轮 · 训练任务", message, confirmText: "取消任务", danger: true }))) return;
+      try {
+        const response = await fetch("/api/v1/admin/training/jobs/bulk-cancel", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+          },
+          body: JSON.stringify(body)
+        });
+        if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) { await noticeDialog({ title: "取消失败", message: payload.error || payload.detail || "取消失败", tone: "error" }); return; }
+        selectedJobs.clear();
+        await noticeDialog({ title: "已取消", message: `已取消 ${payload.cancelled} 个训练任务，占用的样本已释放。`, tone: "success" });
+        refresh();
+      } catch (err) {
+        await noticeDialog({ title: "取消失败", message: err.message, tone: "error" });
+      }
+    }
+
+    async function cancelSelectedJobs() {
+      const jobNos = Array.from(selectedJobs);
+      if (!jobNos.length) {
+        await noticeDialog({ title: "未选择任务", message: "请先勾选要取消的训练任务（已完成的任务不可勾选）。", tone: "warning" });
+        return;
+      }
+      await bulkCancelTrainingJobs(
+        { job_nos: jobNos },
+        "批量取消训练任务",
+        `确定取消选中的 ${jobNos.length} 个任务？其占用的样本会被释放，可重新发起训练。`
+      );
+    }
+
+    async function cancelAllJobs() {
+      await bulkCancelTrainingJobs(
+        { cancel_all: true },
+        "取消全部可取消任务",
+        "确定取消所有「待领取/失败」的训练任务？占用样本会释放；已完成的任务不受影响。"
+      );
+    }
+
+    async function deleteSelectedSamples() {
+      const ids = Array.from(selectedSamples);
+      if (!ids.length) {
+        await noticeDialog({ title: "未选择样本", message: "请先勾选要删除的训练样本。", tone: "warning" });
+        return;
+      }
+      await bulkDeleteTrainingSamples(
+        { ids },
+        "批量删除训练样本",
+        `确定删除选中的 ${ids.length} 条训练样本？已用于训练的模型不受影响。`
+      );
+    }
+
+    async function deleteAllSamples() {
+      await bulkDeleteTrainingSamples(
+        { delete_all: true },
+        "清空训练样本池",
+        "确定删除全部手动导入的训练样本？被待领取/训练中任务占用的样本会自动跳过；删除后可在弹窗中点击「撤销删除」找回。"
+      );
+    }
+
+    function confirmDialog({ title, message, eyebrow = "确认操作", confirmText = "确定", cancelText = "取消", danger = false }) {
+      return new Promise((resolve) => {
+        const overlay = document.createElement("div");
+        overlay.className = "overlay";
+        overlay.innerHTML = `
+          <div class="dialog has-eyebrow confirm-dialog" role="dialog" aria-modal="true">
+            <button class="modal-close" type="button" aria-label="关闭">×</button>
+            <div class="modal-eyebrow">${escapeHtml(eyebrow)}</div>
+            <h3>${escapeHtml(title)}</h3>
+            <div class="dialog-body"><p class="dialog-subtitle">${escapeHtml(message)}</p></div>
+            <div class="actions">
+              <button class="secondary" type="button" data-act="cancel">${escapeHtml(cancelText)}</button>
+              <button class="${danger ? "danger" : ""}" type="button" data-act="confirm">${escapeHtml(confirmText)}</button>
+            </div>
+          </div>`;
+        document.body.appendChild(overlay);
+        const done = (result) => {
+          document.removeEventListener("keydown", onKey);
+          overlay.remove();
+          resolve(result);
+        };
+        const onKey = (event) => { if (event.key === "Escape") done(false); };
+        overlay.querySelector(".modal-close").addEventListener("click", () => done(false));
+        overlay.querySelector('[data-act="cancel"]').addEventListener("click", () => done(false));
+        overlay.querySelector('[data-act="confirm"]').addEventListener("click", () => done(true));
+        overlay.addEventListener("click", (event) => { if (event.target === overlay) done(false); });
+        document.addEventListener("keydown", onKey);
+        overlay.querySelector('[data-act="confirm"]').focus();
+      });
+    }
+
+    function noticeDialog({ title, message, eyebrow = "提示", tone = "info", okText = "知道了" }) {
+      return new Promise((resolve) => {
+        const overlay = document.createElement("div");
+        overlay.className = "overlay";
+        const color = tone === "error" ? "#c0392b" : tone === "success" ? "#15803d" : tone === "warning" ? "#b45309" : "#1664ff";
+        overlay.innerHTML = `
+          <div class="dialog has-eyebrow confirm-dialog" role="dialog" aria-modal="true">
+            <button class="modal-close" type="button" aria-label="关闭">×</button>
+            <div class="modal-eyebrow" style="color:${color}">${escapeHtml(eyebrow)}</div>
+            <h3>${escapeHtml(title)}</h3>
+            <div class="dialog-body"><p class="dialog-subtitle">${escapeHtml(message)}</p></div>
+            <div class="actions"><button type="button" data-act="ok">${escapeHtml(okText)}</button></div>
+          </div>`;
+        document.body.appendChild(overlay);
+        const done = () => {
+          document.removeEventListener("keydown", onKey);
+          overlay.remove();
+          resolve();
+        };
+        const onKey = (event) => { if (event.key === "Escape" || event.key === "Enter") done(); };
+        overlay.querySelector(".modal-close").addEventListener("click", done);
+        overlay.querySelector('[data-act="ok"]').addEventListener("click", done);
+        overlay.addEventListener("click", (event) => { if (event.target === overlay) done(); });
+        document.addEventListener("keydown", onKey);
+        overlay.querySelector('[data-act="ok"]').focus();
+      });
+    }
+
+    function promptDialog({ title, message = "", label = "", defaultValue = "", eyebrow = "填写", confirmText = "确定", multiline = false }) {
+      return new Promise((resolve) => {
+        const overlay = document.createElement("div");
+        overlay.className = "overlay";
+        const field = multiline
+          ? `<textarea data-field rows="3">${escapeHtml(defaultValue)}</textarea>`
+          : `<input data-field value="${escapeHtml(defaultValue)}">`;
+        overlay.innerHTML = `
+          <div class="dialog has-eyebrow confirm-dialog" role="dialog" aria-modal="true">
+            <button class="modal-close" type="button" aria-label="关闭">×</button>
+            <div class="modal-eyebrow">${escapeHtml(eyebrow)}</div>
+            <h3>${escapeHtml(title)}</h3>
+            <div class="dialog-body">
+              ${message ? `<p class="dialog-subtitle">${escapeHtml(message)}</p>` : ""}
+              <label style="display:block;font-size:13px;color:#40536f;margin-bottom:12px">${escapeHtml(label)}${field}</label>
+            </div>
+            <div class="actions">
+              <button class="secondary" type="button" data-act="cancel">取消</button>
+              <button type="button" data-act="confirm">${escapeHtml(confirmText)}</button>
+            </div>
+          </div>`;
+        document.body.appendChild(overlay);
+        const input = overlay.querySelector("[data-field]");
+        const done = (value) => {
+          document.removeEventListener("keydown", onKey);
+          overlay.remove();
+          resolve(value);
+        };
+        const onKey = (event) => {
+          if (event.key === "Escape") done(null);
+          if (event.key === "Enter" && !multiline) done(input.value);
+        };
+        overlay.querySelector(".modal-close").addEventListener("click", () => done(null));
+        overlay.querySelector('[data-act="cancel"]').addEventListener("click", () => done(null));
+        overlay.querySelector('[data-act="confirm"]').addEventListener("click", () => done(input.value));
+        overlay.addEventListener("click", (event) => { if (event.target === overlay) done(null); });
+        document.addEventListener("keydown", onKey);
+        input.focus();
+        input.select && input.select();
+      });
+    }
+
     async function submitRelease(jobNo) {
-      const version = window.prompt(`提交发版：训练任务 ${jobNo}\n请输入新版本号（例如 1.0.21）：`, "");
+      const version = await promptDialog({
+        title: "提交发版",
+        eyebrow: "模型飞轮 · 发版",
+        message: `训练任务 ${jobNo}`,
+        label: "新版本号（例如 1.0.21）",
+        defaultValue: "",
+        confirmText: "下一步"
+      });
       if (version === null) return;
-      if (!/^\\d+\\.\\d+\\.\\d+$/.test(version.trim())) { alert("版本号格式应为 x.y.z"); return; }
-      const notes = window.prompt("更新说明（会展示给客户端用户）：", "识别模型更新");
+      if (!/^\d+\.\d+\.\d+$/.test(version.trim())) {
+        await noticeDialog({ title: "版本号格式错误", message: "版本号格式应为 x.y.z，例如 1.0.21。", tone: "warning" });
+        return;
+      }
+      const notes = await promptDialog({
+        title: "更新说明",
+        eyebrow: "模型飞轮 · 发版",
+        label: "更新说明（会展示给客户端用户）",
+        defaultValue: "识别模型更新",
+        confirmText: "提交发版",
+        multiline: true
+      });
       if (notes === null) return;
       const response = await fetch(`/api/v1/admin/training/jobs/${encodeURIComponent(jobNo)}/release`, {
         method: "POST",
@@ -1750,8 +2499,12 @@ ADMIN_UI_HTML = r"""<!doctype html>
       });
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) { alert(payload.error || payload.detail || "提交发版失败"); return; }
-      alert(`已创建发版任务 ${payload.release_no}（版本 ${payload.version}）。\\n发版 worker 打包并上传后，客户端即可看到更新。`);
+      if (!response.ok) { await noticeDialog({ title: "提交发版失败", message: payload.error || payload.detail || "提交发版失败", tone: "error" }); return; }
+      await noticeDialog({
+        title: "发版任务已创建",
+        message: `已创建发版任务 ${payload.release_no}（版本 ${payload.version}）。\n发版 worker 打包并上传后，客户端即可看到更新。`,
+        tone: "success"
+      });
       activeTable = "release_jobs";
       activeGroup = "model";
       searchTerm = "";
@@ -1859,6 +2612,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         if (error.message === "unauthorized") { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
         document.getElementById("result").innerHTML = `<div class="empty">${error.message}</div>`;
       }
+      if (activeGroup === "model" && flywheelTimer) loadFlywheelSummary();
     }
 
     if (sessionStorage.getItem("bidredact_admin_token")) { shell(); refresh(); }
@@ -1938,6 +2692,190 @@ def export_rows() -> list[sqlite3.Row]:
         ).fetchall()
     finally:
         connection.close()
+
+
+def _training_sample_key(domain: str, text: str) -> str:
+    return hashlib.sha256(f"{domain}\n{text}".encode("utf-8")).hexdigest()
+
+
+def _normalize_marked_text(raw_text: str) -> tuple[str, list[dict]] | None:
+    """解析带 ⟦实体⟧ 标记的文本，返回 (纯文本, [{start,end,entity}])；标记不成对或实体为空返回 None。"""
+    spans: list[dict] = []
+    plain_parts: list[str] = []
+    cursor = 0
+    while True:
+        start = raw_text.find(TRAINING_SAMPLE_MARKER_OPEN, cursor)
+        if start < 0:
+            plain_parts.append(raw_text[cursor:])
+            break
+        end = raw_text.find(TRAINING_SAMPLE_MARKER_CLOSE, start + 1)
+        if end < 0:
+            return None
+        entity = raw_text[start + 1:end]
+        if not entity:
+            return None
+        plain_parts.append(raw_text[cursor:start])
+        span_start = sum(len(part) for part in plain_parts)
+        plain_parts.append(entity)
+        spans.append({"start": span_start, "end": span_start + len(entity), "entity": entity})
+        cursor = end + 1
+    return "".join(plain_parts), spans
+
+
+def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> tuple[list[dict], str | None]:
+    """解析偏移式 spans，返回 (spans, 错误信息)；错误时 spans 为空。"""
+    if explicit is None:
+        return [], None
+    if not isinstance(explicit, list):
+        return [], "spans 不是数组"
+    spans: list[dict] = []
+    for idx, span in enumerate(explicit):
+        if not isinstance(span, dict):
+            return [], f"spans[{idx}] 不是对象"
+        label = str(span.get("label") or "").strip().upper()
+        if label not in VALID_CATEGORIES:
+            return [], f"spans[{idx}].label 非法（{label or '空'}），须为 PERSON/COMPANY/ADDRESS"
+        try:
+            start = int(span["start"])
+            end = int(span["end"])
+        except (KeyError, TypeError, ValueError):
+            return [], f"spans[{idx}] 缺少 start/end 或非整数"
+        entity = str(span.get("entity") or "")
+        if not (0 <= start < end <= len(plain)):
+            return [], f"spans[{idx}] 偏移越界（{start},{end}，text 长度 {len(plain)}）"
+        if entity and plain[start:end] != entity:
+            return [], f"spans[{idx}].entity 与 text[start:end] 不一致"
+        span_decision = str(span.get("decision") or default_decision).strip().lower()
+        if span_decision not in VALID_DECISIONS:
+            return [], f"spans[{idx}].decision 非法"
+        spans.append({
+            "start": start, "end": end, "label": label,
+            "entity": entity or plain[start:end], "decision": span_decision,
+        })
+    return spans, None
+
+
+def make_undo_batch() -> str:
+    """生成一次删除操作的批次号，便于管理员整批撤销。"""
+    return datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f") + f"-{random.randrange(1 << 30):08x}"
+
+
+def parse_imported_training_samples(content: str) -> tuple[list[dict], list[str]]:
+    """解析后台导入的训练样本 JSONL，返回 (归一化样本, 错误信息)。
+
+    支持三种写法（可混合，每行一个 JSON）：
+      1) 标记式：{"text":"...⟦实体⟧...","label":"COMPANY","domain":"bidding_finance","decision":"accept"}
+      2) 偏移式：{"text":"...","spans":[{"start":0,"end":4,"label":"PERSON"}],"domain":"..."}
+      3) 负例：  {"text":"无实体句","spans":[],"hard_negative_reason":"...","domain":"..."}
+    """
+    samples: list[dict] = []
+    errors: list[str] = []
+    for line_no, line in enumerate(content.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            row = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            errors.append(f"第 {line_no} 行：JSON 解析失败（{exc.msg}）")
+            continue
+        if not isinstance(row, dict):
+            errors.append(f"第 {line_no} 行：不是 JSON 对象")
+            continue
+
+        domain = str(row.get("domain") or "").strip()
+        if domain not in VALID_DOMAINS:
+            errors.append(f"第 {line_no} 行：domain 非法（{domain or '空'}）")
+            continue
+        raw_text = str(row.get("text") or "")
+        if not raw_text.strip():
+            errors.append(f"第 {line_no} 行：text 为空")
+            continue
+        decision = str(row.get("decision") or "accept").strip().lower()
+        if decision not in VALID_DECISIONS:
+            errors.append(f"第 {line_no} 行：decision 非法（{decision}），须为 accept/reject")
+            continue
+        reason = str(row.get("hard_negative_reason") or "").strip() or None
+
+        if TRAINING_SAMPLE_MARKER_OPEN in raw_text:
+            parsed = _normalize_marked_text(raw_text)
+            if parsed is None:
+                errors.append(f"第 {line_no} 行：⟦⟧ 标记不成对或实体为空")
+                continue
+            plain, marked = parsed
+            label = str(row.get("label") or "").strip().upper()
+            if label not in VALID_CATEGORIES:
+                errors.append(f"第 {line_no} 行：label 非法（{label or '空'}），须为 PERSON/COMPANY/ADDRESS")
+                continue
+            spans = [{
+                "start": m["start"], "end": m["end"], "label": label,
+                "entity": m["entity"], "decision": decision,
+            } for m in marked]
+        else:
+            plain = raw_text
+            spans, span_err = _parse_explicit_spans(row.get("spans"), plain, decision)
+            if span_err:
+                errors.append(f"第 {line_no} 行：{span_err}")
+                continue
+
+        # 整体判定：含任一 accept span 即视为正例，否则为负例
+        overall = "accept" if any(s["decision"] == "accept" for s in spans) else "reject"
+        if overall == "reject" and reason is None:
+            reason = "手动导入判定为误识别"
+        samples.append({
+            "domain": domain,
+            "text": plain,
+            "spans": spans,
+            "decision": overall,
+            "hard_negative_reason": reason,
+            "note": str(row.get("note") or "").strip() or None,
+        })
+    return samples, errors
+
+
+def imported_training_rows(connection: sqlite3.Connection, training_job_no: str | None = None) -> list[dict]:
+    """读取手动导入样本，转成与 training_rows 一致的结构，供训练任务合并使用。
+    training_job_no 为 None 时读未使用的样本；否则读该任务锁定的样本。"""
+    if training_job_no is None:
+        rows = connection.execute(
+            """SELECT * FROM training_samples
+               WHERE training_job_no IS NULL AND deleted_at IS NULL ORDER BY id ASC"""
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            """SELECT * FROM training_samples
+               WHERE training_job_no = ? AND deleted_at IS NULL ORDER BY id ASC""",
+            (training_job_no,),
+        ).fetchall()
+    samples: list[dict] = []
+    for row in rows:
+        try:
+            spans = json.loads(row["spans"] or "[]")
+        except json.JSONDecodeError:
+            continue
+        samples.append({
+            "id": f"manual-{row['id']}",
+            "version": "v1",
+            "domain": row["domain"],
+            "doc_type": "manual_import",
+            "source": "manual_import",
+            "review_status": "confirmed",
+            "text": row["text"],
+            "spans": spans,
+            "hard_negative_reason": row["hard_negative_reason"],
+            "created_at": row["created_at"],
+        })
+    return samples
+
+
+def _dedupe_training_samples(samples: list[dict]) -> list[dict]:
+    """按 (domain, text) 去重；云端反馈与手动导入样本合并时避免重复训练同一条。"""
+    seen: dict[tuple[str, str], dict] = {}
+    for sample in samples:
+        key = (str(sample.get("domain") or ""), str(sample.get("text") or ""))
+        if key not in seen:
+            seen[key] = sample
+    return list(seen.values())
 
 
 def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any]]:
@@ -2237,6 +3175,302 @@ def review_feedback(
     return {"accepted": True, "submission_id": normalized, "review_status": payload.status}
 
 
+@app.post("/api/v1/admin/training/samples/import")
+async def import_training_samples(
+    file: UploadFile = File(...),
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """后台手动导入训练样本（JSONL）；导入即视为已确认，直接进入训练池。"""
+    raw = await file.read()
+    if len(raw) > TRAINING_SAMPLE_IMPORT_MAX:
+        raise HTTPException(status_code=413, detail="文件过大，单次导入不超过 10MB")
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="文件须为 UTF-8 编码的 JSONL")
+    samples, errors = parse_imported_training_samples(content)
+    if not samples:
+        detail = "；".join(errors[:10]) if errors else "未解析到任何有效样本"
+        raise HTTPException(status_code=400, detail=detail)
+    timestamp = now_iso()
+    inserted = 0
+    restored = 0
+    skipped = 0
+    connection = connect_db()
+    try:
+        with connection:
+            for sample in samples:
+                key = _training_sample_key(sample["domain"], sample["text"])
+                spans_json = json.dumps(sample["spans"], ensure_ascii=False, separators=(",", ":"))
+                # 若同一样本此前被软删除，重新导入视为恢复
+                revived = connection.execute(
+                    """UPDATE training_samples
+                       SET deleted_at = NULL, delete_batch = NULL, training_job_no = NULL,
+                           spans = ?, decision = ?, hard_negative_reason = ?, note = ?
+                       WHERE sample_key = ? AND deleted_at IS NOT NULL""",
+                    (spans_json, sample["decision"], sample["hard_negative_reason"],
+                     sample["note"], key),
+                ).rowcount
+                if revived:
+                    restored += 1
+                    continue
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO training_samples
+                       (sample_key, domain, text, spans, decision, source, hard_negative_reason, note, created_at)
+                       VALUES (?, ?, ?, ?, ?, 'manual_import', ?, ?, ?)""",
+                    (key, sample["domain"], sample["text"], spans_json,
+                     sample["decision"], sample["hard_negative_reason"], sample["note"], timestamp),
+                )
+                if cursor.rowcount > 0:
+                    inserted += 1
+                else:
+                    skipped += 1
+    finally:
+        connection.close()
+    return {
+        "accepted": True,
+        "parsed": len(samples),
+        "inserted": inserted,
+        "restored": restored,
+        "skipped_duplicate": skipped,
+        "errors": errors[:50],
+    }
+
+
+@app.delete("/api/v1/admin/training/samples/{sample_id}")
+def delete_training_sample(sample_id: int, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    """软删除一条手动导入的训练样本，可由管理员撤销恢复。"""
+    batch = make_undo_batch()
+    connection = connect_db()
+    try:
+        locked = connection.execute(
+            """SELECT COUNT(*) AS c FROM training_samples ts
+               JOIN training_jobs tj ON tj.job_no = ts.training_job_no
+               WHERE ts.id = ? AND tj.status IN ('pending', 'running')""",
+            (sample_id,),
+        ).fetchone()["c"]
+        if locked:
+            raise HTTPException(
+                status_code=409,
+                detail="该样本正被待领取/训练中的任务占用，不能删除。请先在「训练任务」取消该任务或等待完成。",
+            )
+        with connection:
+            deleted = connection.execute(
+                """UPDATE training_samples SET deleted_at = ?, delete_batch = ?
+                   WHERE id = ? AND deleted_at IS NULL""",
+                (now_iso(), batch, sample_id),
+            ).rowcount
+    finally:
+        connection.close()
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="样本不存在")
+    return {"accepted": True, "deleted": deleted, "undo_batch": batch}
+
+
+@app.post("/api/v1/admin/training/samples/bulk-delete")
+def bulk_delete_training_samples(
+    payload: TrainingSampleBulkDeleteRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """批量删除手动导入样本：按 ids 删除，或 delete_all 清空样本池。"""
+    if not payload.delete_all and not payload.ids:
+        raise HTTPException(status_code=400, detail="未选择要删除的样本")
+    batch = make_undo_batch()
+    connection = connect_db()
+    try:
+        locked_sql = """SELECT COUNT(*) AS c FROM training_samples ts
+                        JOIN training_jobs tj ON tj.job_no = ts.training_job_no
+                        WHERE tj.status IN ('pending', 'running')"""
+        if payload.delete_all:
+            locked = connection.execute(locked_sql).fetchone()["c"]
+            if locked:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"有 {locked} 条样本正被待领取/训练中的任务占用，不能删除。"
+                        "请先在「训练任务」取消该任务，或等待其完成后再删除。"
+                    ),
+                )
+            with connection:
+                deleted = connection.execute(
+                    """UPDATE training_samples SET deleted_at = ?, delete_batch = ?
+                       WHERE deleted_at IS NULL""",
+                    (now_iso(), batch),
+                ).rowcount
+        else:
+            placeholders = ",".join("?" for _ in payload.ids)
+            locked = connection.execute(
+                locked_sql + f" AND ts.id IN ({placeholders})", payload.ids
+            ).fetchone()["c"]
+            if locked:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"选中的样本中有 {locked} 条正被待领取/训练中的任务占用，不能删除。"
+                        "请先在「训练任务」取消该任务，或等待其完成后再删除。"
+                    ),
+                )
+            with connection:
+                deleted = connection.execute(
+                    f"""UPDATE training_samples SET deleted_at = ?, delete_batch = ?
+                        WHERE id IN ({placeholders}) AND deleted_at IS NULL""",
+                    [now_iso(), batch, *payload.ids],
+                ).rowcount
+    finally:
+        connection.close()
+    return {"accepted": True, "deleted": deleted, "undo_batch": batch}
+
+
+@app.post("/api/v1/admin/training/samples/restore")
+def restore_training_samples(
+    payload: TrainingSampleRestoreRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """撤销一次软删除：把该批次删除的样本恢复回样本池。"""
+    connection = connect_db()
+    try:
+        with connection:
+            restored = connection.execute(
+                """UPDATE training_samples SET deleted_at = NULL, delete_batch = NULL
+                   WHERE delete_batch = ? AND deleted_at IS NOT NULL""",
+                (payload.batch,),
+            ).rowcount
+    finally:
+        connection.close()
+    return {"accepted": True, "restored": restored}
+
+
+@app.post("/api/v1/admin/training/jobs/{job_no}/cancel")
+def cancel_training_job(job_no: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    """取消待领取/失败的训练任务：释放其占用的样本并删除任务记录。"""
+    normalized = compact(job_no, 40)
+    if not normalized:
+        raise HTTPException(status_code=400, detail="invalid job number")
+    connection = connect_db()
+    try:
+        job = connection.execute(
+            "SELECT * FROM training_jobs WHERE job_no = ?", (normalized,)
+        ).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="训练任务不存在")
+        if job["status"] == "running":
+            raise HTTPException(status_code=409, detail="任务正在训练中，不能取消；请等待训练结束")
+        if job["status"] == "completed":
+            raise HTTPException(status_code=409, detail="任务已完成，不能取消")
+        with connection:
+            connection.execute(
+                "UPDATE training_samples SET training_job_no = NULL WHERE training_job_no = ?",
+                (normalized,),
+            )
+            connection.execute("DELETE FROM training_jobs WHERE job_no = ?", (normalized,))
+    finally:
+        connection.close()
+    return {"accepted": True, "job_no": normalized}
+
+
+@app.post("/api/v1/admin/training/jobs/bulk-cancel")
+def bulk_cancel_training_jobs(
+    payload: TrainingJobBulkCancelRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """批量取消待领取/失败的训练任务，释放样本；已完成/训练中的任务不受影响。"""
+    if not payload.cancel_all and not payload.job_nos:
+        raise HTTPException(status_code=400, detail="未选择要取消的任务")
+    connection = connect_db()
+    try:
+        if payload.cancel_all:
+            rows = connection.execute(
+                "SELECT job_no FROM training_jobs WHERE status IN ('pending', 'failed')"
+            ).fetchall()
+        else:
+            placeholders = ",".join("?" for _ in payload.job_nos)
+            rows = connection.execute(
+                f"""SELECT job_no FROM training_jobs
+                    WHERE status IN ('pending', 'failed') AND job_no IN ({placeholders})""",
+                payload.job_nos,
+            ).fetchall()
+        job_nos = [row["job_no"] for row in rows]
+        with connection:
+            for job_no in job_nos:
+                connection.execute(
+                    "UPDATE training_samples SET training_job_no = NULL WHERE training_job_no = ?",
+                    (job_no,),
+                )
+                connection.execute("DELETE FROM training_jobs WHERE job_no = ?", (job_no,))
+    finally:
+        connection.close()
+    return {"accepted": True, "cancelled": len(job_nos)}
+
+
+@app.get("/api/v1/admin/flywheel/summary")
+def flywheel_summary(_: None = Depends(require_admin_token)) -> dict[str, Any]:
+    """模型飞轮总览：供后台步骤条与训练完成提醒使用。"""
+    connection = connect_db()
+    try:
+        sample_counts = connection.execute(
+            """SELECT COUNT(*) AS total,
+                      COALESCE(SUM(CASE WHEN training_job_no IS NULL THEN 1 ELSE 0 END), 0) AS unused
+               FROM training_samples WHERE deleted_at IS NULL"""
+        ).fetchone()
+        pending_reviews = connection.execute(
+            "SELECT COUNT(*) AS c FROM feedback_submissions WHERE review_status = 'pending'"
+        ).fetchone()["c"]
+        approved_unused = connection.execute(
+            """SELECT COUNT(*) AS c FROM feedback_submissions
+               WHERE review_status = 'approved' AND training_job_no IS NULL"""
+        ).fetchone()["c"]
+        job = connection.execute(
+            """SELECT job_no, status, gate_status, sample_count, note, created_at, finished_at,
+                      progress, progress_note
+               FROM training_jobs ORDER BY id DESC LIMIT 1"""
+        ).fetchone()
+        release = connection.execute(
+            """SELECT release_no, version, status, progress, progress_note, created_at, finished_at
+               FROM release_jobs ORDER BY id DESC LIMIT 1"""
+        ).fetchone()
+    finally:
+        connection.close()
+    return {
+        "samples_total": sample_counts["total"] if sample_counts else 0,
+        "samples_unused": sample_counts["unused"] if sample_counts else 0,
+        "pending_reviews": pending_reviews,
+        "approved_unused": approved_unused,
+        "training_job": dict(job) if job else None,
+        "release_job": dict(release) if release else None,
+        "online_version": current_manifest_version(),
+    }
+
+
+@app.get("/api/v1/admin/training/samples/template")
+def download_training_sample_template(_: None = Depends(require_admin_token)) -> Response:
+    """下载训练样本导入模板（JSONL），覆盖标记式 / 偏移式 / 负例三种写法。"""
+    lines = [
+        json.dumps({"domain": "bidding_finance", "text": "投标人：⟦示例科技有限公司⟧（盖章）",
+                    "label": "COMPANY", "decision": "accept"}, ensure_ascii=False),
+        json.dumps({"domain": "legal", "text": "原告⟦示例人员甲⟧向法院提起诉讼",
+                    "label": "PERSON", "decision": "accept"}, ensure_ascii=False),
+        json.dumps({"domain": "bidding_finance", "text": "方案中给出合规的处理路，并说明关键难点。",
+                    "spans": [], "hard_negative_reason": "处理路不是 ADDRESS", "decision": "reject"},
+                   ensure_ascii=False),
+        json.dumps({"domain": "government_it",
+                    "text": "经办人：示例人员乙，联系地址：示例市示例区示例路88号",
+                    "spans": [{"start": 4, "end": 9, "label": "PERSON", "entity": "示例人员乙"},
+                              {"start": 15, "end": 27, "label": "ADDRESS", "entity": "示例市示例区示例路88号"}],
+                    "decision": "accept"}, ensure_ascii=False),
+        json.dumps({"domain": "bidding_finance",
+                    "text": "本次采购预算为人民币壹佰万元整",
+                    "spans": [{"start": 7, "end": 9, "label": "PERSON", "entity": "人民", "decision": "reject"}],
+                    "hard_negative_reason": "‘人民’不是具体人名，属于误识别", "decision": "reject"},
+                   ensure_ascii=False),
+    ]
+    body = "\n".join(lines) + "\n"
+    return Response(
+        content=body, media_type="application/x-ndjson; charset=utf-8",
+        headers={"Content-Disposition": attachment_disposition("bidredact-training-template.jsonl"),
+                 "Cache-Control": "no-store"},
+    )
+
+
 @app.post("/api/v1/admin/training/jobs")
 def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any]:
     connection = connect_db()
@@ -2247,24 +3481,48 @@ def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any
                ORDER BY id ASC"""
         ).fetchall()
         submission_ids = [row["submission_id"] for row in rows]
-        samples = training_rows(submission_ids)
+        cloud_samples = training_rows(submission_ids)
+        manual_samples = imported_training_rows(connection, None)
+        samples = _dedupe_training_samples(cloud_samples + manual_samples)
         if not samples:
+            active = connection.execute(
+                """SELECT job_no, status FROM training_jobs
+                   WHERE status IN ('pending', 'running') ORDER BY id DESC LIMIT 1"""
+            ).fetchone()
+            if active is not None:
+                status_cn = "待领取" if active["status"] == "pending" else "训练中"
+                total = connection.execute(
+                    "SELECT COUNT(*) AS c FROM training_samples WHERE deleted_at IS NULL"
+                ).fetchone()["c"]
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"没有可训练的新样本：已有{status_cn}的训练任务 {active['job_no']}，"
+                        f"样本池的 {total} 条样本已被该任务占用。"
+                        "请在本机启动 training_worker 领取并完成该任务，不要重复点击「开始训练」。"
+                    ),
+                )
             raise HTTPException(
                 status_code=400,
-                detail="没有可训练样本：已审核的提交可能都是「仅哈希/仅结果」模式，这类反馈只能统计判定，无法用于训练",
+                detail="没有可训练样本：已审核的提交可能都是「仅哈希/仅结果」模式，且训练样本池为空",
             )
         job_no = f"TR-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
         timestamp = now_iso()
         with connection:
             connection.execute(
                 """INSERT INTO training_jobs
-                   (job_no, status, requested_by, submission_ids, sample_count, created_at)
-                   VALUES (?, 'pending', ?, ?, ?, ?)""",
+                   (job_no, status, requested_by, submission_ids, sample_count, progress, progress_note, created_at)
+                   VALUES (?, 'pending', ?, ?, ?, 0, '等待 worker 领取', ?)""",
                 (job_no, "admin", json.dumps(submission_ids), len(samples), timestamp),
             )
             connection.executemany(
                 "UPDATE feedback_submissions SET training_job_no = ? WHERE submission_id = ?",
                 [(job_no, submission_id) for submission_id in submission_ids],
+            )
+            # 锁定本次使用的手动导入样本，避免被后续任务重复使用
+            connection.execute(
+                "UPDATE training_samples SET training_job_no = ? WHERE training_job_no IS NULL AND deleted_at IS NULL",
+                (job_no,),
             )
     finally:
         connection.close()
@@ -2272,6 +3530,7 @@ def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any
         "job_no": job_no,
         "sample_count": len(samples),
         "submission_count": len(submission_ids),
+        "manual_count": len(manual_samples),
         "status": "pending",
     }
 
@@ -2305,7 +3564,9 @@ def next_training_job(_: None = Depends(require_training_worker)) -> dict[str, A
         with connection:
             # 单条 UPDATE ... RETURNING 保证多个 worker 并发时不会领到同一任务
             job = connection.execute(
-                """UPDATE training_jobs SET status = 'running', started_at = ?
+                """UPDATE training_jobs
+                   SET status = 'running', started_at = ?, progress = 1,
+                       progress_note = '已领取，准备训练数据'
                    WHERE id = (SELECT id FROM training_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1)
                    RETURNING *""",
                 (timestamp,),
@@ -2313,7 +3574,9 @@ def next_training_job(_: None = Depends(require_training_worker)) -> dict[str, A
         if job is None:
             return {"job": None, "samples": []}
         submission_ids = json.loads(job["submission_ids"] or "[]")
-        samples = training_rows(submission_ids)
+        cloud_samples = training_rows(submission_ids)
+        manual_samples = imported_training_rows(connection, job["job_no"])
+        samples = _dedupe_training_samples(cloud_samples + manual_samples)
     finally:
         connection.close()
     result = dict(job)
@@ -2343,11 +3606,14 @@ def update_training_job(
             connection.execute(
                 """UPDATE training_jobs
                    SET status = ?, finished_at = ?, note = ?, model_output = ?, metrics = ?,
-                       sample_count = COALESCE(?, sample_count), gate_status = ?, gate_report = ?
+                       sample_count = COALESCE(?, sample_count), gate_status = ?, gate_report = ?,
+                       progress = CASE WHEN ? = 'completed' THEN 100 ELSE progress END,
+                       progress_note = CASE WHEN ? = 'completed' THEN '训练完成' ELSE progress_note END
                    WHERE job_no = ? AND status = 'running'""",
                 (payload.status, timestamp, compact(payload.note, 2000) or None,
                  compact(payload.model_output, 500) or None, compact(payload.metrics, 2000) or None,
                  payload.sample_count, payload.gate_status, compact(payload.gate_report, 2000) or None,
+                 payload.status, payload.status,
                  normalized),
             )
             updated = connection.execute(
@@ -2361,10 +3627,46 @@ def update_training_job(
                     "UPDATE feedback_submissions SET training_job_no = NULL WHERE training_job_no = ?",
                     (normalized,),
                 )
+                connection.execute(
+                    "UPDATE training_samples SET training_job_no = NULL WHERE training_job_no = ?",
+                    (normalized,),
+                )
+            elif payload.status == "completed":
+                # 训练完成后自动清理本次使用的样本（软删除，可按批次恢复）
+                connection.execute(
+                    """UPDATE training_samples SET deleted_at = ?, delete_batch = ?
+                       WHERE training_job_no = ? AND deleted_at IS NULL""",
+                    (timestamp, f"auto-{normalized}", normalized),
+                )
     finally:
         connection.close()
     return {"accepted": True, "job_no": normalized, "status": payload.status,
             "gate_status": payload.gate_status}
+
+
+@app.post("/api/v1/training/jobs/{job_no}/progress")
+def report_training_progress(
+    job_no: str,
+    payload: TrainingJobProgressRequest,
+    _: None = Depends(require_training_worker),
+) -> dict[str, Any]:
+    """worker 上报训练进度，供后台步骤条展示百分比。"""
+    normalized = compact(job_no, 40)
+    if not normalized:
+        raise HTTPException(status_code=400, detail="invalid job number")
+    connection = connect_db()
+    try:
+        with connection:
+            updated = connection.execute(
+                """UPDATE training_jobs SET progress = ?, progress_note = ?
+                   WHERE job_no = ? AND status = 'running'""",
+                (payload.progress, compact(payload.note, 200) or None, normalized),
+            ).rowcount
+    finally:
+        connection.close()
+    if updated == 0:
+        raise HTTPException(status_code=409, detail="任务不在训练中，无法更新进度")
+    return {"accepted": True, "job_no": normalized, "progress": payload.progress}
 
 
 @app.post("/api/v1/admin/training/jobs/{job_no}/reset")
@@ -2451,8 +3753,8 @@ def create_release_job(
         with connection:
             connection.execute(
                 """INSERT INTO release_jobs
-                   (release_no, job_no, version, notes, model_output, status, created_at)
-                   VALUES (?, ?, ?, ?, ?, 'pending', ?)""",
+                   (release_no, job_no, version, notes, model_output, status, progress, progress_note, created_at)
+                   VALUES (?, ?, ?, ?, ?, 'pending', 0, '等待 release_worker 领取', ?)""",
                 (release_no, normalized, payload.version, compact(payload.notes, 1000) or None,
                  job["model_output"], timestamp),
             )
@@ -2469,7 +3771,9 @@ def next_release_job(_: None = Depends(require_training_worker)) -> dict[str, An
         timestamp = now_iso()
         with connection:
             job = connection.execute(
-                """UPDATE release_jobs SET status = 'running', started_at = ?
+                """UPDATE release_jobs
+                   SET status = 'running', started_at = ?, progress = 1,
+                       progress_note = '已领取，准备下载候选模型'
                    WHERE id = (SELECT id FROM release_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1)
                    RETURNING *""",
                 (timestamp,),
@@ -2479,6 +3783,31 @@ def next_release_job(_: None = Depends(require_training_worker)) -> dict[str, An
     finally:
         connection.close()
     return {"job": dict(job)}
+
+
+@app.post("/api/v1/training/releases/{release_no}/progress")
+def report_release_progress(
+    release_no: str,
+    payload: TrainingJobProgressRequest,
+    _: None = Depends(require_training_worker),
+) -> dict[str, Any]:
+    """release_worker 上报打包/上传进度，供后台步骤条展示百分比。"""
+    normalized = compact(release_no, 40)
+    if not normalized:
+        raise HTTPException(status_code=400, detail="invalid release number")
+    connection = connect_db()
+    try:
+        with connection:
+            updated = connection.execute(
+                """UPDATE release_jobs SET progress = ?, progress_note = ?
+                   WHERE release_no = ? AND status = 'running'""",
+                (payload.progress, compact(payload.note, 200) or None, normalized),
+            ).rowcount
+    finally:
+        connection.close()
+    if updated == 0:
+        raise HTTPException(status_code=409, detail="发版任务不在进行中，无法更新进度")
+    return {"accepted": True, "release_no": normalized, "progress": payload.progress}
 
 
 @app.post("/api/v1/training/releases/{release_no}/publish")
@@ -2563,10 +3892,23 @@ async def publish_release(
         with connection:
             connection.execute(
                 """UPDATE release_jobs
-                   SET status = 'completed', package_key = ?, sha256 = ?, size = ?, finished_at = ?
+                   SET status = 'completed', package_key = ?, sha256 = ?, size = ?, finished_at = ?,
+                       progress = 100, progress_note = '发版完成'
                    WHERE release_no = ?""",
                 (package_key, actual_digest, written, now_iso(), normalized),
             )
+            # 发版成功后清理训练产物压缩包，避免长期占用磁盘
+            training = connection.execute(
+                "SELECT artifact_key FROM training_jobs WHERE job_no = ?", (job["job_no"],)
+            ).fetchone()
+            if training and training["artifact_key"]:
+                artifact_path = (RELEASE_DIR / "artifacts" / training["artifact_key"]).resolve()
+                if (RELEASE_DIR / "artifacts").resolve() in artifact_path.parents:
+                    artifact_path.unlink(missing_ok=True)
+                connection.execute(
+                    "UPDATE training_jobs SET artifact_key = NULL, progress_note = '训练完成（产物已随发版清理）' WHERE job_no = ?",
+                    (job["job_no"],),
+                )
     finally:
         connection.close()
     return {"accepted": True, "release_no": normalized, "version": version, "package_key": package_key}
@@ -2723,10 +4065,14 @@ def admin_database_ui() -> Response:
 def admin_db_tables(_: None = Depends(require_admin_token)) -> dict[str, Any]:
     connection = connect_db()
     try:
-        counts = {
-            table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
-            for table in ADMIN_TABLES
-        }
+        counts = {}
+        for table in ADMIN_TABLES:
+            if table == "training_samples":
+                counts[table] = connection.execute(
+                    'SELECT COUNT(*) FROM "training_samples" WHERE deleted_at IS NULL'
+                ).fetchone()[0]
+            else:
+                counts[table] = connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
     finally:
         connection.close()
     return {"tables": counts}
@@ -2753,6 +4099,9 @@ def admin_db_rows(
         if table == "orders":
             # 后台订单列表不展示未支付订单
             clauses.append("status != 'pending'")
+        if table == "training_samples":
+            # 软删除的样本不展示
+            clauses.append("deleted_at IS NULL")
         if search:
             escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             search_clauses = [

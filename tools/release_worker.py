@@ -12,14 +12,18 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -42,7 +46,87 @@ def request_json(url: str, token: str, method: str = "GET", payload: dict | None
         return json.loads(response.read().decode("utf-8"))
 
 
-def download_artifact(base_url: str, token: str, job_no: str) -> Path:
+def report_progress(base_url: str, token: str, release_no: str, progress: float, note: str) -> None:
+    """上报发版进度百分比（保留一位小数）；上报失败不影响发版主流程。"""
+    try:
+        request_json(
+            f"{base_url}/api/v1/training/releases/{release_no}/progress",
+            token,
+            method="POST",
+            payload={"progress": max(0.0, min(100.0, round(float(progress), 1))), "note": note[:200]},
+        )
+    except Exception as exc:
+        print(f"[{release_no}] 进度上报失败：{exc}", flush=True)
+
+
+class ReleaseProgress:
+    """发版进度：只升不降；下载/上传按字节推进，打包等阻塞阶段用小步心跳持续爬升。"""
+
+    def __init__(self, base_url: str, token: str, release_no: str) -> None:
+        self._base_url = base_url
+        self._token = token
+        self._release_no = release_no
+        self._lock = threading.Lock()
+        self._value = 0.0
+        self._note = ""
+        self._ceiling = 0.0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def report(self, value: float, note: str | None = None) -> None:
+        with self._lock:
+            if value < self._value:
+                return
+            self._value = value
+            if note:
+                self._note = note
+            snapshot = (self._value, self._note)
+        report_progress(self._base_url, self._token, self._release_no, snapshot[0], snapshot[1])
+
+    def begin(self, ceiling: float, step: float = 0.2, interval: float = 2.0) -> None:
+        """启动心跳线程：每 interval 秒推进 step，直到 ceiling（可由 raise_ceiling 抬高）。"""
+        with self._lock:
+            self._ceiling = max(self._ceiling, ceiling)
+        if self._thread is not None:
+            return
+
+        def loop() -> None:
+            while not self._stop.wait(interval):
+                with self._lock:
+                    if self._value + step > self._ceiling:
+                        continue
+                    self._value = round(self._value + step, 1)
+                    snapshot = (self._value, self._note)
+                report_progress(self._base_url, self._token, self._release_no, snapshot[0], snapshot[1])
+
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=loop, daemon=True)
+        self._thread.start()
+
+    def raise_ceiling(self, ceiling: float) -> None:
+        with self._lock:
+            self._ceiling = max(self._ceiling, ceiling)
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+            self._thread = None
+
+
+# PyInstaller 关键阶段 -> 进度百分比，用于发版进度条
+BUILD_MARKERS = (
+    ("Initializing module dependency graph", 12.0, "分析依赖"),
+    ("Analyzing", 20.0, "分析模块"),
+    ("Building PYZ", 42.0, "编译字节码"),
+    ("Building PKG", 55.0, "打包资源"),
+    ("Building EXE", 66.0, "生成可执行文件"),
+    ("Building COLLECT", 76.0, "汇总依赖"),
+    ("Copying bootloader", 84.0, "写入启动器"),
+)
+
+
+def download_artifact(base_url: str, token: str, job_no: str, meter: ReleaseProgress | None = None) -> Path:
     ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
     zip_path = ARTIFACT_ROOT / f"{job_no}.zip"
     request = urllib.request.Request(
@@ -50,7 +134,17 @@ def download_artifact(base_url: str, token: str, job_no: str) -> Path:
         headers={"X-BidRedact-Training-Token": token},
     )
     with urllib.request.urlopen(request, timeout=300) as response, zip_path.open("wb") as stream:
-        shutil.copyfileobj(response, stream)
+        total = int(response.headers.get("Content-Length") or 0)
+        written = 0
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            stream.write(chunk)
+            written += len(chunk)
+            if meter and total:
+                meter.report(5.0 + 3.0 * written / total,
+                             f"下载候选模型（{written * 100 // total}%）")
     target = ARTIFACT_ROOT / job_no
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
@@ -62,11 +156,12 @@ def download_artifact(base_url: str, token: str, job_no: str) -> Path:
     return target
 
 
-def resolve_model_source(base_url: str, token: str, release: dict) -> Path:
+def resolve_model_source(base_url: str, token: str, release: dict,
+                         meter: ReleaseProgress | None = None) -> Path:
     """优先使用训练机回传的模型产物，其次使用本机 model_output 路径。"""
     job_no = str(release.get("job_no") or "")
     try:
-        return download_artifact(base_url, token, job_no)
+        return download_artifact(base_url, token, job_no, meter)
     except Exception as exc:
         local = Path(str(release.get("model_output") or "")).expanduser()
         if str(local) and local.is_dir() and all((local / name).is_file() for name in MODEL_FILES):
@@ -114,15 +209,34 @@ def prune_backups() -> None:
         shutil.rmtree(path, ignore_errors=True)
 
 
-def build_app(version: str) -> Path:
+def build_app(version: str, meter: ReleaseProgress | None = None) -> Path:
+    """打包 App 并生成 DMG；meter 用于上报发版进度。"""
     pyinstaller = ROOT / ".venv-build" / "bin" / "pyinstaller"
     env = dict(os.environ)
     env.setdefault("PYINSTALLER_CONFIG_DIR", "/private/tmp/pyinstaller-cache")
-    subprocess.run([str(pyinstaller), "--noconfirm", "--clean", "bidredact.spec"],
-                   cwd=ROOT, env=env, check=True)
+    process = subprocess.Popen(
+        [str(pyinstaller), "--noconfirm", "--clean", "bidredact.spec"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+    )
+    stage = {"value": 10.0}
+    for line in process.stdout or []:
+        print(line, end="", flush=True)
+        for marker, percent, note in BUILD_MARKERS:
+            if marker in line and percent > stage["value"]:
+                stage["value"] = percent
+                if meter:
+                    meter.report(percent, f"打包中（{note}）")
+                    # 每个阶段结束后给心跳留一点余量，避免两个阶段之间长时间不动
+                    meter.raise_ceiling(min(87.0, percent + 6.0))
+                break
+    if process.wait() != 0:
+        raise RuntimeError("PyInstaller 打包失败")
     app_path = ROOT / "dist" / "BidRedact.app"
     if not app_path.is_dir():
         raise RuntimeError("打包未生成 dist/BidRedact.app")
+    if meter:
+        meter.report(88.0, "生成 DMG 安装包…")
+        meter.raise_ceiling(93.0)
     dmg_path = ROOT / "dist" / f"BidRedact-{version}.dmg"
     dmg_path.unlink(missing_ok=True)
     subprocess.run([
@@ -132,21 +246,55 @@ def build_app(version: str) -> Path:
     return dmg_path
 
 
-def upload_release(base_url: str, token: str, release: dict, package: Path) -> None:
-    command = [
-        "curl", "-fSs", "-X", "POST",
-        f"{base_url}/api/v1/training/releases/{release['release_no']}/publish",
-        "-H", f"X-BidRedact-Training-Token: {token}",
-        "-F", f"file=@{package}",
-        "-F", f"version={release['version']}",
-        "-F", f"notes={release.get('notes') or '识别模型更新'}",
-        "-F", f"sha256={release['sha256']}",
-        "-F", f"size={package.stat().st_size}",
-    ]
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr[-2000:] or "上传失败")
-    print(result.stdout, flush=True)
+def upload_release(base_url: str, token: str, release: dict, package: Path,
+                   meter: ReleaseProgress | None = None) -> None:
+    """以流式 multipart 上传安装包，并按已发送字节上报 96%~99.5% 的真实进度。"""
+    parsed = urllib.parse.urlsplit(base_url)
+    path = f"{parsed.path.rstrip('/')}/api/v1/training/releases/{release['release_no']}/publish"
+    boundary = uuid.uuid4().hex
+    fields = {
+        "version": release["version"],
+        "notes": release.get("notes") or "识别模型更新",
+        "sha256": release["sha256"],
+        "size": str(package.stat().st_size),
+    }
+    preamble = b""
+    for name, value in fields.items():
+        preamble += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n"
+                     f"{value}\r\n").encode("utf-8")
+    preamble += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
+                 f"filename=\"{package.name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+                 ).encode("utf-8")
+    epilogue = f"\r\n--{boundary}--\r\n".encode("utf-8")
+    total = len(preamble) + package.stat().st_size + len(epilogue)
+    connection_cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+    connection = connection_cls(parsed.hostname, parsed.port, timeout=1800)
+    try:
+        connection.putrequest("POST", path)
+        connection.putheader("X-BidRedact-Training-Token", token)
+        connection.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
+        connection.putheader("Content-Length", str(total))
+        connection.endheaders()
+        connection.send(preamble)
+        sent = len(preamble)
+        with package.open("rb") as stream:
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                connection.send(chunk)
+                sent += len(chunk)
+                if meter:
+                    meter.report(96.0 + 3.5 * sent / total,
+                                 f"上传安装包（{sent * 100 // total}%）")
+        connection.send(epilogue)
+        response = connection.getresponse()
+        body = response.read().decode("utf-8", "replace")
+        if response.status >= 400:
+            raise RuntimeError(f"上传失败：HTTP {response.status} {body[:1000]}")
+        print(body, flush=True)
+    finally:
+        connection.close()
 
 
 def fail_release(base_url: str, token: str, release_no: str, note: str) -> None:
@@ -163,16 +311,25 @@ def run_release(base_url: str, token: str, release: dict) -> None:
     backup_dir = BACKUP_ROOT / f"ner-backup-{release_no}"
     webapp_original = spec_original = ""
     model_installed = False
+    meter = ReleaseProgress(base_url, token, release_no)
     try:
         print(f"[{release_no}] 获取候选模型并打包 {version}", flush=True)
-        source = resolve_model_source(base_url, token, release)
+        meter.report(5.0, "下载候选模型…")
+        source = resolve_model_source(base_url, token, release, meter)
+        meter.report(8.5, "安装候选模型…")
         install_model(source, backup_dir)
         model_installed = True
+        meter.report(10.0, "更新版本号，准备打包…")
         webapp_original, spec_original = bump_version(version)
-        package = build_app(version)
+        meter.begin(22.0, step=0.2, interval=2.0)
+        package = build_app(version, meter)
+        meter.report(94.0, "计算安装包校验值…")
         release["sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
         print(f"[{release_no}] 上传 {package.name} ({package.stat().st_size} bytes)", flush=True)
-        upload_release(base_url, token, release, package)
+        meter.report(96.0, f"上传安装包 {package.name}…")
+        meter.raise_ceiling(99.5)
+        upload_release(base_url, token, release, package, meter)
+        meter.report(99.8, "更新发布清单…")
         # 发布成功后恢复源码版本号，避免工作区长期处于脏状态
         restore_version(webapp_original, spec_original)
         print(f"[{release_no}] 发版完成：{version}", flush=True)
@@ -186,8 +343,13 @@ def run_release(base_url: str, token: str, release: dict) -> None:
         fail_release(base_url, token, release_no, str(exc))
         print(f"[{release_no}] 发版失败：{exc}", flush=True)
     finally:
+        meter.stop()
         prune_backups()
-        shutil.rmtree(ARTIFACT_ROOT / str(release.get("job_no") or ""), ignore_errors=True)
+        job_no = str(release.get("job_no") or "")
+        shutil.rmtree(ARTIFACT_ROOT / job_no, ignore_errors=True)
+        # 清理下载的候选模型压缩包，避免发版机残留训练数据
+        if job_no:
+            (ARTIFACT_ROOT / f"{job_no}.zip").unlink(missing_ok=True)
 
 
 def main() -> None:

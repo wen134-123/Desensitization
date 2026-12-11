@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS training_jobs (
   gate_status TEXT NOT NULL DEFAULT 'pending',
   gate_report TEXT,
   artifact_key TEXT,
+  progress INTEGER NOT NULL DEFAULT 0,
+  progress_note TEXT,
   note TEXT,
   created_at TEXT NOT NULL,
   started_at TEXT,
@@ -70,6 +72,8 @@ CREATE TABLE IF NOT EXISTS release_jobs (
   package_key TEXT,
   sha256 TEXT,
   size INTEGER,
+  progress REAL NOT NULL DEFAULT 0,
+  progress_note TEXT,
   note TEXT,
   created_at TEXT NOT NULL,
   started_at TEXT,
@@ -77,3 +81,24 @@ CREATE TABLE IF NOT EXISTS release_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_release_jobs_status ON release_jobs(status, id);
+
+-- 手动导入的训练样本池：管理员在后台上传的已标注样本，导入即视为已确认，直接参与训练
+CREATE TABLE IF NOT EXISTS training_samples (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sample_key TEXT NOT NULL UNIQUE,
+  domain TEXT NOT NULL,
+  text TEXT NOT NULL,
+  spans TEXT NOT NULL DEFAULT '[]',
+  decision TEXT NOT NULL DEFAULT 'accept',
+  source TEXT NOT NULL DEFAULT 'manual_import',
+  hard_negative_reason TEXT,
+  note TEXT,
+  training_job_no TEXT,
+  deleted_at TEXT,
+  delete_batch TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_training_samples_job ON training_samples(training_job_no);
+CREATE INDEX IF NOT EXISTS idx_training_samples_domain ON training_samples(domain);
+CREATE INDEX IF NOT EXISTS idx_training_samples_decision ON training_samples(decision);

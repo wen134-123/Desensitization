@@ -142,6 +142,16 @@ def main() -> int:
     claimed = client.get("/api/v1/training/releases/next", headers=worker).json()["job"]
     check("发版任务可领取", claimed["release_no"] == release_no, str(claimed))
 
+    # 发版进度上报（后台进度条数据来源）
+    r = client.post(f"/api/v1/training/releases/{release_no}/progress", headers=worker,
+                    json={"progress": 42.5, "note": "打包中（编译字节码）"})
+    check("发版进度可上报", r.status_code == 200, str(r.json()))
+    summary = client.get("/api/v1/admin/flywheel/summary", headers=admin).json()
+    latest_release = summary.get("release_job") or {}
+    check("后台可见发版进度",
+          latest_release.get("release_no") == release_no and latest_release.get("progress") == 42.5,
+          str(latest_release))
+
     payload = b"fake-dmg"
     bad = hashlib.sha256(b"other").hexdigest()
     r = client.post(f"/api/v1/training/releases/{release_no}/publish", headers=worker,
@@ -177,6 +187,34 @@ def main() -> int:
     # 审核详情
     detail = client.get("/api/v1/admin/feedback/sub-hash", headers=admin).json()
     check("仅哈希提交标注不可训练", detail["trainable"] is False and detail["context_mode"] == "hash")
+
+    # 手动导入训练样本：标记式 + 偏移式/负例 + 错误行混合
+    jsonl = (
+        '{"domain":"bidding_finance","text":"合同由⟦测试公司⟧签署","label":"COMPANY","decision":"accept"}\n'
+        '{"domain":"legal","text":"原告⟦王五⟧诉被告","label":"PERSON","decision":"accept"}\n'
+        '{"domain":"bidding_finance","text":"无实体的普通句子","spans":[],"hard_negative_reason":"无实体","decision":"reject"}\n'
+        '{"domain":"bidding_finance","text":"偏移⟦坏样本","label":"COMPANY"}\n'
+    )
+    check("导入训练样本需管理员令牌",
+          client.post("/api/v1/admin/training/samples/import",
+                      files={"file": ("s.jsonl", jsonl)}).status_code == 401)
+    imp = client.post("/api/v1/admin/training/samples/import", headers=admin,
+                      files={"file": ("s.jsonl", jsonl)}).json()
+    check("导入训练样本",
+          imp.get("inserted") == 3 and imp.get("parsed") == 3 and len(imp.get("errors", [])) == 1,
+          str(imp))
+    imp2 = client.post("/api/v1/admin/training/samples/import", headers=admin,
+                       files={"file": ("s.jsonl", jsonl)}).json()
+    check("重复导入训练样本被去重",
+          imp2.get("inserted") == 0 and imp2.get("skipped_duplicate") == 3, str(imp2))
+    # 云端样本已被前面任务锁定，此时仅手动样本也能创建训练任务
+    job2 = app.create_training_job(True)
+    check("手动样本可独立创建训练任务",
+          job2["sample_count"] == 3 and job2.get("manual_count") == 3, str(job2))
+    claimed2 = client.get("/api/v1/training/jobs/next", headers=worker).json()
+    check("worker 领取到手动导入样本",
+          claimed2["job"]["job_no"] == job2["job_no"] and len(claimed2["samples"]) == 3,
+          f"job={claimed2['job']['job_no']} samples={len(claimed2['samples'])}")
 
     print(f"\n通过 {len(PASSED)} 项，失败 {len(FAILED)} 项")
     for name in FAILED:

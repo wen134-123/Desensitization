@@ -14,12 +14,14 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -54,6 +56,146 @@ def report(base_url: str, token: str, job_no: str, **fields) -> None:
         "gate_report": str(fields.get("gate_report") or "")[:2000],
     }
     request_json(f"{base_url}/api/v1/training/jobs/{job_no}/status", token, method="POST", payload=payload)
+
+
+def report_progress(base_url: str, token: str, job_no: str, progress: float, note: str) -> None:
+    """上报训练进度百分比（保留一位小数）；上报失败不影响训练主流程。"""
+    try:
+        request_json(
+            f"{base_url}/api/v1/training/jobs/{job_no}/progress",
+            token,
+            method="POST",
+            payload={"progress": max(0.0, min(100.0, round(float(progress), 1))), "note": note[:200]},
+        )
+    except Exception as exc:
+        print(f"[{job_no}] 进度上报失败：{exc}", flush=True)
+
+
+class ProgressMeter:
+    """统一维护训练进度：只上报更大的值，长耗时阶段用小步心跳持续推进，避免界面停在同一百分比。"""
+
+    def __init__(self, base_url: str, token: str, job_no: str) -> None:
+        self._base_url = base_url
+        self._token = token
+        self._job_no = job_no
+        self._lock = threading.Lock()
+        self._value = 0.0
+        self._note = ""
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def report(self, value: float, note: str | None = None) -> None:
+        with self._lock:
+            if value < self._value:
+                return
+            self._value = value
+            if note:
+                self._note = note
+            snapshot = (self._value, self._note)
+        report_progress(self._base_url, self._token, self._job_no, snapshot[0], snapshot[1])
+
+    def _pulse_loop(self, ceiling: float, step: float, interval: float) -> None:
+        while not self._stop.wait(interval):
+            with self._lock:
+                if self._value + step > ceiling:
+                    continue
+                self._value = round(self._value + step, 1)
+                snapshot = (self._value, self._note)
+            report_progress(self._base_url, self._token, self._job_no, snapshot[0], snapshot[1])
+
+    def pulse(self, ceiling: float, step: float = 0.1, interval: float = 2.0):
+        """返回上下文管理器：在其生命周期内每 interval 秒把进度推进 step，上限 ceiling。"""
+
+        class _Pulse:
+            def __enter__(inner_self):
+                meter._start_pulse(ceiling, step, interval)
+                return inner_self
+
+            def __exit__(inner_self, *exc_info):
+                meter._stop_pulse()
+                return False
+
+        meter = self
+        return _Pulse()
+
+    def _start_pulse(self, ceiling: float, step: float, interval: float) -> None:
+        self._stop_pulse()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(
+            target=self._pulse_loop, args=(ceiling, step, interval), daemon=True)
+        self._thread.start()
+
+    def _stop_pulse(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+            self._thread = None
+
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+EPOCH_RE = re.compile(r"Epoch\s+(\d+)\s*/\s*(\d+)")
+RATIO_RE = re.compile(r"(?<![\d:.])(\d{1,7})\s*/\s*(\d{1,7})(?![\d:.])")
+# 训练循环只占 1%~85%，导出/门禁/上传各留一段可见区间，避免长时间停在 99%
+TRAIN_PROGRESS_SPAN = 84.0
+
+
+def run_training_streaming(command: list[str], meter: ProgressMeter, epochs: int) -> tuple[int, str]:
+    """流式读取训练输出，把 hanlp 的批次进度换算成 1%~85% 的连续百分比上报。"""
+    env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    process = subprocess.Popen(
+        command,
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        bufsize=0,
+        env=env,
+    )
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    log_lines: list[str] = []
+    pending = ""
+    state = {"epoch": 1, "epoch_total": max(1, epochs)}
+
+    def handle(text: str, record: bool) -> None:
+        clean = ANSI_RE.sub("", text).strip()
+        if not clean:
+            return
+        if record:
+            log_lines.append(clean)
+            if len(log_lines) > 4000:
+                del log_lines[:2000]
+        matched = EPOCH_RE.search(clean)
+        if matched:
+            state["epoch"] = max(1, int(matched.group(1)))
+            state["epoch_total"] = max(state["epoch"], int(matched.group(2)))
+            return
+        matched = RATIO_RE.search(clean)
+        if not matched:
+            return
+        current, total = int(matched.group(1)), int(matched.group(2))
+        if total <= 0 or current > total:
+            return
+        epoch = state["epoch"]
+        epoch_total = state["epoch_total"]
+        fraction = (epoch - 1 + current / total) / epoch_total
+        value = 1.0 + TRAIN_PROGRESS_SPAN * fraction
+        meter.report(value, f"训练中（Epoch {epoch}/{epoch_total}，{current}/{total}）")
+
+    while True:
+        raw = os.read(process.stdout.fileno(), 4096) if process.stdout else b""
+        if not raw:
+            break
+        pending += decoder.decode(raw)
+        parts = re.split(r"[\r\n]+", pending)
+        pending = parts.pop()
+        for line in parts:
+            handle(line, True)
+        if pending:
+            handle(pending, False)
+    pending += decoder.decode(b"", final=True)
+    if pending:
+        handle(pending, True)
+    return process.wait(), "\n".join(log_lines)
 
 
 def prune_job_dirs(keep: int = 20) -> None:
@@ -102,6 +244,13 @@ def upload_artifact(base_url: str, token: str, job_no: str, candidate: Path) -> 
     return completed.stdout.strip()
 
 
+def cleanup_training_data(candidate: Path, job_no: str) -> None:
+    """训练完成后清理训练数据：样本快照、数据集导出、训练中间态全部删除，只保留可发版的模型文件。"""
+    for name in ("dataset", "hanlp"):
+        shutil.rmtree(candidate / name, ignore_errors=True)
+    (candidate / f"{job_no}.zip").unlink(missing_ok=True)
+
+
 def current_app_version() -> str:
     """读取源码里的 APP_VERSION，用于写入 model_meta.json。"""
     env_version = os.environ.get("BIDREACT_APP_VERSION", "").strip()
@@ -121,6 +270,8 @@ def run_job(base_url: str, token: str, job: dict, samples: list[dict], epochs: i
     with dataset_path.open("w", encoding="utf-8") as stream:
         for sample in samples:
             stream.write(json.dumps(sample, ensure_ascii=False, separators=(",", ":")) + "\n")
+    meter = ProgressMeter(base_url, token, job_no)
+    meter.report(0.5, f"准备训练数据（{len(samples)} 条样本）")
 
     candidate = ROOT / "models" / f"ner-candidate-{job_no}"
     command = [
@@ -133,10 +284,12 @@ def run_job(base_url: str, token: str, job: dict, samples: list[dict], epochs: i
         "--app-version", app_version,
     ]
     print(f"[{job_no}] 开始训练：{len(samples)} 条样本，输出 {candidate}", flush=True)
-    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-    log = (completed.stdout or "") + (completed.stderr or "")
+    meter.report(1.0, "开始训练，正在加载模型…")
+    # 训练尾部会导出 ONNX，批次日志停止但进程仍在跑，用心跳保证进度继续爬升
+    with meter.pulse(86.0, step=0.1, interval=2.0):
+        returncode, log = run_training_streaming(command, meter, epochs)
     print(log, flush=True)
-    if completed.returncode != 0:
+    if returncode != 0:
         shutil.rmtree(job_dir, ignore_errors=True)
         report(base_url, token, job_no, status="failed", note=log[-2000:],
                model_output=str(candidate), gate_status="skipped")
@@ -157,16 +310,26 @@ def run_job(base_url: str, token: str, job: dict, samples: list[dict], epochs: i
                model_output=str(candidate), gate_status="skipped")
         return
 
-    gate_status, gate_summary = run_gate(candidate, app_version)
+    meter.report(88.0, "候选模型已导出，执行发布门禁…")
+    with meter.pulse(95.0, step=0.2, interval=2.0):
+        gate_status, gate_summary = run_gate(candidate, app_version)
     print(f"[{job_no}] 发布门禁：{gate_status} {gate_summary[:200]}", flush=True)
+    meter.report(96.0, f"发布门禁：{gate_status}")
 
     artifact_note = ""
+    artifact_ok = False
     try:
-        artifact_note = upload_artifact(base_url, token, job_no, candidate)
+        meter.report(97.0, "上传模型产物…")
+        with meter.pulse(99.4, step=0.1, interval=2.0):
+            artifact_note = upload_artifact(base_url, token, job_no, candidate)
+        artifact_ok = True
     except Exception as exc:  # 上传失败不阻断训练结果，发版时会回退到本地路径
         artifact_note = f"模型产物上传失败：{exc}"
 
     shutil.rmtree(job_dir, ignore_errors=True)
+    if artifact_ok:
+        cleanup_training_data(candidate, job_no)
+    meter.report(99.9, "训练完成，回传结果…")
     report(
         base_url, token, job_no,
         status="completed" if gate_status == "passed" else "failed",
@@ -229,7 +392,7 @@ def main() -> None:
         if not samples:
             try:
                 report(base_url, token, str(job["job_no"]), status="failed",
-                       note="任务没有可训练样本（可能全部为仅哈希模式）", gate_status="skipped")
+                       note="任务没有可训练样本（样本池为空或样本已被删除，且无有效的仅短/完整上下文反馈）", gate_status="skipped")
             except Exception as exc:
                 print(f"上报失败：{exc}", flush=True)
             if args.once:
