@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DownloadButton } from "@/components/download-button";
+import { HeroBanner } from "@/components/hero-banner";
 import { PricingCards } from "../components/pricing-cards";
 import { ScenarioTabs } from "@/components/scenario-tabs";
 
@@ -55,6 +56,7 @@ export default function Home() {
   return (
     <>
       <section className="hero-v2" id="top">
+        <HeroBanner />
         <div className="container hero-grid-v2">
           <div className="hero-copy-v2">
             <span className="hero-eyebrow">本地脱敏工作台</span>
@@ -118,7 +120,7 @@ export default function Home() {
             <ul className="privacy-points">
               <li>识别、遮蔽、还原全部在本机完成，软件可全程断网使用。</li>
               <li>反馈上传默认关闭；开启也只传片段，永不传完整文档、映射和口令。</li>
-              <li>联网行为只有三种：每 7 天授权心跳（仅机器码 + 版本号）、手动检查更新、逐条授权后的识别反馈片段。</li>
+              <li>联网行为只有四种：每 7 天授权心跳（仅机器码 + 版本号）、启动时获取产品公告（仅版本号）、手动检查更新、逐条授权后的识别反馈片段。</li>
               <li>想验证？断网跑一遍 + 官网开源说明对照。以上承诺写入隐私政策，欢迎逐条核对。</li>
             </ul>
           </div>

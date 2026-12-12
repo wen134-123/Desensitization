@@ -6,7 +6,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { DisabledButton } from "@/components/disabled-button";
 import { checkRepurchase, createOrder, createPayment, createQrPayment, lookupOrder, type Order } from "@/lib/api";
-import { deviceOptions, durations, parsePlanKey, planKey, type DeviceType, type DurationKey } from "@/lib/plans";
+import {
+  deviceOptions,
+  durations,
+  fetchSiteConfig,
+  parsePlanKey,
+  planKey,
+  priceForPlan,
+  type DeviceType,
+  type DurationKey,
+  type SiteConfig,
+} from "@/lib/plans";
 
 export function PurchasePanel() {
   const router = useRouter();
@@ -32,17 +42,27 @@ export function PurchasePanel() {
   const [qrCode, setQrCode] = useState("");
   const [qrError, setQrError] = useState("");
   const [qrBusy, setQrBusy] = useState(false);
+  const [config, setConfig] = useState<SiteConfig | null>(null);
 
   const selectedDuration = durations.find((item) => item.key === duration) ?? durations[0];
   const selectedDevice = deviceOptions.find((item) => item.key === device) ?? deviceOptions[0];
+  const selectedPrice = priceForPlan(config, device, duration);
   const selected = {
     title: `${selectedDevice.label.replace("（更优惠）", "")} · ${selectedDuration.title}`,
-    price: selectedDuration.prices[device],
+    price: selectedPrice.price,
+    original: selectedPrice.original,
   };
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 
   useEffect(() => {
     setIsMobile(/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent));
+    let alive = true;
+    fetchSiteConfig().then((data) => {
+      if (alive) setConfig(data);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const loadQr = async (target: Order) => {
@@ -224,6 +244,7 @@ export function PurchasePanel() {
       <div className="price-grid-v2 plan-grid-4" role="radiogroup" aria-label="订阅时长">
         {durations.map((item) => {
           const checked = duration === item.key;
+          const price = priceForPlan(config, device, item.key);
           return (
             <article
               key={item.key}
@@ -240,7 +261,9 @@ export function PurchasePanel() {
               }}
             >
               <h3>{item.title}</h3>
-              <div className="amount-v2"><em>¥</em>{item.prices[device]}</div>
+              <div className="amount-v2"><em>¥</em>{price.price}</div>
+              <p className="amount-was">{price.original ? `原价 ¥${price.original}` : "\u00a0"}</p>
+              {price.discount ? <div className="price-ribbon">立减 ¥{price.discount}</div> : null}
             </article>
           );
         })}

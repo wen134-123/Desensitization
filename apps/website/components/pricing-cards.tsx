@@ -1,12 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { deviceOptions, durations, planKey, type DeviceType, type DurationKey } from "@/lib/plans";
+import { useEffect, useState } from "react";
+import {
+  deviceOptions,
+  durations,
+  fetchSiteConfig,
+  planKey,
+  priceForPlan,
+  type DeviceType,
+  type DurationKey,
+  type SiteConfig,
+} from "@/lib/plans";
 
 export function PricingCards() {
   const [device, setDevice] = useState<DeviceType>("single");
   const [duration, setDuration] = useState<DurationKey>("1m");
+  const [config, setConfig] = useState<SiteConfig | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchSiteConfig().then((data) => {
+      if (alive) setConfig(data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   return (
     <>
@@ -30,6 +50,7 @@ export function PricingCards() {
       <div className="price-grid-v2 plan-grid-4" role="radiogroup" aria-label="订阅时长">
         {durations.map((item) => {
           const checked = duration === item.key;
+          const price = priceForPlan(config, device, item.key);
           return (
             <article
               key={item.key}
@@ -46,7 +67,9 @@ export function PricingCards() {
               }}
             >
               <h3>{item.title}</h3>
-              <div className="amount-v2"><em>¥</em>{item.prices[device]}</div>
+              <div className="amount-v2"><em>¥</em>{price.price}</div>
+              <p className="amount-was">{price.original ? `原价 ¥${price.original}` : "\u00a0"}</p>
+              {price.discount ? <div className="price-ribbon">立减 ¥{price.discount}</div> : null}
             </article>
           );
         })}
