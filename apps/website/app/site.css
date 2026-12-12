@@ -835,7 +835,7 @@ mark { padding: 1px 4px; border-radius: 5px; }
 .version-item ul { margin: 8px 0 0; padding-left: 18px; color: #4a5b74; font-size: 14px; }
 
 .footer-col-qr { display: grid; gap: 10px; }
-.qr-slot { width: 108px; height: 108px; display: grid; place-items: center; border-radius: 14px; border: 1px dashed #cbd5e1; background: #fff; color: #6b7280; font-size: 12px; text-align: center; line-height: 1.5; }
+.qr-image { width: 108px; height: 108px; display: block; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; object-fit: contain; }
 .footer-filing { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
 .footer-filing a:hover { color: var(--blue-600); }
 

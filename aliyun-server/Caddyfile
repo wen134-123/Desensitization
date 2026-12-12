@@ -1,7 +1,7 @@
 {
 	# 裸 IP 访问时部分客户端不发送 SNI，指定默认证书名避免 TLS 握手失败
 	default_sni {$BIDREACT_IP:127.0.0.1}
-	# 保留 HTTP 入口，避免旧客户端硬编码的 http:// 地址被重定向
+	# 自动 HTTPS 跳转改为下方手动规则，后端接口继续保留 HTTP 入口供旧客户端使用
 	auto_https disable_redirects
 }
 
@@ -28,6 +28,24 @@
 
 {$BIDREACT_DOMAIN} {
 	import bidredact_site
+}
+
+# 备案域名统一入口：www 永久重定向到主域名
+www.{$BIDREACT_DOMAIN} {
+	redir https://{$BIDREACT_DOMAIN}{uri} permanent
+}
+
+# HTTP 仅重定向官网页面；旧客户端使用的后端接口保持原路径直通
+:80 {
+	@backend path /api/v1/* /api/activate /api/heartbeat /manifest.json /download/* /healthz /admin
+
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		redir https://{host}{uri} permanent
+	}
 }
 
 https://{$BIDREACT_IP:127.0.0.1} {

@@ -38,8 +38,8 @@ export function SiteFooter() {
         {pathname === "/" && (
           <div className="footer-col-qr">
             <b>关注</b>
-            <div className="qr-slot">公众号二维码<br />正式运营后开放</div>
-            <span style={{ color: "#6b7280", fontSize: 12 }}>更新公告与使用技巧</span>
+            <img className="qr-image" src="/wechat-official-account.jpg" alt="遂新脱敏微信公众号二维码" width="108" height="108" loading="lazy" />
+            <span style={{ color: "#6b7280", fontSize: 12 }}>扫码关注，获取更新公告与使用技巧</span>
           </div>
         )}
       </div>
@@ -83,8 +83,7 @@ export function SiteFooter() {
       <div className="container footer-bottom">
         <span>© 2026 遂新脱敏 · Mac 和 macOS 是 Apple Inc. 的商标 · Windows 是 Microsoft 的商标</span>
         <span className="footer-filing">
-          <span>备案号：待接入</span>
-          <span>ICP 备案办理中</span>
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">京ICP备2026087810号</a>
         </span>
       </div>
     </footer>
