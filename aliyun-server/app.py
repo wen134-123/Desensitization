@@ -76,10 +76,10 @@ VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
 # 高风险领域禁止上传原文与上下文，服务端强制降级为 hash 模式
 FEEDBACK_HIGH_RISK_DOMAINS = {"legal", "finance_audit", "trade_cross_border", "medical_health"}
-# 手动导入训练样本：实体位置标记符与单次导入文件大小上限（10MB）
+# 手动导入训练样本：实体位置标记符与单次导入文件大小上限（30MB）
 TRAINING_SAMPLE_MARKER_OPEN = "⟦"
 TRAINING_SAMPLE_MARKER_CLOSE = "⟧"
-TRAINING_SAMPLE_IMPORT_MAX = 10 * 1024 * 1024
+TRAINING_SAMPLE_IMPORT_MAX = 30 * 1024 * 1024
 USER_FEEDBACK_CATEGORY_LABELS = {"suggestion": "功能建议", "bug": "问题反馈", "other": "其他"}
 # 订阅制套餐：单/双设备 × 4 档时长；amount_cents 为占位测试价（单位：分）
 PLANS = {
@@ -97,10 +97,67 @@ LEGACY_PLANS = {
     "single": {"label": "单设备版（买断）", "devices": 1, "days": 0},
     "dual": {"label": "双设备版（买断）", "devices": 2, "days": 0},
 }
+# 可售套餐固定为 单/双设备 × 4 档期限，后台只允许改原价与折扣价
+SELLABLE_PLAN_KEYS = tuple(PLANS)
+
+# 官网首页轮播 Banner 与客户端公告
+SITE_MEDIA_DIR = DATA_DIR / "site-banners"
+MAX_SITE_BANNERS = 8
+SITE_BANNER_MAX_BYTES = 4 * 1024 * 1024
+SITE_BANNER_MEDIA_TYPES = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+}
+ANNOUNCEMENT_LEVELS = {"info", "warning", "important"}
 
 
-def plan_meta(plan_key: str) -> dict[str, Any]:
-    return PLANS.get(plan_key) or LEGACY_PLANS.get(plan_key) or {}
+def _detect_image_suffix(head: bytes) -> str | None:
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
+def _seed_site_plans(connection: sqlite3.Connection) -> None:
+    timestamp = now_iso()
+    for index, (key, meta) in enumerate(PLANS.items()):
+        connection.execute(
+            """INSERT INTO site_plans
+               (plan_key, label, devices, days, original_cents, price_cents, sort_order, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(plan_key) DO NOTHING""",
+            (key, meta["label"], meta["devices"], meta["days"],
+             meta["amount_cents"], meta["amount_cents"], index, timestamp),
+        )
+
+
+def plan_meta(plan_key: str, connection: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """套餐元数据以数据库为准（后台可改价），未配置时回退到内置默认值。"""
+    if plan_key in LEGACY_PLANS:
+        return LEGACY_PLANS[plan_key]
+    owned = connection is None
+    if connection is None:
+        connection = connect_db()
+    try:
+        row = connection.execute(
+            "SELECT * FROM site_plans WHERE plan_key = ?", (plan_key,)
+        ).fetchone()
+    except sqlite3.OperationalError:
+        row = None
+    finally:
+        if owned:
+            connection.close()
+    if row is not None:
+        return {
+            "label": row["label"],
+            "amount_cents": int(row["price_cents"]),
+            "original_cents": int(row["original_cents"]),
+            "devices": int(row["devices"]),
+            "days": int(row["days"]),
+        }
+    return PLANS.get(plan_key) or {}
 
 
 def plan_label(plan_key: str) -> str:
@@ -396,10 +453,12 @@ def fix_legacy_invoice_amounts(connection: sqlite3.Connection) -> None:
 def init_db() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
+    SITE_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
     connection = connect_db()
     try:
         for schema_file in ("schema.sql", "schema-auth-orders.sql", "schema-feedback-privacy.sql"):
             connection.executescript((ROOT / schema_file).read_text(encoding="utf-8"))
+        _seed_site_plans(connection)
         invoice_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(invoices)").fetchall()
         }
@@ -979,6 +1038,29 @@ class OrderRequest(BaseModel):
     force_new: bool = False
 
 
+class SitePlanPriceRequest(BaseModel):
+    key: str = Field(max_length=40)
+    original_cents: int = Field(ge=0, le=10_000_000)
+    price_cents: int = Field(ge=0, le=10_000_000)
+
+
+class SitePlansUpdateRequest(BaseModel):
+    plans: list[SitePlanPriceRequest] = Field(default_factory=list)
+
+
+class SiteBannerUpdateRequest(BaseModel):
+    title: str = Field(default="", max_length=120)
+    sort_order: int = 0
+    active: bool = True
+
+
+class AnnouncementRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    body: str = Field(default="", max_length=4000)
+    level: Literal["info", "warning", "important"] = "info"
+    active: bool = True
+
+
 class LookupRequest(BaseModel):
     email: str
     order_no: str = Field(max_length=40)
@@ -1115,6 +1197,9 @@ ADMIN_TABLES = {
     "training_jobs": "训练任务",
     "release_jobs": "发版任务",
     "user_feedback": "用户反馈",
+    "site_plans": "价格配置",
+    "site_banners": "Banner 管理",
+    "announcements": "客户端公告",
 }
 
 
@@ -1365,6 +1450,33 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .dialog textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 10px 12px; border: 1px solid #c9d7e6; border-radius: 10px; font: inherit; }
     .dialog label.check { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: #24435c; }
     .dialog label.check input { width: auto; min-width: 0; margin: 0; }
+    /* 官网配置：价格 / Banner / 客户端公告 */
+    .custom-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0 4px; }
+    .price-edit { width: 130px; min-width: 0; }
+    .price-cut { color: #b45309; font-weight: 700; }
+    .table-note { color: #64748b; font-size: 12.5px; line-height: 1.7; margin: 0 0 10px; }
+    .banner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; padding: 2px 0 14px; }
+    .banner-card { border: 1px solid #e8eef7; border-radius: 14px; overflow: hidden; background: #fff; margin: 0; }
+    .banner-card img { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; background: #f3f6fb; }
+    .banner-card figcaption { display: grid; gap: 8px; padding: 12px; }
+    .banner-card label { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: #40536f; margin: 0; }
+    .banner-card label input { min-width: 0; }
+    .banner-card label input[type="number"] { width: 80px; }
+    .banner-card label input[type="text"] { width: 100%; }
+    .banner-line { display: flex; gap: 14px; align-items: center; }
+    .banner-upload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px; border: 1px dashed #bcd3ff; border-radius: 12px; background: #f7faff; }
+    .banner-upload input[type="file"] { min-width: 0; max-width: 260px; background: #fff; }
+    .banner-upload input[type="text"] { min-width: 0; width: 200px; }
+    .announce-list { display: grid; gap: 10px; padding: 2px 0 10px; }
+    .announce-item { border: 1px solid #e8eef7; border-radius: 12px; padding: 12px 14px; background: #fff; }
+    .announce-item header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .announce-item header b { font-size: 14px; }
+    .announce-item p { margin: 8px 0 0; color: #4a5b74; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .announce-meta { color: #94a3b8; font-size: 12px; }
+    .chip.info { background: #eef4ff; color: #1664ff; }
+    .chip.warning { background: #fef4e6; color: #b45309; }
+    .chip.important { background: #fdecec; color: #b91c1c; }
+    .dialog select { display: block; width: 100%; margin-top: 6px; padding: 9px 12px; border: 1px solid #c9d7e6; border-radius: 10px; background: #fff; font: inherit; }
   </style>
 </head>
 <body>
@@ -1380,11 +1492,12 @@ ADMIN_UI_HTML = r"""<!doctype html>
     const TABLES = __TABLES_JSON__;
     const COLUMN_LABELS = __COLUMN_LABELS_JSON__;
     const GROUPS = [
-      { key: "site", label: "官网业务", tables: ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests"] },
+      { key: "site", label: "官网业务", tables: ["site_plans", "site_banners", "announcements", "orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests"] },
       { key: "users", label: "用户与反馈", tables: ["users", "user_feedback"] },
       { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "training_samples", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
     ];
+    const CUSTOM_TABLES = ["site_plans", "site_banners", "announcements"];
     let activeTable = "users";
     let activeGroup = "users";
     let searchTerm = "";
@@ -1590,7 +1703,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <div id="flywheelHint" class="fw-hint" hidden></div>
           <div class="toolbar">
             <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
-            <button onclick="currentPage=0;refresh()">搜索</button>
+            <button id="searchBtn" onclick="currentPage=0;refresh()">搜索</button>
             <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
             <button id="trainingBtn" onclick="startTraining()" ${activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs" ? "" : "hidden"}>开始训练（已审核样本）</button>
             <button id="bulkDeleteSamplesBtn" class="secondary" onclick="deleteSelectedSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>批量删除选中</button>
@@ -1603,7 +1716,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           </div>
           <div id="sampleDropZone" class="drop-zone" hidden>
             <strong>拖拽导入训练样本</strong>
-            <span>把 .jsonl 文件拖到这里（可一次拖入多个），或 <button type="button" class="link-btn" onclick="document.getElementById('sampleFile').click()">点击选择文件</button>（单次 ≤ 10MB）</span>
+            <span>把 .jsonl 文件拖到这里（可一次拖入多个），或 <button type="button" class="link-btn" onclick="document.getElementById('sampleFile').click()">点击选择文件</button>（单次 ≤ 30MB）</span>
           </div>
           <div id="result" class="card"></div>
           <div id="pager" class="pager"></div>
@@ -1615,6 +1728,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function setActiveTab() {
       document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item.dataset.key === activeTable));
+      const custom = isCustomTable(activeTable);
+      const searchInput = document.getElementById("search");
+      if (searchInput) searchInput.hidden = custom;
+      const searchBtn = document.getElementById("searchBtn");
+      if (searchBtn) searchBtn.hidden = custom;
       const exportBtn = document.getElementById("exportBtn");
       if (exportBtn) exportBtn.hidden = activeTable !== "invoices";
       const trainingBtn = document.getElementById("trainingBtn");
@@ -2158,8 +2276,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!list.length) return;
       const totals = { files: 0, parsed: 0, inserted: 0, restored: 0, skipped: 0, errors: [] };
       for (const file of list) {
-        if (file.size > 10 * 1024 * 1024) {
-          totals.errors.push(`${file.name}：超过 10MB，已跳过`);
+        if (file.size > 30 * 1024 * 1024) {
+          totals.errors.push(`${file.name}：超过 30MB，已跳过`);
           continue;
         }
         const form = new FormData();
@@ -2661,7 +2779,315 @@ ADMIN_UI_HTML = r"""<!doctype html>
       refresh();
     }
 
+    function isCustomTable(table) {
+      return CUSTOM_TABLES.indexOf(table) >= 0;
+    }
+
+    function formatAdminDate(value) {
+      if (!value) return "";
+      const text = String(value);
+      const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? text.replace(" ", "T") + "Z" : text;
+      const date = new Date(normalized);
+      if (Number.isNaN(date.getTime())) return text;
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function centsToYuan(cents) {
+      return (Number(cents || 0) / 100).toFixed(2);
+    }
+
+    async function refreshCustom() {
+      const result = document.getElementById("result");
+      const countEl = document.getElementById("count");
+      try {
+        if (activeTable === "site_plans") await renderPlanConfig(result, countEl);
+        else if (activeTable === "site_banners") await renderBannerConfig(result, countEl);
+        else await renderAnnouncementConfig(result, countEl);
+      } catch (error) {
+        if (error.message === "unauthorized") { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        result.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function renderPlanConfig(result, countEl) {
+      const data = await api("/api/v1/admin/site/plans");
+      const plans = data.plans || [];
+      countEl.textContent = `共 ${plans.length} 个套餐`;
+      result.innerHTML = `<div style="padding:0 12px 16px">
+        <p class="table-note">可修改每个套餐的原价与折扣价，实际收款与官网展示均以「折扣价」为准；设备数量与期限固定，调整价格后官网约 1 分钟内生效。</p>
+        <table>
+          <thead><tr><th>套餐</th><th>设备数</th><th>期限</th><th>原价（元）</th><th>折扣价（元 · 实际收款）</th><th>立减（元）</th></tr></thead>
+          <tbody>${plans.map((plan) => `<tr>
+            <td>${escapeHtml(plan.label)}</td>
+            <td>${plan.devices}</td>
+            <td>${plan.days} 天</td>
+            <td><input class="price-input price-edit" data-key="${plan.key}" data-field="original" type="number" min="0" step="0.01" value="${centsToYuan(plan.original_cents)}"></td>
+            <td><input class="price-input price-edit" data-key="${plan.key}" data-field="price" type="number" min="0" step="0.01" value="${centsToYuan(plan.price_cents)}"></td>
+            <td class="price-cut plan-cut" data-key="${plan.key}">¥${centsToYuan(Math.max(0, plan.original_cents - plan.price_cents))}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+        <div class="custom-actions"><button type="button" onclick="savePlans()">保存价格</button></div>
+      </div>`;
+      result.querySelectorAll(".price-input").forEach((input) => {
+        input.addEventListener("input", () => updatePlanCut(input.dataset.key));
+      });
+    }
+
+    function updatePlanCut(key) {
+      const original = document.querySelector(`.price-input[data-key="${key}"][data-field="original"]`);
+      const price = document.querySelector(`.price-input[data-key="${key}"][data-field="price"]`);
+      const cell = document.querySelector(`.plan-cut[data-key="${key}"]`);
+      if (!original || !price || !cell) return;
+      const diff = Number(original.value || 0) - Number(price.value || 0);
+      cell.textContent = `¥${Math.max(0, diff).toFixed(2)}`;
+    }
+
+    async function savePlans() {
+      const items = [];
+      document.querySelectorAll(".price-input[data-field='original']").forEach((input) => {
+        const key = input.dataset.key;
+        const priceInput = document.querySelector(`.price-input[data-key="${key}"][data-field="price"]`);
+        items.push({
+          key,
+          original_cents: Math.round(Number(input.value || 0) * 100),
+          price_cents: Math.round(Number(priceInput ? priceInput.value : 0) * 100),
+        });
+      });
+      if (!items.length) return;
+      if (items.some((item) => item.price_cents > item.original_cents)) {
+        alert("折扣价不能高于原价");
+        return;
+      }
+      const response = await fetch("/api/v1/admin/site/plans", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({ plans: items })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(payload.detail || payload.error || "保存失败"); return; }
+      alert("价格已保存，官网约 1 分钟内生效");
+      refresh();
+    }
+
+    async function renderBannerConfig(result, countEl) {
+      const data = await api("/api/v1/admin/site/banners");
+      const banners = data.banners || [];
+      const limit = data.limit || 8;
+      countEl.textContent = `共 ${banners.length} / ${limit} 张`;
+      result.innerHTML = `<div style="padding:0 12px 16px">
+        <p class="table-note">官网首页按「排序」从小到大轮播，仅启用的 Banner 会展示；建议 1920×860 的 JPG / PNG / WebP，单张 ≤ 4MB，最多 ${limit} 张。移动端沿用纯文字首屏，不展示 Banner。</p>
+        <div class="banner-grid">${banners.map((banner) => `<figure class="banner-card">
+          <img src="${banner.url}" alt="">
+          <figcaption>
+            <label>标题<input class="banner-title" data-id="${banner.id}" type="text" maxlength="120" value="${escapeHtml(banner.title || "")}"></label>
+            <div class="banner-line">
+              <label>排序<input class="banner-sort" data-id="${banner.id}" type="number" value="${banner.sort_order}"></label>
+              <label><input class="banner-active" data-id="${banner.id}" type="checkbox" ${banner.active ? "checked" : ""}> 启用</label>
+            </div>
+            <div class="custom-actions">
+              <button type="button" onclick="saveBanner(${banner.id})">保存</button>
+              <button type="button" class="secondary" onclick="deleteBanner(${banner.id})">删除</button>
+            </div>
+          </figcaption>
+        </figure>`).join("") || '<p class="muted">还没有 Banner，先上传一张吧。</p>'}</div>
+        <div class="banner-upload">
+          <input type="file" id="bannerFile" accept="image/jpeg,image/png,image/webp">
+          <input type="text" id="bannerNewTitle" placeholder="标题（可选）" maxlength="120">
+          <button type="button" onclick="uploadBanner()" ${banners.length >= limit ? "disabled" : ""}>上传 Banner</button>
+          <span class="muted" id="bannerUploadMsg">${banners.length >= limit ? "已达上限，请先删除旧图" : ""}</span>
+        </div>
+      </div>`;
+    }
+
+    async function uploadBanner() {
+      const fileInput = document.getElementById("bannerFile");
+      const titleInput = document.getElementById("bannerNewTitle");
+      const msg = document.getElementById("bannerUploadMsg");
+      if (!fileInput || !fileInput.files || !fileInput.files.length) {
+        if (msg) msg.textContent = "请先选择图片文件";
+        return;
+      }
+      const form = new FormData();
+      form.append("file", fileInput.files[0]);
+      form.append("title", titleInput ? titleInput.value.trim() : "");
+      if (msg) msg.textContent = "上传中…";
+      const response = await fetch("/api/v1/admin/site/banners", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` },
+        body: form
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { if (msg) msg.textContent = payload.detail || payload.error || "上传失败"; return; }
+      refresh();
+    }
+
+    async function saveBanner(id) {
+      const title = document.querySelector(`.banner-title[data-id="${id}"]`);
+      const sort = document.querySelector(`.banner-sort[data-id="${id}"]`);
+      const active = document.querySelector(`.banner-active[data-id="${id}"]`);
+      const response = await fetch(`/api/v1/admin/site/banners/${id}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({
+          title: title ? title.value.trim() : "",
+          sort_order: sort ? Number(sort.value || 0) : 0,
+          active: active ? active.checked : true
+        })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(payload.detail || payload.error || "保存失败"); return; }
+      refresh();
+    }
+
+    async function deleteBanner(id) {
+      if (!(await confirmDialog({
+        title: "删除 Banner",
+        eyebrow: "官网业务 · Banner 管理",
+        message: "删除后该图片不可恢复，官网将不再展示。确认删除？",
+        confirmText: "删除",
+        danger: true
+      }))) return;
+      const response = await fetch(`/api/v1/admin/site/banners/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        alert(payload.detail || payload.error || "删除失败");
+        return;
+      }
+      refresh();
+    }
+
+    let announcementCache = {};
+
+    async function renderAnnouncementConfig(result, countEl) {
+      const data = await api("/api/v1/admin/announcements");
+      const items = data.announcements || [];
+      announcementCache = {};
+      items.forEach((item) => { announcementCache[item.id] = item; });
+      const levelLabels = { info: "普通", warning: "提醒", important: "重要" };
+      countEl.textContent = `共 ${items.length} 条`;
+      result.innerHTML = `<div style="padding:0 12px 16px">
+        <p class="table-note">客户端启动并联网时会拉取启用中的最新一条公告，显示在界面顶部横幅；用户关闭后不再重复展示同一条公告，离线时自动忽略。</p>
+        <div class="custom-actions"><button type="button" onclick="openAnnouncementDialog(0)">新建公告</button></div>
+        <div class="announce-list">${items.map((item) => `<article class="announce-item">
+          <header>
+            <span class="chip ${escapeHtml(item.level || "info")}">${levelLabels[item.level] || item.level}</span>
+            <b>${escapeHtml(item.title)}</b>
+            <span class="announce-meta">${item.active ? "已启用" : "已停用"} · ${formatAdminDate(item.updated_at || item.created_at)}</span>
+          </header>
+          <p>${escapeHtml(item.body || "（无正文）")}</p>
+          <div class="custom-actions">
+            <button type="button" onclick="openAnnouncementDialog(${item.id})">编辑</button>
+            <button type="button" class="secondary" onclick="deleteAnnouncement(${item.id})">删除</button>
+          </div>
+        </article>`).join("") || '<p class="muted">还没有公告，点击「新建公告」发布第一条。</p>'}</div>
+      </div>`;
+    }
+
+    function openAnnouncementDialog(id) {
+      const item = announcementCache[id] || { title: "", body: "", level: "info", active: true };
+      document.body.insertAdjacentHTML("beforeend", `
+        <div class="overlay" id="announcementOverlay">
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="announcementDialogTitle" style="width:min(640px,100%)">
+            <button class="modal-close" type="button" onclick="closeAnnouncementDialog()" aria-label="关闭">×</button>
+            <h3 id="announcementDialogTitle">${id ? "编辑公告" : "新建公告"}</h3>
+            <div class="dialog-body">
+              <label>标题<input id="announceTitleInput" maxlength="120" value="${escapeHtml(item.title || "")}"></label>
+              <label>正文<textarea id="announceBodyInput" rows="6" maxlength="4000">${escapeHtml(item.body || "")}</textarea></label>
+              <label>级别
+                <select id="announceLevelInput">
+                  <option value="info" ${item.level === "info" ? "selected" : ""}>普通</option>
+                  <option value="warning" ${item.level === "warning" ? "selected" : ""}>提醒</option>
+                  <option value="important" ${item.level === "important" ? "selected" : ""}>重要</option>
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" id="announceActiveInput" ${item.active === false ? "" : "checked"}> 立即启用</label>
+              <p class="error" id="announceError" hidden></p>
+            </div>
+            <div class="actions">
+              <button class="secondary" type="button" onclick="closeAnnouncementDialog()">取消</button>
+              <button type="button" onclick="submitAnnouncement(${id || 0})">保存</button>
+            </div>
+          </div>
+        </div>`);
+    }
+
+    function closeAnnouncementDialog() {
+      const overlay = document.getElementById("announcementOverlay");
+      if (overlay) overlay.remove();
+    }
+
+    async function submitAnnouncement(id) {
+      const title = document.getElementById("announceTitleInput").value.trim();
+      const body = document.getElementById("announceBodyInput").value;
+      const level = document.getElementById("announceLevelInput").value;
+      const active = document.getElementById("announceActiveInput").checked;
+      const errorBox = document.getElementById("announceError");
+      if (!title) {
+        errorBox.textContent = "公告标题不能为空";
+        errorBox.hidden = false;
+        return;
+      }
+      const url = id ? `/api/v1/admin/announcements/${id}` : "/api/v1/admin/announcements";
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({ title, body, level, active })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        errorBox.textContent = payload.detail || payload.error || "保存失败";
+        errorBox.hidden = false;
+        return;
+      }
+      closeAnnouncementDialog();
+      refresh();
+    }
+
+    async function deleteAnnouncement(id) {
+      if (!(await confirmDialog({
+        title: "删除公告",
+        eyebrow: "官网业务 · 客户端公告",
+        message: "删除后客户端将不再展示该公告，且不可恢复。确认删除？",
+        confirmText: "删除",
+        danger: true
+      }))) return;
+      const response = await fetch(`/api/v1/admin/announcements/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        alert(payload.detail || payload.error || "删除失败");
+        return;
+      }
+      refresh();
+    }
+
     async function refresh() {
+      if (isCustomTable(activeTable)) {
+        document.getElementById("pager").innerHTML = "";
+        await refreshCustom();
+        return;
+      }
       searchTerm = document.getElementById("search").value.trim();
       try {
         const params = new URLSearchParams({
@@ -3255,7 +3681,7 @@ async def import_training_samples(
     """后台手动导入训练样本（JSONL）；导入即视为已确认，直接进入训练池。"""
     raw = await file.read()
     if len(raw) > TRAINING_SAMPLE_IMPORT_MAX:
-        raise HTTPException(status_code=413, detail="文件过大，单次导入不超过 10MB")
+        raise HTTPException(status_code=413, detail="文件过大，单次导入不超过 30MB")
     try:
         content = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -4375,6 +4801,287 @@ def admin_db_rows(
     return {"table": table, "columns": columns, "rows": records, "total": total}
 
 
+def _public_site_plan(row: sqlite3.Row) -> dict[str, Any]:
+    devices = int(row["devices"])
+    return {
+        "key": row["plan_key"],
+        "label": row["label"],
+        "device": "dual" if devices > 1 else "single",
+        "devices": devices,
+        "days": int(row["days"]),
+        "original_cents": int(row["original_cents"]),
+        "price_cents": int(row["price_cents"]),
+        "sort_order": int(row["sort_order"]),
+    }
+
+
+def _banner_public(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "title": row["title"] or "",
+        "url": f"/api/v1/site/banners/{int(row['id'])}/image?v={str(row['filename'])[:12]}",
+        "sort_order": int(row["sort_order"]),
+        "active": bool(row["active"]),
+        "created_at": row["created_at"],
+    }
+
+
+@app.get("/api/v1/site/config")
+def site_config() -> JSONResponse:
+    """官网运行时的价格与首页 Banner 配置（公开只读）。"""
+    connection = connect_db()
+    try:
+        plan_rows = connection.execute(
+            "SELECT * FROM site_plans ORDER BY sort_order, plan_key"
+        ).fetchall()
+        banner_rows = connection.execute(
+            "SELECT * FROM site_banners WHERE active = 1 ORDER BY sort_order, id"
+        ).fetchall()
+    finally:
+        connection.close()
+    plans = [_public_site_plan(row) for row in plan_rows if row["plan_key"] in SELLABLE_PLAN_KEYS]
+    banners = [_banner_public(row) for row in banner_rows]
+    return JSONResponse(
+        {"plans": plans, "banners": banners},
+        headers={"Cache-Control": "public, max-age=60"},
+    )
+
+
+@app.get("/api/v1/site/banners/{banner_id}/image")
+def site_banner_image(banner_id: int) -> FileResponse:
+    connection = connect_db()
+    try:
+        row = connection.execute(
+            "SELECT filename FROM site_banners WHERE id = ?", (banner_id,)
+        ).fetchone()
+    finally:
+        connection.close()
+    if row is None:
+        raise HTTPException(status_code=404, detail="banner not found")
+    path = (SITE_MEDIA_DIR / str(row["filename"])).resolve()
+    if SITE_MEDIA_DIR not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="banner not found")
+    media_type = SITE_BANNER_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/v1/announcements")
+def public_announcements() -> JSONResponse:
+    """客户端启动时拉取的公告，只返回启用中的最新 5 条。"""
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT id, title, body, level, created_at FROM announcements "
+            "WHERE active = 1 ORDER BY id DESC LIMIT 5"
+        ).fetchall()
+    finally:
+        connection.close()
+    return JSONResponse(
+        {"announcements": [dict(row) for row in rows]},
+        headers={"Cache-Control": "public, max-age=60"},
+    )
+
+
+@app.get("/api/v1/admin/site/plans")
+def admin_site_plans(_: None = Depends(require_admin_token)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM site_plans ORDER BY sort_order, plan_key"
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"plans": [_public_site_plan(row) for row in rows if row["plan_key"] in SELLABLE_PLAN_KEYS]}
+
+
+@app.post("/api/v1/admin/site/plans")
+def update_site_plans(
+    payload: SitePlansUpdateRequest, _: None = Depends(require_admin_token)
+) -> dict[str, Any]:
+    if not payload.plans:
+        raise HTTPException(status_code=400, detail="没有需要保存的套餐")
+    for item in payload.plans:
+        if item.key not in SELLABLE_PLAN_KEYS:
+            raise HTTPException(status_code=400, detail=f"无效的套餐：{item.key}")
+        if item.price_cents > item.original_cents:
+            raise HTTPException(status_code=400, detail="折扣价不能高于原价")
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        with connection:
+            for item in payload.plans:
+                connection.execute(
+                    "UPDATE site_plans SET original_cents = ?, price_cents = ?, updated_at = ? WHERE plan_key = ?",
+                    (item.original_cents, item.price_cents, timestamp, item.key),
+                )
+    finally:
+        connection.close()
+    return {"ok": True, "updated": len(payload.plans)}
+
+
+@app.get("/api/v1/admin/site/banners")
+def admin_site_banners(_: None = Depends(require_admin_token)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM site_banners ORDER BY sort_order, id"
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"banners": [_banner_public(row) for row in rows], "limit": MAX_SITE_BANNERS}
+
+
+@app.post("/api/v1/admin/site/banners")
+async def upload_site_banner(
+    file: UploadFile = File(...),
+    title: str = Form(default=""),
+    sort_order: int = Form(default=0),
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    data = await file.read(SITE_BANNER_MAX_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="图片文件为空")
+    if len(data) > SITE_BANNER_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="单张 Banner 不能超过 4MB")
+    suffix = _detect_image_suffix(data[:16])
+    if suffix is None:
+        raise HTTPException(status_code=400, detail="仅支持 JPG / PNG / WebP 图片")
+    connection = connect_db()
+    try:
+        total = connection.execute("SELECT COUNT(*) FROM site_banners").fetchone()[0]
+        if total >= MAX_SITE_BANNERS:
+            raise HTTPException(status_code=400, detail=f"最多只能上传 {MAX_SITE_BANNERS} 张 Banner")
+        next_sort = connection.execute(
+            "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM site_banners"
+        ).fetchone()[0]
+        filename = f"{uuid.uuid4().hex}{suffix}"
+        target = SITE_MEDIA_DIR / filename
+        target.write_bytes(data)
+        try:
+            with connection:
+                cursor = connection.execute(
+                    "INSERT INTO site_banners (title, filename, sort_order, active, created_at) "
+                    "VALUES (?, ?, ?, 1, ?)",
+                    (compact(title, 120), filename, sort_order if sort_order > 0 else next_sort, now_iso()),
+                )
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+        row = connection.execute(
+            "SELECT * FROM site_banners WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+    finally:
+        connection.close()
+    return {"banner": _banner_public(row)}
+
+
+@app.post("/api/v1/admin/site/banners/{banner_id}")
+def update_site_banner(
+    banner_id: int, payload: SiteBannerUpdateRequest, _: None = Depends(require_admin_token)
+) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "UPDATE site_banners SET title = ?, sort_order = ?, active = ? WHERE id = ?",
+                (compact(payload.title, 120), payload.sort_order, 1 if payload.active else 0, banner_id),
+            )
+    finally:
+        connection.close()
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Banner 不存在")
+    return {"ok": True}
+
+
+@app.delete("/api/v1/admin/site/banners/{banner_id}")
+def delete_site_banner(banner_id: int, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        row = connection.execute(
+            "SELECT filename FROM site_banners WHERE id = ?", (banner_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Banner 不存在")
+        with connection:
+            connection.execute("DELETE FROM site_banners WHERE id = ?", (banner_id,))
+    finally:
+        connection.close()
+    path = (SITE_MEDIA_DIR / str(row["filename"])).resolve()
+    if SITE_MEDIA_DIR in path.parents:
+        path.unlink(missing_ok=True)
+    return {"ok": True}
+
+
+@app.get("/api/v1/admin/announcements")
+def admin_announcements(_: None = Depends(require_admin_token)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM announcements ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"announcements": [dict(row) for row in rows]}
+
+
+@app.post("/api/v1/admin/announcements")
+def create_announcement(
+    payload: AnnouncementRequest, _: None = Depends(require_admin_token)
+) -> dict[str, Any]:
+    title = compact(payload.title, 120)
+    if not title:
+        raise HTTPException(status_code=400, detail="公告标题不能为空")
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "INSERT INTO announcements (title, body, level, active, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (title, compact(payload.body, 4000), payload.level, 1 if payload.active else 0, timestamp, timestamp),
+            )
+        row = connection.execute(
+            "SELECT * FROM announcements WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+    finally:
+        connection.close()
+    return {"announcement": dict(row)}
+
+
+@app.post("/api/v1/admin/announcements/{announcement_id}")
+def update_announcement(
+    announcement_id: int, payload: AnnouncementRequest, _: None = Depends(require_admin_token)
+) -> dict[str, Any]:
+    title = compact(payload.title, 120)
+    if not title:
+        raise HTTPException(status_code=400, detail="公告标题不能为空")
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "UPDATE announcements SET title = ?, body = ?, level = ?, active = ?, updated_at = ? WHERE id = ?",
+                (title, compact(payload.body, 4000), payload.level, 1 if payload.active else 0, now_iso(), announcement_id),
+            )
+    finally:
+        connection.close()
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="公告不存在")
+    return {"ok": True}
+
+
+@app.delete("/api/v1/admin/announcements/{announcement_id}")
+def delete_announcement(announcement_id: int, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.execute("DELETE FROM announcements WHERE id = ?", (announcement_id,))
+    finally:
+        connection.close()
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="公告不存在")
+    return {"ok": True}
+
+
 @app.get("/manifest.json")
 def manifest(request: Request) -> JSONResponse:
     path = RELEASE_DIR / "manifest.json"
@@ -4582,10 +5289,12 @@ async def create_order(payload: OrderRequest, authorization: str = Header(defaul
     email = normalize_email(session["email"] if session else payload.email)
     if not is_valid_email(email):
         raise HTTPException(status_code=400, detail="请填写用于接收订单信息的邮箱")
-    if payload.plan not in PLANS:
+    if payload.plan not in SELLABLE_PLAN_KEYS:
         raise HTTPException(status_code=400, detail="无效的产品版本")
     if payload.agree is not True:
         raise HTTPException(status_code=400, detail="请阅读并同意用户协议与隐私政策")
+    plan = plan_meta(payload.plan)
+    amount_cents = int(plan.get("amount_cents", 0))
     timestamp = now_iso()
     order_id = str(uuid.uuid4())
     order_no = f"BR-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
@@ -4596,7 +5305,7 @@ async def create_order(payload: OrderRequest, authorization: str = Header(defaul
             """SELECT * FROM orders
                WHERE email = ? AND plan = ? AND status = 'pending' AND amount_cents = ? AND created_at >= ?
                ORDER BY created_at DESC LIMIT 1""",
-            (email, payload.plan, PLANS[payload.plan]["amount_cents"],
+            (email, payload.plan, amount_cents,
              (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat().replace("+00:00", "Z")),
         ).fetchone()
         if pending is not None and not payload.force_new:
@@ -4609,7 +5318,7 @@ async def create_order(payload: OrderRequest, authorization: str = Header(defaul
                    (id, order_no, email, user_id, plan, amount_cents, currency, status, note, created_at, updated_at, linked_at)
                    VALUES (?, ?, ?, ?, ?, ?, 'CNY', 'pending', ?, ?, ?, ?)""",
                 (order_id, order_no, email, existing_user["id"] if existing_user else None, payload.plan,
-                 PLANS[payload.plan]["amount_cents"], compact(payload.note, 500) or None, timestamp, timestamp,
+                 amount_cents, compact(payload.note, 500) or None, timestamp, timestamp,
                  timestamp if existing_user else None),
             )
             connection.execute(

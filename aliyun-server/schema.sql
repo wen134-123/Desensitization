@@ -112,3 +112,40 @@ CREATE TABLE IF NOT EXISTS training_samples (
 CREATE INDEX IF NOT EXISTS idx_training_samples_job ON training_samples(training_job_no);
 CREATE INDEX IF NOT EXISTS idx_training_samples_domain ON training_samples(domain);
 CREATE INDEX IF NOT EXISTS idx_training_samples_decision ON training_samples(decision);
+
+-- 官网可配置套餐：原价/折扣价由后台维护，实际收款按 price_cents
+CREATE TABLE IF NOT EXISTS site_plans (
+  plan_key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  devices INTEGER NOT NULL DEFAULT 1,
+  days INTEGER NOT NULL DEFAULT 30,
+  original_cents INTEGER NOT NULL DEFAULT 0,
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT
+);
+
+-- 官网首页轮播 Banner：最多 8 张，图片存放在 data 目录
+CREATE TABLE IF NOT EXISTS site_banners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL DEFAULT '',
+  filename TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_banners_active ON site_banners(active, sort_order);
+
+-- 客户端公告：顶部横幅展示，支持启用/停用
+CREATE TABLE IF NOT EXISTS announcements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  level TEXT NOT NULL DEFAULT 'info',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(active, id);
