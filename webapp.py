@@ -43,7 +43,7 @@ import licensing
 import ner_filters
 import redactor
 
-APP_VERSION = "1.0.24"
+APP_VERSION = "1.0.20"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
