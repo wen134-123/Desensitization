@@ -27,7 +27,9 @@ license_server/keys/private_key.pem
 datasets/ner/raw_feedback/**/*.jsonl
 
 # 候选模型训练产物：含真实实体且体积大（onnx/pt），不入库
-models/ner-candidate/
+models/ner-candidate*/
+models/ner-backup-*/
+models/_artifacts/
 
 # IDE 生成的临时分享包
 .trae-html-share-packages/
