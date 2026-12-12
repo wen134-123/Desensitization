@@ -30,7 +30,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -43,7 +43,7 @@ import licensing
 import ner_filters
 import redactor
 
-APP_VERSION = "1.0.20"
+APP_VERSION = "1.0.24"
 FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = (BASE_DIR / "desktop-ui") if FROZEN else (BASE_DIR / "apps" / "desktop-ui")
@@ -966,6 +966,63 @@ async def app_update_check():
         "published_at": str(manifest.get("published_at") or ""),
         "download_url": download_url,
     }
+
+
+# ---------------------------------------------------------------------
+# 客户端公告（顶部横幅，仅发送版本号与操作系统类型）
+# ---------------------------------------------------------------------
+ANNOUNCEMENT_LEVELS = {"info", "warning", "important"}
+_ANNOUNCEMENT_CACHE: dict = {"at": 0.0, "items": []}
+_ANNOUNCEMENT_CACHE_TTL = 600
+
+
+def _announcement_url(config: dict) -> str:
+    explicit = str(config.get("announcement_url") or os.environ.get("REDACT_ANNOUNCEMENT_URL") or "").strip()
+    if explicit:
+        return explicit
+    manifest = str(config.get("manifest_url") or os.environ.get("REDACT_UPDATE_MANIFEST_URL") or "").strip()
+    parsed = urlsplit(manifest)
+    if not parsed.scheme or not parsed.netloc:
+        return ""
+    return f"{parsed.scheme}://{parsed.netloc}/api/v1/announcements"
+
+
+@app.get("/api/app/announcements")
+async def app_announcements():
+    config, _ = _update_config()
+    url = _announcement_url(config)
+    if not url or not _secure_endpoint(url):
+        return {"configured": False, "announcements": []}
+    now = time.time()
+    if now - float(_ANNOUNCEMENT_CACHE.get("at") or 0) < _ANNOUNCEMENT_CACHE_TTL:
+        return {"configured": True, "announcements": _ANNOUNCEMENT_CACHE["items"]}
+    separator = "&" if "?" in url else "?"
+    endpoint = f"{url}{separator}app_version={quote(APP_VERSION)}&platform={quote(platform.system().lower())}"
+    timeout = max(3, min(10, int(config.get("timeout_seconds") or 8)))
+    try:
+        request = urllib.request.Request(endpoint, headers={"User-Agent": f"BidRedact/{APP_VERSION}"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read(256 * 1024).decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        return {"configured": True, "announcements": [], "error": "unavailable"}
+    items = []
+    for item in (payload.get("announcements") or [])[:5]:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()[:120]
+        if not title:
+            continue
+        level = str(item.get("level") or "info").lower()
+        items.append({
+            "id": str(item.get("id") or ""),
+            "title": title,
+            "body": str(item.get("body") or "")[:4000],
+            "level": level if level in ANNOUNCEMENT_LEVELS else "info",
+            "created_at": str(item.get("created_at") or ""),
+        })
+    _ANNOUNCEMENT_CACHE["at"] = now
+    _ANNOUNCEMENT_CACHE["items"] = items
+    return {"configured": True, "announcements": items}
 
 
 # ---------------------------------------------------------------------

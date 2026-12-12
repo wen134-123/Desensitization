@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>标书脱敏工作台 · 本地离线</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=brand-20261212">
-  <link rel="stylesheet" href="style.css?v=1.0.20">
+  <link rel="stylesheet" href="style.css?v=1.0.24-strengthlink">
 </head>
 <body data-view="work">
   <div id="licenseOverlay" class="license-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
@@ -71,6 +71,15 @@
 
     <div class="workspace">
 
+      <div id="announcementBar" class="announce-bar hidden" role="status" aria-live="polite">
+        <span class="announce-tag">公告</span>
+        <div class="announce-main">
+          <b id="announcementTitle"></b>
+          <span id="announcementText"></span>
+        </div>
+        <button id="announcementClose" class="announce-close" type="button" aria-label="关闭公告">×</button>
+      </div>
+
       <ol class="steps">
         <li><button id="stepBtn1" class="step-btn active" type="button"><b>1</b><span>上传标书</span></button></li>
         <li><button id="stepBtn2" class="step-btn" type="button" disabled><b>2</b><span>复核识别结果</span></button></li>
@@ -97,17 +106,19 @@
         </div>
 
         <div class="options-grid">
-          <fieldset class="option-box">
-            <legend>替换方式</legend>
+          <fieldset class="option-box" id="modeBox">
+            <legend>假名替换的样式</legend>
+            <p class="hint mode-note">只影响下方选择「假名替换」的类别；选星号/涂色/删除的类别不受影响。</p>
             <label class="radio-card">
               <input type="radio" name="mode" value="placeholder" checked>
-              <span><b>占位符</b><small>【公司A】【电话A】…… 清晰可读、稳定可逆（推荐）</small></span>
+              <span><b>占位符</b><small>【公司A】【电话A】——一眼看出被打码，便于核对，格式会被打断</small></span>
             </label>
             <label class="radio-card">
               <input type="radio" name="mode" value="realistic">
-              <span><b>拟真伪装</b><small>生成格式一致的虚构电话、证件、公司名，同样可逆</small></span>
+              <span><b>拟真伪装</b><small>启元建设工程有限公司、19900001234——写成同格式的假信息，文档更自然</small></span>
             </label>
-            <p id="modeHint" class="hint">仅对“假名替换”生效；选择星号遮盖、涂色遮罩或严格删除的类别会忽略此设置，且不可还原。</p>
+            <p id="modeExample" class="mode-example"></p>
+            <p id="modeEffect" class="hint"></p>
           </fieldset>
 
           <fieldset class="option-box">
@@ -132,7 +143,7 @@
             <div class="strategy-head-controls">
               <label class="strategy-strength" aria-label="遮蔽强度档位">
                 <span>遮蔽强度</span>
-                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>严格合规档</b>：全部类别完全遮蔽（****），不保留任何原文字符，适合对外提交/监管报送。<b>平衡档（默认）</b>：按类别保留少量可对账字符（如身份证保前6后4、手机保前3后4），兼顾安全与可读。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2），适合内部对账/底稿整理。切换档位后重新导出生效，命中与映射不变。</span></span>
+                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>平衡档（默认）</b>：按类别保留少量可对账字符（身份证保前6后4、手机保前3后4、银行卡保前4后4、信用代码保前2），其余打星号。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2、信用代码保前4），适合内部对账/底稿整理。<b>严格合规档</b>：遮蔽规则与平衡档相同，但会把所有设为「不需脱敏」的类别强制改为星号遮盖兜底，适合对外提交/监管报送。注意：严格档不会把手机、身份证变成全星号，仍保留前几位后几位。</span></span>
                 <select id="maskingStrength">
                   <option value="strict">严格合规档</option>
                   <option value="balanced" selected>平衡档（默认）</option>
@@ -142,6 +153,7 @@
               <label class="check-inline">
                 <input id="externalRelease" type="checkbox">
                 外发模式（低敏类别也遮蔽）
+                <span class="help-tip" tabindex="0">!<span class="help-pop">勾选后「遮蔽强度」自动切换为<b>严格合规档</b>并锁定：<b>只针对你设为「不需脱敏」的类别</b>（含日期、开户行/网点、路口/公共地名等低敏类别），导出时统一按<b>星号遮盖</b>兜底，避免外发文件漏脱。选「假名替换 / 星号遮盖 / 涂色遮罩 / 严格删除」的类别一律按你的选择执行，不会被改动。适合对外提交、监管报送；取消勾选会恢复你原来的档位。</span></span>
               </label>
               <label class="strategy-quick" aria-label="一键选择脱敏策略">
                 <span>一键设置</span>
@@ -154,6 +166,7 @@
                 </select>
               </label>
             </div>
+            <p id="strategyNotice" class="strategy-notice hidden" role="status"></p>
           </div>
           <div id="strategiesList" class="strategy-list"></div>
         </div>
@@ -494,6 +507,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=1.0.20"></script>
+  <script src="app.js?v=1.0.24-strengthlink"></script>
 </body>
 </html>

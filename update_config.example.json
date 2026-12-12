@@ -1,4 +1,5 @@
 {
   "manifest_url": "https://sxwork.top/manifest.json",
+  "announcement_url": "https://sxwork.top/api/v1/announcements",
   "timeout_seconds": 10
 }

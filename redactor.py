@@ -30,6 +30,7 @@ ENGINE_VERSION = "3.0"
 
 import argparse
 import base64
+import copy
 import json
 import logging
 import os
@@ -39,12 +40,13 @@ import hashlib
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 from docx import Document
 from docx.oxml.ns import qn
+from docx.shared import RGBColor
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
@@ -549,6 +551,11 @@ VEHICLE_RE = re.compile(
 )
 DATE_RE = re.compile(
     r"\d{4}\s*[年月.-]\s*\d{1,2}\s*[月日.-]\s*\d{1,2}\s*日?|\d{4}-\d{1,2}-\d{1,2}"
+    r"|\d{4}\s*年\s*\d{1,2}\s*月"
+)
+CN_DATE_RE = re.compile(
+    r"[〇一二三四五六七八九]{2,4}\s*年\s*[一二三四五六七八九十]{1,3}\s*月"
+    r"(?:\s*初?[一二三四五六七八九十]{1,3}\s*日)?"
 )
 BANK_BRANCH_RE = re.compile(
     r"[\u4e00-\u9fa5]{2,8}银行[\u4e00-\u9fa5]{0,12}(?:支行|分行|营业部)"
@@ -863,7 +870,7 @@ def find_extended_entities(text: str) -> list[Hit]:
     rules = [
         ("IDENTITY", IDENTITY_RE), ("CONTACT", CONTACT_RE), ("ORGCODE", ORGCODE_RE),
         ("DOCNO", DOCNO_RE), ("FINANCE", FINANCE_RE), ("VEHICLE", VEHICLE_RE),
-        ("FINANCE", INVOICE_NO_RE), ("DATE", DATE_RE), ("BRAND", BRAND_RE),
+        ("FINANCE", INVOICE_NO_RE), ("DATE", DATE_RE), ("DATE", CN_DATE_RE), ("BRAND", BRAND_RE),
     ]
     hits: list[Hit] = []
     for category, pattern in rules:
@@ -1391,6 +1398,34 @@ def _replace_spans(para: Paragraph, plan: list[tuple[list[tuple[int, int, int]],
             r.text = runs_text[i]
 
 
+MASK_COLOR = "D9D9D9"
+
+
+def _apply_mask_color(para: Paragraph, color: str = MASK_COLOR) -> None:
+    """涂色遮罩：把含遮罩字符（█）的片段拆成独立 run 并着浅灰色"""
+    marker = "█"
+    for run in list(iter_runs(para)):
+        text = run.text
+        if marker not in text:
+            continue
+        segments: list[tuple[str, bool]] = []
+        for ch in text:
+            is_mask = ch == marker
+            if segments and segments[-1][1] == is_mask:
+                segments[-1] = (segments[-1][0] + ch, is_mask)
+            else:
+                segments.append((ch, is_mask))
+        current = run
+        for index, (segment_text, is_mask) in enumerate(segments):
+            if index:
+                element = copy.deepcopy(current._r)
+                current._r.addnext(element)
+                current = Run(element, para)
+            current.text = segment_text
+            if is_mask:
+                current.font.color.rgb = RGBColor.from_string(color)
+
+
 def _spans_for(hits: list[Hit], runs_text: list[str]) -> list[tuple[list[tuple[int, int, int]], str]]:
     plan: list[tuple[list[tuple[int, int, int]], str]] = []
     total = sum(len(t) for t in runs_text)
@@ -1448,9 +1483,6 @@ ADMIN_HEAD_RE = re.compile(
 
 
 def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
-    policy = CATEGORY_POLICIES.get(cat)
-    if policy in {"low_sensitivity", "public"} and strength != "strict":
-        return text
     if cat == "PERSON":
         if len(text) <= 1:
             return "**"
@@ -1507,18 +1539,28 @@ def _permute_digits(text: str, seed: str) -> str:
     return "".join(out)
 
 
-def _permute_code(text: str, seed: str) -> str:
+def _permute_code(text: str, seed: str, keep_years: bool = False) -> str:
+    """保持原格式替换字母与数字；keep_years=True 时保留 19xx/20xx 年份"""
     rng = random.Random(seed)
     letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
     out = []
-    for ch in text:
-        if ch.isalpha():
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if keep_years and ch.isdigit() and (i == 0 or not text[i - 1].isdigit()):
+            m = re.match(r"(?:19|20)\d{2}(?!\d)", text[i:])
+            if m:
+                out.append(m.group(0))
+                i += 4
+                continue
+        if ch.isascii() and ch.isalpha():
             c = rng.choice(letters)
             out.append(c.lower() if ch.islower() else c)
         elif ch.isdigit():
             out.append(str(rng.randrange(10)))
         else:
             out.append(ch)
+        i += 1
     return "".join(out)
 
 
@@ -1535,6 +1577,330 @@ def _fake_bank(seq: int) -> str:
 def _fake_uscc(seq: int) -> str:
     body = "91110000" + f"{seq % 100_000_000:08d}" + "X"
     return body + uscc_check_digit(body)
+
+
+# ---------------------------------------------------------------------
+# 拟真伪装生成器：输出与原值格式一致、互不重复的虚构值
+# ---------------------------------------------------------------------
+CN_DIGITS_TEXT = "〇一二三四五六七八九"
+
+COMPANY_PREFIX_FAKE = [
+    "启元", "恒泰", "华筑", "中远", "博远", "嘉禾", "瑞成", "天工", "新程", "正弘",
+    "联创", "安泰", "弘毅", "远景", "同和", "恒信", "兴华", "中元", "德胜", "开元",
+    "澄江", "云岭", "东海", "临川", "新衡", "星澜", "远川", "嘉盛", "汇通", "恒昌",
+    "锐恒", "铭远", "普华", "卓越", "辰光", "立信", "天衡", "百川", "明远", "润泽",
+]
+COMPANY_INDUSTRY_FAKE = [
+    "建设工程", "工程集团", "建设发展", "市政工程", "建筑工程", "建设集团",
+    "交通建设", "科技发展", "实业", "控股集团", "环保科技", "智能装备",
+    "新材料", "新能源", "机电安装", "装饰工程", "水利工程", "电力工程",
+    "通信技术", "工程咨询",
+]
+COMPANY_KIND_FAKE = ["有限公司", "有限责任公司", "股份有限公司"]
+
+SURNAME_FAKE = [
+    "王", "李", "张", "刘", "陈", "杨", "赵", "黄", "周", "吴", "徐", "孙", "马", "朱",
+    "胡", "郭", "何", "高", "林", "罗", "郑", "梁", "谢", "宋", "唐", "许", "邓", "曹",
+    "彭", "曾", "田", "董", "袁", "潘", "于", "蒋", "蔡", "余", "杜", "叶", "程", "苏",
+    "魏", "吕", "丁", "任", "沈", "姚", "卢", "姜", "崔", "钟", "谭", "陆", "汪", "范",
+    "金", "石", "廖", "贾", "夏", "韦", "方", "白", "邹", "孟", "熊", "秦", "邱", "江",
+    "尹", "薛", "段", "雷", "侯", "龙", "史", "陶", "黎", "贺", "顾", "毛", "郝", "龚",
+    "邵", "万", "钱", "严", "武", "戴", "莫", "孔", "向", "汤",
+]
+GIVEN_FAKE = [
+    "伟", "芳", "娜", "敏", "静", "丽", "强", "磊", "军", "洋", "勇", "艳", "杰", "娟",
+    "涛", "明", "超", "秀", "霞", "平", "刚", "桂", "英", "华", "建", "国", "文", "辉",
+    "红", "春", "云", "鹏", "浩", "宇", "鑫", "琳", "帆", "宁", "悦", "雪", "峰", "丹",
+    "凯", "佳", "婷", "亮", "晨", "博", "昊", "然", "远", "航", "璇", "玥", "韬", "嘉",
+    "筠", "越", "群", "恒",
+]
+
+PLATE_PROVINCE_FAKE = "京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼"
+PLATE_LETTER_FAKE = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+BANK_FAKE = [
+    "中国工商银行", "中国建设银行", "中国农业银行", "中国银行", "交通银行",
+    "招商银行", "中信银行", "兴业银行", "浦发银行", "民生银行",
+]
+CITY_FAKE = ["江州市", "东海市", "云岭市", "澄江市", "新安市", "临川市", "南屏市", "河东市"]
+BRANCH_FAKE = ["分行营业部", "城东支行", "高新区支行", "新北支行", "滨江支行", "开发区支行", "中心支行", "城南支行"]
+ROAD_FAKE = ["云台路", "文新路", "明德路", "科苑路", "锦江路", "江东中路", "新元路", "望江路", "清川路", "云龙路"]
+PROJECT_FAKE = [
+    "澄江科创园二期工程", "云岭智能制造基地项目", "东海新材料产业园一期",
+    "临川数字产业园建设项目", "南屏智慧物流中心项目", "青川生态修复综合治理工程",
+    "滨江人才公寓建设项目", "江东新区综合管廊工程",
+]
+BRAND_FAKE = ["星澜", "云启", "澄光", "远川", "新衡", "博岚", "天恪", "恒映", "启帆", "锐科"]
+DOMAIN_FAKE = ["donghai", "jiangzhou", "yunling", "chengjiang", "xinan", "linchuan", "nanping", "yunlan"]
+
+
+def _fake_company(seq: int) -> str:
+    p = len(COMPANY_PREFIX_FAKE)
+    i = len(COMPANY_INDUSTRY_FAKE)
+    prefix = COMPANY_PREFIX_FAKE[seq % p]
+    industry = COMPANY_INDUSTRY_FAKE[(seq // p) % i]
+    kind = COMPANY_KIND_FAKE[(seq // (p * i)) % len(COMPANY_KIND_FAKE)]
+    return prefix + industry + kind
+
+
+def _fake_person(text: str, seq: int) -> str:
+    s = len(SURNAME_FAKE)
+    g = len(GIVEN_FAKE)
+    surname = SURNAME_FAKE[seq % s]
+    first = GIVEN_FAKE[(seq // s) % g]
+    if len(text) <= 2:
+        return surname + first
+    second = GIVEN_FAKE[(seq // (s * g)) % g]
+    if second == first:
+        second = GIVEN_FAKE[(GIVEN_FAKE.index(first) + 1) % g]
+    return surname + first + second
+
+
+def _cn_number(token: str) -> Optional[int]:
+    token = token.strip()
+    if not token:
+        return None
+    if "十" in token:
+        head, _, tail = token.partition("十")
+        try:
+            tens = CN_DIGITS_TEXT.index(head) if head else 1
+            ones = CN_DIGITS_TEXT.index(tail) if tail else 0
+        except ValueError:
+            return None
+        return tens * 10 + ones
+    try:
+        return int("".join(str(CN_DIGITS_TEXT.index(ch)) for ch in token))
+    except ValueError:
+        return None
+
+
+def _cn_year(year: int) -> str:
+    return "".join(CN_DIGITS_TEXT[int(d)] for d in str(year))
+
+
+def _cn_month(month: int) -> str:
+    if month < 10:
+        return CN_DIGITS_TEXT[month]
+    if month == 10:
+        return "十"
+    return "十" + CN_DIGITS_TEXT[month - 10]
+
+
+def _cn_day(day: int) -> str:
+    if day < 10:
+        return CN_DIGITS_TEXT[day]
+    if day == 10:
+        return "十"
+    if day < 20:
+        return "十" + CN_DIGITS_TEXT[day - 10]
+    return CN_DIGITS_TEXT[day // 10] + "十" + (CN_DIGITS_TEXT[day % 10] if day % 10 else "")
+
+
+def _shift_date(year: int, month: int, day: int, days: int):
+    try:
+        return datetime(year, month, day) + timedelta(days=days)
+    except ValueError:
+        return None
+
+
+_DATE_PATTERNS = [
+    (re.compile(r"^(\d{4})(\s*年\s*)(\d{1,2})(\s*月\s*)(\d{1,2})(\s*日)$"), "ar_ymd"),
+    (re.compile(r"^(\d{4})(\s*年\s*)(\d{1,2})(\s*月)$"), "ar_ym"),
+    (re.compile(r"^(\d{4})(\s*年)$"), "ar_y"),
+    (re.compile(r"^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$"), "ar_sep"),
+    (re.compile(r"^(\d{4})([-/.])(\d{1,2})$"), "ar_sep_ym"),
+    (re.compile(r"^(\d{1,2})(\s*月\s*)(\d{1,2})(\s*日)$"), "ar_md"),
+    (re.compile(r"^([〇一二三四五六七八九]{2,4})(\s*年\s*)([一二三四五六七八九十]{1,3})(\s*月\s*)"
+                r"([一二三四五六七八九十]{1,3})(\s*日)$"), "cn_ymd"),
+    (re.compile(r"^([〇一二三四五六七八九]{2,4})(\s*年\s*)([一二三四五六七八九十]{1,3})(\s*月)$"), "cn_ym"),
+    (re.compile(r"^([〇一二三四五六七八九]{2,4})(\s*年)$"), "cn_y"),
+    (re.compile(r"^([一二三四五六七八九十]{1,3})(\s*月\s*)([一二三四五六七八九十]{1,3})(\s*日)$"), "cn_md"),
+]
+
+
+def _fake_date(text: str, seed: str) -> str:
+    """保持原日期写法（阿拉伯数字/中文数字、有无空格、分隔符）替换为虚构日期"""
+    source = text.strip()
+    rng = random.Random(seed)
+    days = -rng.randint(10, 240)
+
+    def pad_like(value: int, token: str) -> str:
+        return f"{value:0{len(token)}d}" if token.startswith("0") else str(value)
+
+    for pattern, kind in _DATE_PATTERNS:
+        match = pattern.fullmatch(source)
+        if not match:
+            continue
+        groups = match.groups()
+        if kind == "ar_ymd":
+            year, month, day = int(groups[0]), int(groups[2]), int(groups[4])
+            shifted = _shift_date(year, month, day, days)
+            if not shifted:
+                return ""
+            return (f"{shifted.year}{groups[1]}{pad_like(shifted.month, groups[2])}"
+                    f"{groups[3]}{pad_like(shifted.day, groups[4])}{groups[5]}")
+        if kind == "ar_ym":
+            year, month, day = int(groups[0]), int(groups[2]), 1
+            shifted = _shift_date(year, month, day, days)
+            if not shifted:
+                return ""
+            return f"{shifted.year}{groups[1]}{pad_like(shifted.month, groups[2])}{groups[3]}"
+        if kind == "ar_y":
+            return f"{int(groups[0]) - rng.randint(1, 3)}{groups[1]}"
+        if kind == "ar_sep":
+            year, month, day = int(groups[0]), int(groups[2]), int(groups[3])
+            shifted = _shift_date(year, month, day, days)
+            if not shifted:
+                return ""
+            sep = groups[1]
+            return (f"{shifted.year}{sep}{pad_like(shifted.month, groups[2])}"
+                    f"{sep}{pad_like(shifted.day, groups[3])}")
+        if kind == "ar_sep_ym":
+            year, month, day = int(groups[0]), int(groups[2]), 1
+            shifted = _shift_date(year, month, day, days)
+            if not shifted:
+                return ""
+            return f"{shifted.year}{groups[1]}{pad_like(shifted.month, groups[2])}"
+        if kind == "ar_md":
+            month, day = int(groups[0]), int(groups[2])
+            shifted = _shift_date(2026, month, day, days)
+            if not shifted:
+                return ""
+            return (f"{pad_like(shifted.month, groups[0])}{groups[1]}"
+                    f"{pad_like(shifted.day, groups[2])}{groups[3]}")
+        if kind == "cn_ymd":
+            year = _cn_number(groups[0])
+            month = _cn_number(groups[2])
+            day = _cn_number(groups[4])
+            if not year or not month or not day:
+                return ""
+            shifted = _shift_date(year, month, day, days)
+            if not shifted:
+                return ""
+            return (f"{_cn_year(shifted.year)}{groups[1]}{_cn_month(shifted.month)}"
+                    f"{groups[3]}{_cn_day(shifted.day)}{groups[5]}")
+        if kind == "cn_ym":
+            year = _cn_number(groups[0])
+            month = _cn_number(groups[2])
+            if not year or not month:
+                return ""
+            shifted = _shift_date(year, month, 1, days)
+            if not shifted:
+                return ""
+            return f"{_cn_year(shifted.year)}{groups[1]}{_cn_month(shifted.month)}{groups[3]}"
+        if kind == "cn_y":
+            year = _cn_number(groups[0])
+            if not year:
+                return ""
+            return f"{_cn_year(year - rng.randint(1, 3))}{groups[1]}"
+        if kind == "cn_md":
+            month = _cn_number(groups[0])
+            day = _cn_number(groups[2])
+            if not month or not day:
+                return ""
+            shifted = _shift_date(2026, month, day, days)
+            if not shifted:
+                return ""
+            return f"{_cn_month(shifted.month)}{groups[1]}{_cn_day(shifted.day)}{groups[3]}"
+    return ""
+
+
+def _fake_number(text: str, seed: str) -> str:
+    """只替换数字本身，保留货币符号、单位、千分位与小数位"""
+    match = re.search(r"\d[\d,]*(?:\.\d+)?", text)
+    if not match:
+        return ""
+    core = match.group(0)
+    try:
+        value = float(core.replace(",", "").replace("，", ""))
+    except ValueError:
+        return ""
+    rng = random.Random(seed)
+    decimals = len(core.split(".", 1)[1]) if "." in core else 0
+    thousands = "," in core or "，" in core
+    new_value = value * (1 + rng.uniform(-0.35, 0.35))
+    if thousands:
+        body = f"{new_value:,.{decimals}f}" if decimals else f"{new_value:,.0f}"
+    else:
+        body = f"{new_value:.{decimals}f}" if decimals else f"{new_value:.0f}"
+    if body == core:
+        return ""
+    return text[:match.start()] + body + text[match.end():]
+
+
+def _fake_plate(seq: int) -> str:
+    province = PLATE_PROVINCE_FAKE[seq % len(PLATE_PROVINCE_FAKE)]
+    letter = PLATE_LETTER_FAKE[(seq // len(PLATE_PROVINCE_FAKE)) % len(PLATE_LETTER_FAKE)]
+    return province + letter + f"{(seq * 2654435761) % 100000:05d}"
+
+
+def _fake_bank_branch(seq: int) -> str:
+    bank = BANK_FAKE[seq % len(BANK_FAKE)]
+    city = CITY_FAKE[(seq // len(BANK_FAKE)) % len(CITY_FAKE)]
+    branch = BRANCH_FAKE[(seq // (len(BANK_FAKE) * len(CITY_FAKE))) % len(BRANCH_FAKE)]
+    return bank + city + branch
+
+
+def _fake_gov_unit(text: str, seq: int) -> str:
+    city = CITY_FAKE[seq % len(CITY_FAKE)]
+    match = re.match(r"^(?:.{2,8}?(?:省|自治区|特别行政区))?.*?(?:市|区|县|旗)(.+)$", text)
+    tail = match.group(1) if match else text
+    return city + tail
+
+
+def _fake_public_place(text: str, seq: int) -> str:
+    roads = ROAD_FAKE
+    counter = [seq]
+
+    def repl(match):
+        name = roads[counter[0] % len(roads)]
+        counter[0] += 1
+        return name
+
+    result = re.sub(r"[^\s与和、，,]{1,8}(?:路|街|大道|巷)", repl, text)
+    if result == text:
+        return ""
+    return result
+
+
+def _fake_project(seq: int) -> str:
+    base = PROJECT_FAKE[seq % len(PROJECT_FAKE)]
+    round_no = seq // len(PROJECT_FAKE)
+    return base if not round_no else f"{base}（{round_no + 1}期）"
+
+
+def _fake_brand(text: str, seq: int, seed: str) -> str:
+    if re.search(r"[A-Za-z0-9]", text):
+        result = _permute_code(text, seed)
+        if result != text:
+            return result
+    return BRAND_FAKE[seq % len(BRAND_FAKE)] + f"{seq:02d}"
+
+
+def _fake_identity(text: str, seq: int, seed: str) -> str:
+    if re.fullmatch(r"\d{1,3}", text):
+        return str(18 + (seq * 13) % 43)
+    result = _permute_code(text, seed)
+    return result if result != text else ""
+
+
+def _fake_contact(text: str, seq: int, seed: str) -> str:
+    if re.fullmatch(r"\d{6}", text):
+        return str(200000 + (seq * 7919) % 700000)
+    if re.search(r"https?://|www\.|\.(?:com|cn|net|org)\b", text, re.I):
+        scheme = ""
+        if text.lower().startswith("https://"):
+            scheme = "https://"
+        elif text.lower().startswith("http://"):
+            scheme = "http://"
+        host = f"www.{DOMAIN_FAKE[seq % len(DOMAIN_FAKE)]}{seq % 100}.com"
+        path = re.sub(r"^(?:https?://)?[^/\s]*", "", text)
+        return scheme + host + path
+    if text.startswith("@") or text.startswith("＠"):
+        return f"@user{seq:04d}"
+    result = _permute_code(text, seed)
+    return result if result != text else ""
+
 
 
 class GroupBuilder:
@@ -1786,7 +2152,8 @@ class ReplacementFactory:
 
     def _strategy(self, cat: str) -> str:
         strat = self.strategies.get(cat, "fake")
-        if strat == "none" and self.strength == "strict" and cat in CATEGORY_POLICIES:
+        if strat == "none" and self.strength == "strict":
+            # 严格合规档（外发模式）：用户显式选择"不需脱敏"的类别也强制星号兜底
             return "star"
         return strat
 
@@ -1797,9 +2164,9 @@ class ReplacementFactory:
         n = self.counters[cat] + 1 + attempt
         seed = f"{cat}:{text}:{n}"
         if cat == "COMPANY":
-            return COMPANY_FAKE[(n - 1) % len(COMPANY_FAKE)]
+            return _fake_company(n)
         if cat == "PERSON":
-            return PERSON_FAKE[(n - 1) % len(PERSON_FAKE)]
+            return _fake_person(text, n)
         if cat == "PHONE":
             if text.startswith(("400", "800")):
                 return text[:3] + "-000-" + f"{n % 10000:04d}"
@@ -1816,21 +2183,38 @@ class ReplacementFactory:
             return ADDRESS_FAKE[(n - 1) % len(ADDRESS_FAKE)].format(a=n)
         if cat == "CREDITCODE":
             return _fake_uscc(n)
-        if cat == "AMOUNT":
+        if cat == "DATE":
+            fake = _fake_date(text, seed)
+            return fake or _permute_code(text, seed)
+        if cat in {"AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST",
+                   "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
+            fake = _fake_number(text, seed)
+            if fake:
+                return fake
             if any(c in text for c in "零壹贰叁肆伍陆柒捌玖"):
                 return "".join(CN_DIGIT_MAP.get(c, c) for c in text)
             return _permute_digits(text, seed)
-        if cat == "CONTRACT":
-            if any(c in text for c in "零壹贰叁肆伍陆柒捌玖"):
-                return "".join(CN_DIGIT_MAP.get(c, c) for c in text)
-            return _permute_digits(text, seed)
-        if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
-            return _permute_digits(text, seed)
-        if cat == "CODE":
-            if re.search(r"[\u4e00-\u9fa5]", text):
-                return self._placeholder(cat)
-            return _permute_code(text, seed)
-        return f"【{CAT_CN.get(cat, '敏感')}{tag_letter(n - 1)}】"
+        if cat == "VEHICLE":
+            return _fake_plate(n)
+        if cat == "BANK_BRANCH":
+            return _fake_bank_branch(n)
+        if cat == "GOV_UNIT":
+            return _fake_gov_unit(text, n)
+        if cat == "PUBLIC_PLACE":
+            return _fake_public_place(text, n)
+        if cat == "PROJECTNAME":
+            return _fake_project(n)
+        if cat == "BRAND":
+            return _fake_brand(text, n, seed)
+        if cat == "IDENTITY":
+            return _fake_identity(text, n, seed)
+        if cat == "CONTACT":
+            return _fake_contact(text, n, seed)
+        if cat in {"CODE", "DOCNO", "CERT", "ORGCODE"}:
+            # 项目代号、案号、证照编号等：保留年份，替换其余字母与数字
+            return _permute_code(text, seed, keep_years=True)
+        # 材料规格、证券票据等：保持原格式替换字母与数字
+        return _permute_code(text, seed)
 
     def get(self, cat: str, text: str, confidence: str = "high",
             hit: Hit | dict | None = None) -> str:
@@ -2349,6 +2733,7 @@ def _preview_segments(
     hits: list[Hit],
     replacements: list[str],
     style_segments: Optional[list[dict]] = None,
+    strategy_of: Optional[Callable[[str], str]] = None,
 ):
     """把一段文字拆成左右两栏片段，changed=True 的片段为命中项"""
     orig_parts: list[dict] = []
@@ -2396,6 +2781,8 @@ def _preview_segments(
             "category": hit.category,
             "category_cn": CAT_CN.get(hit.category, hit.category),
         }
+        if strategy_of is not None:
+            meta["strategy"] = strategy_of(hit.category)
         orig_parts.append({"text": text[hit.start:hit.end], "style": style, **meta})
         red_parts.append({"text": repl, "style": style, **meta})
         cursor = hit.end
@@ -2742,7 +3129,8 @@ def build_preview_document(
             return {**meta, "original": text, "redacted": text, "changed": False,
                     "original_parts": plain, "redacted_parts": plain}
         replacements = [factory.get(h.category, h.text, hit=h) for h in hits]
-        orig_parts, red_parts = _preview_segments(text, hits, replacements, style_segments)
+        orig_parts, red_parts = _preview_segments(
+            text, hits, replacements, style_segments, factory._strategy)
         occurrences += len(hits)
         return {
             **meta,
@@ -3287,6 +3675,8 @@ def redact_document(
                 if spans_plan:
                     plan.append((spans_plan[0][0], getattr(hit, "_repl")))
             _replace_spans(para, plan)
+            if any(factory._strategy(hit.category) == "mask" for hit in active):
+                _apply_mask_color(para)
         out_file = out_dir / f"{stem}_脱敏.docx"
         out_dir.mkdir(parents=True, exist_ok=True)
         _scrub_docx_metadata(doc)

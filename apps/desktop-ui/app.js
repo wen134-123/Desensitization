@@ -770,12 +770,18 @@
   function fillParts(container, parts, hlClass) {
     (parts || []).forEach(function (part) {
       if (part.changed) {
+        var isMask = part.strategy === "mask";
         var mark = document.createElement("mark");
-        mark.className = hlClass;
+        mark.className = hlClass + (isMask ? " hl-mask" : "");
         mark.textContent = part.text;
         mark.dataset.cat = part.category_cn || "";
         mark.title = part.category_cn ? part.category_cn + "：" + (part.text || "已删除") : "";
         applyStyle(mark, part.style);
+        if (isMask) {
+          mark.style.color = "#e5e7eb";
+          mark.style.background = "#e5e7eb";
+          mark.style.borderBottom = "2px solid #d1d5db";
+        }
         container.appendChild(mark);
       } else {
         var text = part.text || "";
@@ -1041,6 +1047,8 @@
           var quick = $("quickStrategy");
           if (quick) quick.value = "";
           updateReviewHint();
+          updateModeInfo();
+          updateStrategyNotice();
           if (state.analysis) {
             renderReviewSummary();
             renderFindings();
@@ -1054,7 +1062,8 @@
     });
     var quick = $("quickStrategy");
     if (quick) quick.value = "";
-    updateModeHint();
+    updateModeInfo();
+    updateStrategyNotice();
   }
 
   function bindStrategyQuick() {
@@ -1066,19 +1075,91 @@
         item.value = select.value;
       });
       updateReviewHint();
+      updateModeInfo();
+      updateStrategyNotice();
       schedulePreview();
     });
   }
 
-  function updateModeHint() {
-    var hasIrreversible = qsa(".strategy-row select").some(function (select) {
-      return select.value === "star" || select.value === "mask" || select.value === "delete";
-    });
-    var hint = $("modeHint");
-    hint.classList.toggle("mode-warning", hasIrreversible);
-    hint.textContent = hasIrreversible
-      ? "已选择星号遮盖、涂色遮罩或严格删除：对应类别会忽略替换方式且不可还原；如需还原，请改选假名替换。"
-      : "仅对“假名替换”生效；“不需脱敏”会保留原文；选择星号遮盖、涂色遮罩或严格删除的类别会忽略此设置，且不可还原。";
+  var EXTRA_CATEGORY_CN = { "BANK_BRANCH": "开户行/网点" };
+
+  var lastNonStrictStrength = "balanced";
+
+  function updateStrategyNotice() {
+    var notice = $("strategyNotice");
+    var extRel = $("externalRelease");
+    if (!notice || !extRel) return;
+    if (!extRel.checked) { hide(notice); return; }
+    var noneCats = qsa("#strategiesList select").filter(function (select) {
+      return select.value === "none";
+    }).map(function (select) { return categoryName(select.dataset.category); });
+    if (!noneCats.length) {
+      notice.textContent = "外发模式已开启：当前没有类别使用「不需脱敏」，全部类别按各自策略执行。";
+    } else {
+      var preview = noneCats.slice(0, 8).join("、");
+      notice.textContent = "外发模式已开启：这 " + noneCats.length
+        + " 个「不需脱敏」的类别导出时会按星号遮盖兜底：" + preview
+        + (noneCats.length > 8 ? " 等" : "");
+    }
+    show(notice);
+  }
+
+  function syncExternalRelease() {
+    var extRel = $("externalRelease");
+    var strengthSel = $("maskingStrength");
+    if (!extRel || !strengthSel) return;
+    if (extRel.checked) {
+      if (strengthSel.value !== "strict") lastNonStrictStrength = strengthSel.value;
+      strengthSel.value = "strict";
+      strengthSel.disabled = true;
+    } else {
+      strengthSel.disabled = false;
+      strengthSel.value = lastNonStrictStrength || "balanced";
+    }
+    updateStrategyNotice();
+    schedulePreview();
+  }
+
+  function bindStrengthControls() {
+    if ($("externalRelease")) {
+      $("externalRelease").addEventListener("change", syncExternalRelease);
+    }
+    if ($("maskingStrength")) {
+      $("maskingStrength").addEventListener("change", function () {
+        if (!this.disabled) lastNonStrictStrength = this.value;
+        updateStrategyNotice();
+        schedulePreview();
+      });
+    }
+  }
+
+  function categoryName(key) {
+    if (EXTRA_CATEGORY_CN[key]) return EXTRA_CATEGORY_CN[key];
+    var found = ALL_CATEGORIES.filter(function (cat) { return cat.key === key; })[0];
+    return found ? found.cn : key;
+  }
+
+  function updateModeInfo() {
+    var example = $("modeExample");
+    var effect = $("modeEffect");
+    if (!example || !effect) return;
+    var modeInput = document.querySelector("input[name=mode]:checked");
+    var realistic = modeInput && modeInput.value === "realistic";
+    example.textContent = realistic
+      ? "示例：原文「某某建设集团有限公司、13812345678」→ 脱敏后「启元建设工程有限公司、19900001234」"
+      : "示例：原文「某某建设集团有限公司、13812345678」→ 脱敏后「【公司/单位A】、【电话A】」";
+    var fakeCats = qsa("#strategiesList select").filter(function (select) {
+      return select.value === "fake";
+    }).map(function (select) { return categoryName(select.dataset.category); });
+    if (!fakeCats.length) {
+      effect.textContent = "当前没有任何类别使用「假名替换」，这里选的样式暂时不生效；把需要还原的类别改为「假名替换」即可启用。";
+      effect.classList.add("mode-warning");
+      return;
+    }
+    effect.classList.remove("mode-warning");
+    var preview = fakeCats.slice(0, 6).join("、");
+    effect.textContent = "将对 " + fakeCats.length + " 个使用「假名替换」的类别生效："
+      + preview + (fakeCats.length > 6 ? " 等" : "") + "。";
   }
 
   function updateSelectionInfo() {
@@ -2070,7 +2151,12 @@
       setTimeout(finishNavigation, 900);
     });
     $("onlyChanged").addEventListener("change", function () { state.previewPage = 0; if (state.preview) renderPreview(state.preview); });
-    qsa("input[name=mode]").forEach(function (radio) { radio.addEventListener("change", schedulePreview); });
+    qsa("input[name=mode]").forEach(function (radio) {
+      radio.addEventListener("change", function () {
+        updateModeInfo();
+        schedulePreview();
+      });
+    });
 
     $("rechooseBtn").addEventListener("click", resetWork);
 
@@ -2149,6 +2235,68 @@
   }
 
   // ---------------------------------------------------------------
+  // 客户端公告：顶部横幅，关闭后不再重复展示同一条
+  // ---------------------------------------------------------------
+  var ANNOUNCEMENT_SEEN_KEY = "bidredact_announcement_seen";
+  var currentAnnouncementId = "";
+
+  function announcementSeenIds() {
+    try {
+      var raw = localStorage.getItem(ANNOUNCEMENT_SEEN_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.map(String) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function markAnnouncementSeen(id) {
+    if (!id) return;
+    try {
+      var ids = announcementSeenIds();
+      if (ids.indexOf(String(id)) < 0) ids.push(String(id));
+      localStorage.setItem(ANNOUNCEMENT_SEEN_KEY, JSON.stringify(ids.slice(-100)));
+    } catch (e) {}
+  }
+
+  function showAnnouncement(item) {
+    var bar = $("announcementBar");
+    if (!bar) return;
+    var level = item.level === "warning" || item.level === "important" ? " " + item.level : "";
+    bar.className = "announce-bar" + level;
+    $("announcementTitle").textContent = item.title || "公告";
+    var text = $("announcementText");
+    text.textContent = item.body || "";
+    text.title = item.body || "";
+    currentAnnouncementId = item.id ? String(item.id) : "";
+    show(bar);
+  }
+
+  function loadAnnouncement() {
+    var bar = $("announcementBar");
+    if (!bar) return;
+    var close = $("announcementClose");
+    if (close) {
+      close.addEventListener("click", function () {
+        hide(bar);
+        markAnnouncementSeen(currentAnnouncementId);
+      });
+    }
+    fetch("/api/app/announcements").then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      var items = data && Array.isArray(data.announcements) ? data.announcements : [];
+      var seen = announcementSeenIds();
+      for (var i = 0; i < items.length; i++) {
+        if (seen.indexOf(String(items[i].id)) < 0) {
+          showAnnouncement(items[i]);
+          return;
+        }
+      }
+    }).catch(function () {});
+  }
+
+  // ---------------------------------------------------------------
   // 初始化
   // ---------------------------------------------------------------
   function init() {
@@ -2156,6 +2304,7 @@
       tab.addEventListener("click", function () { switchView(tab.dataset.view); });
     });
     bindUpload(); bindReview(); bindRestore(); bindLicense(); bindStrategyQuick();
+    bindStrengthControls();
     renderStrategies(ALL_CATEGORIES);
     $("analyzeBtn").addEventListener("click", analyze);
     $("smartToggle").addEventListener("change", function () {
@@ -2163,6 +2312,7 @@
     });
     checkHealth(); checkLicense();
     setTimeout(checkUpdateHint, 1500);
+    setTimeout(loadAnnouncement, 800);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
