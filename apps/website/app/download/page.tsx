@@ -35,7 +35,7 @@ export default function DownloadPage() {
               <li>支持 .docx / .txt / .md</li>
               <li>上线前会提前公告并给出校验值</li>
             </ul>
-            <Link className="btn btn-outline-blue" href="/help#support">获取发布通知</Link>
+            <Link className="btn btn-outline-blue" href="/docs/support#support">获取发布通知</Link>
           </article>
         </div>
       </section>
@@ -49,7 +49,7 @@ export default function DownloadPage() {
           <div className="steps-3">
             <article className="step-card">
               <h3>注册即送 3 天试用</h3>
-              <p>用邮箱注册后自动开通 3 天客户端试用，识别、复核、导出等核心流程完整可用。</p>
+              <p>用邮箱注册后获得 3 天试用激活码，首次激活时开始计算有效期，识别、复核、导出等核心流程完整可用。</p>
             </article>
             <article className="step-card">
               <h3>试用期内不限导出次数</h3>
@@ -80,7 +80,7 @@ export default function DownloadPage() {
             </article>
             <article className="step-card">
               <h3>输入激活码</h3>
-              <p>注册后凭自动发放的试用激活码即可使用；购买后输入正式激活码绑定本机。详见 <Link href="/activate">激活指引</Link>。</p>
+              <p>注册后凭自动发放的试用激活码即可使用；购买后输入正式激活码绑定本机。详见 <Link href="/docs/quickstart#activation">激活指引</Link>。</p>
             </article>
           </div>
         </div>

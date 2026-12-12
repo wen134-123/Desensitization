@@ -2,7 +2,19 @@ import type { MetadataRoute } from "next";
 
 export const dynamic = "force-static";
 
-const routes = ["", "/download", "/buy", "/help", "/activate", "/privacy", "/terms"];
+const routes = [
+  "",
+  "/download",
+  "/buy",
+  "/docs",
+  "/docs/quickstart",
+  "/docs/guide",
+  "/docs/rules",
+  "/docs/reference",
+  "/docs/support",
+  "/privacy",
+  "/terms",
+];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return routes.map((route) => ({

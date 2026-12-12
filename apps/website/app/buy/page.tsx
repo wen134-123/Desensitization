@@ -6,7 +6,7 @@ import { PurchasePanel } from "./purchase-panel";
 export const metadata: Metadata = {
   title: "购买",
   description:
-    "遂新脱敏订阅制授权：1 个月 / 3 个月 / 半年 / 1 年，支持单设备与双设备（限时测试价），支付宝在线支付。填写邮箱即可下单。",
+    "遂新脱敏订阅制授权：1 个月 / 3 个月 / 半年 / 1 年，支持单设备与双设备（限时测试价），支付宝在线支付。使用邮箱账号下单并管理订单。",
 };
 
 export default function BuyPage() {
@@ -18,7 +18,7 @@ export default function BuyPage() {
           <span className="hero-eyebrow">订阅制授权 · 到期可续费</span>
           <h1>购买授权</h1>
           <p>
-            不设账号体系，填写邮箱即可下单。支付完成后用订单号 + 邮箱激活。订阅期内持续获得新版本，续费时长自动叠加到原到期时间。
+            使用邮箱账号下单并管理订单。支付完成后可在个人中心查看激活码，再用激活码激活客户端。订阅期内持续获得新版本，续费时长自动叠加到原到期时间。
           </p>
         </div>
       </section>
@@ -39,16 +39,16 @@ export default function BuyPage() {
           </div>
           <div className="steps-3">
             <article className="step-card">
-              <h3>填写邮箱并提交订单</h3>
-              <p>不需要注册账号，只留一个能收发票和激活信息的邮箱；提交后页面会显示订单号。</p>
+              <h3>登录或注册邮箱账号</h3>
+              <p>使用可正常收信的邮箱注册并登录，用于接收通知和管理订单；提交后页面会显示订单号。</p>
             </article>
             <article className="step-card">
               <h3>获取激活码</h3>
-              <p>订单确认后凭邮箱 + 订单号在「我的订单」查看激活码，也可通过订单邮件获取。</p>
+              <p>支付完成后在「个人中心」查看激活码，也可通过支付成功页和订单邮件获取。</p>
             </article>
             <article className="step-card">
               <h3>在本机激活</h3>
-              <p>打开客户端输入激活码，绑定机器码即可。换机可自助解绑，每年 2 次。详见 <Link href="/activate">激活指引</Link>。</p>
+              <p>打开客户端输入激活码，完成本机绑定即可。需要换机时请联系支持渠道处理。详见 <Link href="/docs/quickstart#activation">激活指引</Link>。</p>
             </article>
           </div>
         </div>
@@ -67,11 +67,11 @@ export default function BuyPage() {
             </details>
             <details>
               <summary>支持退款吗？</summary>
-              <p>未激活的订单支持付款后 7 天内在「我的订单」申请退款；已激活订单因授权已绑定机器码，不支持自助退款，请联系支持邮箱。</p>
+              <p>未使用的激活码支持付款后 7 天内在「个人中心」申请退款；已使用的激活码不支持自助退款，已开票或其他异常情形请联系支持邮箱。</p>
             </details>
             <details>
               <summary>换电脑怎么办？</summary>
-              <p>激活码绑定机器码，换机时在客户端「帮助 - 解绑」自助解绑，每自然年 2 次。</p>
+              <p>激活码绑定当前设备。需要换机时，请通过支持邮箱提供订单号和激活码，由支持人员协助处理。</p>
             </details>
             <details>
               <summary>一台设备算几个授权？</summary>

@@ -71,36 +71,59 @@ def report_progress(base_url: str, token: str, job_no: str, progress: float, not
         print(f"[{job_no}] 进度上报失败：{exc}", flush=True)
 
 
+# 真实进度停滞超过该秒数，才用心跳兜底爬升，避免心跳抢跑把真实进度（和提示文案）顶掉
+PROGRESS_STALL_SECONDS = 25.0
+
+
 class ProgressMeter:
-    """统一维护训练进度：只上报更大的值，长耗时阶段用小步心跳持续推进，避免界面停在同一百分比。"""
+    """统一维护训练进度。
+
+    设计原则：真实进度（来自训练批次日志）始终优先，只有当真实进度停滞
+    超过 PROGRESS_STALL_SECONDS（例如 epoch 边界、ONNX 导出、门禁、上传
+    等批次日志停顿的阶段）时，心跳才小幅兜底爬升。这样既不会长时间停在同
+    一个百分比，也不会出现心跳抢跑到 86% 后把真实进度和提示文案全部冻住
+    的假死现象。
+    """
 
     def __init__(self, base_url: str, token: str, job_no: str) -> None:
         self._base_url = base_url
         self._token = token
         self._job_no = job_no
         self._lock = threading.Lock()
-        self._value = 0.0
-        self._note = ""
+        # 真实进度：来自训练/门禁/上传的实际 report，单调不减
+        self._real_value = 0.0
+        self._real_note = ""
+        self._real_ts = 0.0
+        # 心跳兜底值：仅在真实进度停滞时累积
+        self._pulse_value = 0.0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
+    def _displayed(self) -> tuple[float, str]:
+        return max(self._real_value, self._pulse_value), self._real_note
+
     def report(self, value: float, note: str | None = None) -> None:
         with self._lock:
-            if value < self._value:
-                return
-            self._value = value
+            # 真实进度单调不减；提示文案永远取最新（即便数值相同），避免停在旧文案
+            if value >= self._real_value:
+                self._real_value = value
             if note:
-                self._note = note
-            snapshot = (self._value, self._note)
+                self._real_note = note
+            self._real_ts = time.monotonic()
+            snapshot = self._displayed()
         report_progress(self._base_url, self._token, self._job_no, snapshot[0], snapshot[1])
 
     def _pulse_loop(self, ceiling: float, step: float, interval: float) -> None:
         while not self._stop.wait(interval):
             with self._lock:
-                if self._value + step > ceiling:
+                # 真实进度仍在推进则不抢跑
+                if time.monotonic() - self._real_ts < PROGRESS_STALL_SECONDS:
                     continue
-                self._value = round(self._value + step, 1)
-                snapshot = (self._value, self._note)
+                target = min(ceiling, max(self._pulse_value, self._real_value) + step)
+                if target <= self._pulse_value:
+                    continue
+                self._pulse_value = round(target, 1)
+                snapshot = self._displayed()
             report_progress(self._base_url, self._token, self._job_no, snapshot[0], snapshot[1])
 
     def pulse(self, ceiling: float, step: float = 0.1, interval: float = 2.0):

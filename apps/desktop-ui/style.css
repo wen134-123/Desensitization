@@ -316,6 +316,24 @@ code {
   cursor: pointer;
 }
 .announce-close:hover { background: rgba(15, 35, 60, .08); }
+.announce-more {
+  flex: none;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.announce-more:hover { background: rgba(15, 35, 60, .08); }
+.announcement-modal { width: min(680px, 100%); }
+.announcement-modal .modal-body { padding-top: 12px; }
+.announcement-full-body { color: inherit; font-size: 14px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+.announcement-full-body p { margin: 0 0 12px; white-space: normal; }
+.announcement-full-body p:last-child { margin-bottom: 0; }
+.announcement-full-body strong, .announcement-full-body b { font-weight: 700; }
 
 .steps {
   display: none;

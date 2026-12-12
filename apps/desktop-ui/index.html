@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>标书脱敏工作台 · 本地离线</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=brand-20261212">
-  <link rel="stylesheet" href="style.css?v=1.0.24-strengthlink">
+  <link rel="stylesheet" href="style.css?v=1.0.24-announcement-rich">
 </head>
 <body data-view="work">
   <div id="licenseOverlay" class="license-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
@@ -77,6 +77,7 @@
           <b id="announcementTitle"></b>
           <span id="announcementText"></span>
         </div>
+        <button id="announcementMore" class="announce-more" type="button">查看全文</button>
         <button id="announcementClose" class="announce-close" type="button" aria-label="关闭公告">×</button>
       </div>
 
@@ -360,6 +361,19 @@
     </div>
   </main>
 
+  <!-- 完整公告 -->
+  <div id="announcementModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="announcementModalTitle">
+    <div class="modal-card announcement-modal">
+      <h3 id="announcementModalTitle">公告</h3>
+      <div class="modal-body">
+        <div id="announcementFullBody" class="announcement-full-body"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="announcementModalClose" class="btn primary" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 导出弹窗 -->
   <div id="exportModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -507,6 +521,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=1.0.24-strengthlink"></script>
+  <script src="app.js?v=1.0.24-announcement-rich"></script>
 </body>
 </html>

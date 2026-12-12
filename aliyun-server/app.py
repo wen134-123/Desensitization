@@ -4,6 +4,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import html
 import json
 import logging
 import math
@@ -18,6 +19,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from email.utils import formatdate
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Iterator, Literal
 from urllib.parse import quote
@@ -257,8 +259,8 @@ def issue_license(order: sqlite3.Row, machine: str, connection: sqlite3.Connecti
     return {"payload": payload, "signature": base64.b64encode(signature).decode("ascii")}
 
 
-def issue_expired_license(order: sqlite3.Row, machine: str) -> dict[str, Any]:
-    """激活码已退款作废时签发已过期许可证，让客户端立即失效"""
+def issue_expired_license(order: sqlite3.Row | dict[str, Any], machine: str) -> dict[str, Any]:
+    """退款、解绑或删除授权时签发已过期许可证，让客户端联网后立即失效"""
     if LICENSE_SIGN_KEY is None:
         raise HTTPException(status_code=503, detail="授权签发未配置，请联系支持邮箱")
     expired_at = (datetime.now(timezone.utc) - timedelta(seconds=5)).replace(microsecond=0)
@@ -612,6 +614,111 @@ def is_valid_email(value: str) -> bool:
 
 def compact(value: Any, max_length: int = 255) -> str:
     return str(value or "").strip()[:max_length]
+
+
+ANNOUNCEMENT_FONT_SIZES = {12, 14, 16, 18, 20, 24, 28, 32}
+ANNOUNCEMENT_FONT_WEIGHTS = {"400", "500", "600", "700", "800"}
+
+
+def announcement_span_style(attributes: list[tuple[str, str | None]]) -> str:
+    declarations = dict(attributes).get("style") or ""
+    size: int | None = None
+    weight = ""
+    for declaration in declarations.split(";"):
+        name, separator, value = declaration.partition(":")
+        if not separator:
+            continue
+        name = name.strip().lower()
+        value = value.strip().lower()
+        if name == "font-size":
+            match = re.fullmatch(r"(\d{1,2})(?:px)?", value)
+            if match and int(match.group(1)) in ANNOUNCEMENT_FONT_SIZES:
+                size = int(match.group(1))
+        elif name == "font-weight":
+            if value == "normal":
+                value = "400"
+            elif value == "bold":
+                value = "700"
+            if value in ANNOUNCEMENT_FONT_WEIGHTS:
+                weight = value
+    styles = []
+    if size is not None:
+        styles.append(f"font-size:{size}px")
+    if weight:
+        styles.append(f"font-weight:{weight}")
+    return ";".join(styles)
+
+
+class AnnouncementSanitizer(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.stack: list[str] = []
+        self.suppressed = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style", "iframe", "object", "embed"}:
+            self.suppressed += 1
+            return
+        if self.suppressed:
+            return
+        if tag in {"p", "div"}:
+            self.parts.append("<p>")
+            self.stack.append("p")
+        elif tag == "br":
+            self.parts.append("<br>")
+        elif tag in {"strong", "b"}:
+            self.parts.append("<strong>")
+            self.stack.append("strong")
+        elif tag == "span":
+            style = announcement_span_style(attrs)
+            if style:
+                self.parts.append(f'<span style="{style}">')
+                self.stack.append("span")
+            else:
+                self.stack.append("")
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style", "iframe", "object", "embed"}:
+            if self.suppressed:
+                self.suppressed -= 1
+            return
+        if self.suppressed:
+            return
+        expected = "p" if tag in {"p", "div"} else "strong" if tag in {"strong", "b"} else "span" if tag == "span" else ""
+        if not expected or expected not in self.stack:
+            return
+        while self.stack:
+            current = self.stack.pop()
+            if current:
+                self.parts.append(f"</{current}>")
+            if current == expected:
+                break
+
+    def handle_data(self, data: str) -> None:
+        if self.suppressed:
+            return
+        text = html.escape(data, quote=False).replace("\r\n", "\n").replace("\r", "\n")
+        self.parts.append(text.replace("\n", "<br>"))
+
+    def close(self) -> None:
+        super().close()
+        while self.stack:
+            current = self.stack.pop()
+            if current:
+                self.parts.append(f"</{current}>")
+
+
+def normalize_announcement_body(value: Any) -> str:
+    parser = AnnouncementSanitizer()
+    parser.feed(str(value or ""))
+    parser.close()
+    result = "".join(parser.parts).strip()
+    if len(result) > 4000:
+        raise HTTPException(status_code=400, detail="公告正文排版后不能超过 4000 个字符，请适当精简")
+    return result
 
 
 async def send_email(to: str, subject: str, content: str) -> None:
@@ -1056,7 +1163,7 @@ class SiteBannerUpdateRequest(BaseModel):
 
 class AnnouncementRequest(BaseModel):
     title: str = Field(min_length=1, max_length=120)
-    body: str = Field(default="", max_length=4000)
+    body: str = Field(default="", max_length=12000)
     level: Literal["info", "warning", "important"] = "info"
     active: bool = True
 
@@ -1200,6 +1307,11 @@ ADMIN_TABLES = {
     "site_plans": "价格配置",
     "site_banners": "Banner 管理",
     "announcements": "客户端公告",
+}
+
+ADMIN_MANAGED_TABLES = {
+    "orders", "subscriptions", "activation_codes", "activations", "trial_requests",
+    "invoices", "refund_requests", "order_events", "auth_codes",
 }
 
 
@@ -1349,6 +1461,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
     .tab.active { background: #f2f7ff; color: #1664ff; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
+    .time-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 10px 0; border-top: 1px solid #edf2f8; border-bottom: 1px solid #edf2f8; }
+    .time-filter-bar label { display: flex; align-items: center; gap: 6px; color: #52657d; font-size: 13px; }
+    .time-filter-bar input { width: 184px; min-width: 0; padding: 8px 10px; border: 1px solid #c9d7e6; border-radius: 8px; background: #fff; color: #24364b; font: inherit; }
+    .time-filter-note { color: #7b8aa0; font-size: 12px; }
+    @media (max-width: 640px) { .time-filter-bar { align-items: flex-start; } .time-filter-bar label { width: 100%; justify-content: space-between; } .time-filter-bar input { width: min(240px, 70%); } }
     .fw-steps { flex: none; display: flex; gap: 6px; align-items: stretch; margin: 0 0 8px; padding: 6px 10px; border: 1px solid #e8eef7; border-radius: 12px; background: linear-gradient(180deg, #fbfdff, #f6f9fe); overflow-x: auto; }
     .fw-step { flex: 1 1 0; min-width: 130px; position: relative; padding: 5px 9px 5px 28px; border-radius: 9px; cursor: pointer; background: #fff; border: 1px solid #e8eef7; transition: border-color .15s, box-shadow .15s; }
     .fw-step:hover { border-color: #bcd3ff; }
@@ -1477,6 +1594,17 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .chip.warning { background: #fef4e6; color: #b45309; }
     .chip.important { background: #fdecec; color: #b91c1c; }
     .dialog select { display: block; width: 100%; margin-top: 6px; padding: 9px 12px; border: 1px solid #c9d7e6; border-radius: 10px; background: #fff; font: inherit; }
+    .announce-preview { margin-top: 10px; color: #4a5b74; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .announce-preview p { margin: 0 0 8px; white-space: normal; }
+    .announce-editor-label { margin-top: 12px; color: #24435c; font-size: 13px; font-weight: 700; }
+    .announce-editor-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; padding: 8px; border: 1px solid #d8e3ef; border-bottom: 0; border-radius: 10px 10px 0 0; background: #f7faff; }
+    .dialog .announce-editor-toolbar select { display: inline-block; width: auto; min-width: 104px; margin: 0; padding: 7px 28px 7px 10px; font-size: 13px; }
+    .announce-editor-toolbar button { padding: 7px 12px; font-size: 13px; }
+    .announce-editor-toolbar > span { color: #7b8aa0; font-size: 12px; }
+    .announce-editor { min-height: 190px; max-height: 320px; overflow-y: auto; padding: 12px 14px; border: 1px solid #c9d7e6; border-radius: 0 0 10px 10px; background: #fff; color: #1f2937; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
+    .announce-editor:focus { border-color: #2b6fff; box-shadow: 0 0 0 3px rgba(43,111,255,.1); }
+    .announce-editor p { margin: 0 0 8px; white-space: normal; }
+    .announce-editor-hint { margin: 8px 0 0; color: #b45309; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -1498,6 +1626,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
     ];
     const CUSTOM_TABLES = ["site_plans", "site_banners", "announcements"];
+    const MANAGED_TABLES = ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests", "order_events", "auth_codes"];
     let activeTable = "users";
     let activeGroup = "users";
     let searchTerm = "";
@@ -1506,6 +1635,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
     let selectedSamples = new Set();
     let selectedJobs = new Set();
     let selectedMergeJobs = new Set();
+    let selectedRecords = new Map();
+    let adminRowsById = new Map();
+    let recordCreatedFrom = "";
+    let recordCreatedTo = "";
+    let recordTimeFromInput = "";
+    let recordTimeToInput = "";
+    let deletingRecords = false;
     let flywheelTimer = null;
     let flywheelLastJob = null;
     let flywheelLastRelease = null;
@@ -1535,6 +1671,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const tables = groupTables(groupKey);
       activeTable = tables.includes(activeTable) ? activeTable : tables[0];
       searchTerm = "";
+      recordCreatedFrom = "";
+      recordCreatedTo = "";
+      recordTimeFromInput = "";
+      recordTimeToInput = "";
+      selectedRecords.clear();
       currentPage = 0;
       shell();
       refresh();
@@ -1702,8 +1843,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <div id="flywheelSteps" class="fw-steps" hidden></div>
           <div id="flywheelHint" class="fw-hint" hidden></div>
           <div class="toolbar">
-            <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){currentPage=0;refresh()}">
-            <button id="searchBtn" onclick="currentPage=0;refresh()">搜索</button>
+            <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){applyRecordFilters()}">
+            <button id="searchBtn" onclick="applyRecordFilters()">搜索</button>
+            <button id="bulkDeleteRecordsBtn" class="secondary" onclick="deleteSelectedRecords()" hidden disabled>批量删除</button>
             <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
             <button id="trainingBtn" onclick="startTraining()" ${activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs" ? "" : "hidden"}>开始训练（已审核样本）</button>
             <button id="bulkDeleteSamplesBtn" class="secondary" onclick="deleteSelectedSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>批量删除选中</button>
@@ -1713,6 +1855,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <button id="cancelAllJobsBtn" class="secondary" onclick="cancelAllJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>全部取消</button>
             <input type="file" id="sampleFile" accept=".jsonl,.json,text/plain" multiple hidden onchange="uploadTrainingSamples(this)">
             <span class="muted" id="count"></span>
+          </div>
+          <div id="recordTimeFilters" class="time-filter-bar" hidden>
+            <label>创建时间从 <input id="createdFromInput" type="datetime-local" step="60" value="${recordTimeFromInput}"></label>
+            <label>到 <input id="createdToInput" type="datetime-local" step="60" value="${recordTimeToInput}"></label>
+            <button type="button" onclick="applyRecordFilters()">应用筛选</button>
+            <button type="button" class="secondary" onclick="resetRecordFilters()">重置</button>
+            <span class="time-filter-note">按创建时间筛选，结束时间包含所选分钟</span>
           </div>
           <div id="sampleDropZone" class="drop-zone" hidden>
             <strong>拖拽导入训练样本</strong>
@@ -1751,6 +1900,19 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (cancelAllBtn) cancelAllBtn.hidden = activeTable !== "training_jobs";
       const search = document.getElementById("search");
       if (search) search.placeholder = "搜索本表全部字段，支持中文状态（如 已支付）";
+      const managed = MANAGED_TABLES.includes(activeTable);
+      const timeFilters = document.getElementById("recordTimeFilters");
+      if (timeFilters) timeFilters.hidden = !managed;
+      const bulkDelete = document.getElementById("bulkDeleteRecordsBtn");
+      if (bulkDelete) {
+        bulkDelete.hidden = !managed;
+        bulkDelete.disabled = deletingRecords || !selectedRecords.size;
+        bulkDelete.textContent = selectedRecords.size ? `批量删除（${selectedRecords.size}）` : "批量删除";
+      }
+      const fromInput = document.getElementById("createdFromInput");
+      const toInput = document.getElementById("createdToInput");
+      if (fromInput) fromInput.value = recordTimeFromInput;
+      if (toInput) toInput.value = recordTimeToInput;
     }
 
     function saveToken() {
@@ -1766,10 +1928,50 @@ ADMIN_UI_HTML = r"""<!doctype html>
       location.reload();
     }
 
+    function applyRecordFilters() {
+      const from = document.getElementById("createdFromInput")?.value || "";
+      const to = document.getElementById("createdToInput")?.value || "";
+      if (from && to && from > to) {
+        noticeDialog({ title: "时间范围不正确", message: "开始时间不能晚于结束时间。", tone: "error" });
+        return;
+      }
+      recordTimeFromInput = from;
+      recordTimeToInput = to;
+      recordCreatedFrom = from ? new Date(from).toISOString() : "";
+      if (to) {
+        const end = new Date(to);
+        end.setMinutes(end.getMinutes() + 1);
+        recordCreatedTo = end.toISOString();
+      } else {
+        recordCreatedTo = "";
+      }
+      selectedRecords.clear();
+      currentPage = 0;
+      refresh();
+    }
+
+    function resetRecordFilters() {
+      recordCreatedFrom = "";
+      recordCreatedTo = "";
+      recordTimeFromInput = "";
+      recordTimeToInput = "";
+      selectedRecords.clear();
+      searchTerm = "";
+      currentPage = 0;
+      document.getElementById("search").value = "";
+      setActiveTab();
+      refresh();
+    }
+
     function selectTable(key) {
       activeTable = key;
       activeGroup = groupFor(key);
       searchTerm = "";
+      recordCreatedFrom = "";
+      recordCreatedTo = "";
+      recordTimeFromInput = "";
+      recordTimeToInput = "";
+      selectedRecords.clear();
       currentPage = 0;
       selectedSamples.clear();
       selectedJobs.clear();
@@ -1830,6 +2032,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const isTrainingJob = data.table === "training_jobs";
       const isReleaseJob = data.table === "release_jobs";
       const isTrainingSample = data.table === "training_samples";
+      const isManaged = MANAGED_TABLES.includes(data.table);
+      adminRowsById = new Map(rows.map((row) => [String(row.id), row]));
       const STATUS_LABELS = {
         orders: { pending: "待支付", paid: "已支付", refunded: "已退款", cancelled: "已取消" },
         invoices: { pending: "待开具", issued: "已开具", rejected: "已驳回", cancelled: "已撤销" },
@@ -1897,8 +2101,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
         return value;
       };
       const isFeedback = data.table === "user_feedback";
-      const actionHead = isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
-      const actionCell = (row) => isInvoice
+      const actionHead = isManaged || isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
+      const baseActionCell = (row) => isInvoice
         ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="issueInvoice('${row.invoice_no}')">开具</button><button class="link-btn" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
           ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="decideRefund('${row.refund_no}','approved')">批准</button><button class="link-btn danger" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
@@ -1907,21 +2111,27 @@ ADMIN_UI_HTML = r"""<!doctype html>
             : isFeedbackSubmission
               ? `<td class="actions">${row.review_status === "pending" ? `<button class="link-btn" onclick="reviewFeedbackSubmission('${row.submission_id}','approved')">通过</button><button class="link-btn danger" onclick="reviewFeedbackSubmission('${row.submission_id}','rejected')">拒绝</button>` : ""}</td>`
               : isTrainingJob
-                ? `<td class="actions">${
-                    row.status === "completed"
-                      ? (row.gate_status === "passed"
-                          ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button> ${row.requested_by === "admin_merge" ? "" : `<button class="link-btn" onclick="restoreJobSamples('${row.job_no}')">恢复样本</button>`}`
-                          : `<span class="muted">门禁未通过</span>`)
-                      : `${
-                          row.status === "running" || row.status === "failed"
-                            ? `<button class="link-btn" onclick="resetJob('training','${row.job_no}')">重置</button>`
-                            : ""
-                        }${
-                          row.status === "pending" || row.status === "failed"
-                            ? `<button class="link-btn danger" onclick="cancelTrainingJob('${row.job_no}')">取消任务</button>`
-                            : ""
-                        }`
-                  }</td>`
+                ? `<td class="actions">${(() => {
+                    if (row.status !== "completed") {
+                      const reset = row.status === "running" || row.status === "failed"
+                        ? `<button class="link-btn" onclick="resetJob('training','${row.job_no}')">重置</button>`
+                        : "";
+                      const cancel = row.status === "pending" || row.status === "failed"
+                        ? `<button class="link-btn danger" onclick="cancelTrainingJob('${row.job_no}')">取消任务</button>`
+                        : "";
+                      return reset + cancel;
+                    }
+                    if (row.gate_status !== "passed") return `<span class="muted">门禁未通过</span>`;
+                    if (row.release_status === "completed") {
+                      return `<span class="muted">已发版 ${escapeHtml(row.release_no)}${row.release_version ? " · v" + escapeHtml(row.release_version) : ""}</span>`;
+                    }
+                    if (row.release_status === "pending" || row.release_status === "running") {
+                      return `<span class="muted">${row.release_status === "pending" ? "发版排队中" : "发版打包中"}</span>`;
+                    }
+                    const retryHint = row.release_status === "failed" ? `<span class="muted">上次发版失败，可重新提交</span> ` : "";
+                    const restore = row.requested_by === "admin_merge" ? "" : `<button class="link-btn" onclick="restoreJobSamples('${row.job_no}')">恢复样本</button>`;
+                    return `${retryHint}<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button> ${restore}`;
+                  })()}</td>`
                 : isReleaseJob
                   ? `<td class="actions">${row.status === "running" || row.status === "failed"
                       ? `<button class="link-btn" onclick="resetJob('release','${row.release_no}')">重置</button>`
@@ -1931,13 +2141,27 @@ ADMIN_UI_HTML = r"""<!doctype html>
                   : isOrders
                 ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
                 : "";
+      const actionCell = (row) => {
+        const base = baseActionCell(row);
+        if (!isManaged) return base;
+        const id = escapeHtml(String(row.id));
+        const deleteButton = `<button class="link-btn danger" data-record-id="${id}" onclick="deleteAdminRecord(this.dataset.recordId)">删除</button>`;
+        return base ? base.replace("</td>", `${deleteButton}</td>`) : `<td class="actions">${deleteButton}</td>`;
+      };
       const filterRow = "";
-      const selectable = isTrainingSample || isTrainingJob;
-      const selectHead = selectable ? `<th class="select-col"><input type="checkbox" id="${isTrainingJob ? "jobSelectAll" : "sampleSelectAll"}" aria-label="全选本页"></th>` : "";
+      const selectable = isTrainingSample || isTrainingJob || isManaged;
+      const selectHead = isManaged
+        ? '<th class="select-col"><input type="checkbox" id="adminRecordSelectAll" aria-label="全选当前页"></th>'
+        : isTrainingSample || isTrainingJob
+          ? `<th class="select-col"><input type="checkbox" id="${isTrainingJob ? "jobSelectAll" : "sampleSelectAll"}" aria-label="全选本页"></th>`
+          : "";
       const bodyRows = rows.length
         ? rows.map((row) => {
             let selectCell = "";
-            if (isTrainingSample) {
+            if (isManaged) {
+              const id = escapeHtml(String(row.id));
+              selectCell = `<td class="select-col"><input type="checkbox" class="admin-record-check" data-id="${id}" ${selectedRecords.has(String(row.id)) ? "checked" : ""} aria-label="选择记录 ${id}"></td>`;
+            } else if (isTrainingSample) {
               selectCell = `<td class="select-col"><input type="checkbox" class="sample-check" data-id="${row.id}" ${selectedSamples.has(row.id) ? "checked" : ""} aria-label="选择样本 ${row.id}"></td>`;
             } else if (isTrainingJob) {
               const cancellable = row.status === "pending" || row.status === "failed";
@@ -1950,7 +2174,45 @@ ADMIN_UI_HTML = r"""<!doctype html>
           }).join("")
         : `<tr><td class="empty" colspan="${columns.length + (actionHead ? 1 : 0) + (selectable ? 1 : 0)}">暂无数据</td></tr>`;
       document.getElementById("result").innerHTML = `<table><thead><tr>${selectHead}${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr>${filterRow}</thead><tbody>${bodyRows}</tbody></table>`;
-      if (selectable) bindTableSelection();
+      if (isTrainingSample || isTrainingJob) bindTableSelection();
+      if (isManaged) bindAdminRecordSelection();
+    }
+
+    function bindAdminRecordSelection() {
+      const checks = Array.from(document.querySelectorAll(".admin-record-check"));
+      const selectAll = document.getElementById("adminRecordSelectAll");
+      const sync = () => {
+        const button = document.getElementById("bulkDeleteRecordsBtn");
+        if (button) {
+          button.disabled = deletingRecords || !selectedRecords.size;
+          button.textContent = selectedRecords.size ? `批量删除（${selectedRecords.size}）` : "批量删除";
+        }
+        if (selectAll) {
+          const count = checks.filter((box) => box.checked).length;
+          selectAll.checked = checks.length > 0 && count === checks.length;
+          selectAll.indeterminate = count > 0 && count < checks.length;
+        }
+      };
+      checks.forEach((box) => {
+        box.addEventListener("change", () => {
+          const id = String(box.dataset.id);
+          if (box.checked) selectedRecords.set(id, adminRowsById.get(id));
+          else selectedRecords.delete(id);
+          sync();
+        });
+      });
+      if (selectAll) {
+        selectAll.addEventListener("change", () => {
+          checks.forEach((box) => {
+            box.checked = selectAll.checked;
+            const id = String(box.dataset.id);
+            if (box.checked) selectedRecords.set(id, adminRowsById.get(id));
+            else selectedRecords.delete(id);
+          });
+          sync();
+        });
+      }
+      sync();
     }
 
     function bindTableSelection() {
@@ -2274,7 +2536,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     async function uploadSamplesFiles(files) {
       const list = Array.from(files || []).filter(Boolean);
       if (!list.length) return;
-      const totals = { files: 0, parsed: 0, inserted: 0, restored: 0, skipped: 0, errors: [] };
+      const totals = { files: 0, parsed: 0, inserted: 0, restored: 0, skipped: 0, errors: [], stats: null };
       for (const file of list) {
         if (file.size > 30 * 1024 * 1024) {
           totals.errors.push(`${file.name}：超过 30MB，已跳过`);
@@ -2299,6 +2561,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
           totals.inserted += payload.inserted || 0;
           totals.restored += payload.restored || 0;
           totals.skipped += payload.skipped_duplicate || 0;
+          if (payload.stats) {
+            if (!totals.stats) totals.stats = { positive: 0, negative: 0, negative_with_company: 0, negative_with_person: 0, negative_with_address: 0, conflict_count: 0 };
+            for (const k of Object.keys(totals.stats)) totals.stats[k] += payload.stats[k] || 0;
+          }
           (payload.errors || []).forEach((item) => totals.errors.push(list.length > 1 ? `${file.name}｜${item}` : item));
         } catch (err) {
           totals.errors.push(`${file.name}：${err.message}`);
@@ -2307,6 +2573,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
       let msg = `文件 ${totals.files} 个，解析 ${totals.parsed} 条，成功导入 ${totals.inserted} 条`;
       if (totals.restored) msg += `，恢复已删除样本 ${totals.restored} 条`;
       if (totals.skipped) msg += `，重复跳过 ${totals.skipped} 条`;
+      if (totals.stats) {
+        const s = totals.stats;
+        const ratio = (s.positive + s.negative) ? (s.negative / (s.positive + s.negative) * 100).toFixed(1) : 0;
+        msg += `\n\n样本构成：正例 ${s.positive} 条，负例 ${s.negative} 条（占比 ${ratio}%）`;
+        msg += `\n可疑负例（建议人工复核）：含公司名 ${s.negative_with_company} 条、含人名 ${s.negative_with_person} 条、含地址 ${s.negative_with_address} 条、标签冲突 ${s.conflict_count} 条`;
+        if (ratio > 60) msg += `\n⚠ 负例占比超过 60%，可能导致模型学成漏识别，请谨慎发起训练。`;
+      }
       if (totals.errors.length) {
         msg += `\n\n错误（共 ${totals.errors.length} 条，仅显示前 10 条）：\n`;
         msg += totals.errors.slice(0, 10).join("\n");
@@ -2575,6 +2848,89 @@ ADMIN_UI_HTML = r"""<!doctype html>
         document.addEventListener("keydown", onKey);
         overlay.querySelector('[data-act="confirm"]').focus();
       });
+    }
+
+    function adminRecordDescription(row, id) {
+      if (!row) return id;
+      const identity = row.order_no || row.code || row.activation_code || row.invoice_no || row.refund_no || row.email || row["邮箱"] || row.id;
+      const details = [];
+      if (row.email && row.email !== identity) details.push(`邮箱 ${row.email}`);
+      if (row.order_no && row.order_no !== identity) details.push(`订单 ${row.order_no}`);
+      if (row.machine_id) details.push(`设备 ${row.machine_id}`);
+      if (row.event) details.push(`事件 ${row.event}`);
+      return `${identity}${details.length ? `（${details.join(" · ")}）` : ""}`;
+    }
+
+    function adminDeleteImpact(table) {
+      const impacts = {
+        orders: "将同步删除该订单的订阅、全部激活码、设备绑定、退款/开票记录及订单事件。不会自动执行支付宝退款或撤销真实发票；客户端联网心跳后对应付费授权失效。",
+        subscriptions: "将连同所属订单一起删除，并同步清理全部激活码、设备绑定、退款/开票记录及订单事件。不会自动退款或撤销真实发票；客户端联网心跳后对应付费授权失效。",
+        activation_codes: "将同步删除该激活码的设备绑定及关联退款/开票记录，同订单其他激活码保留。不会自动退款或撤销真实发票；对应设备联网心跳后授权失效。",
+        activations: "只解除所选设备绑定，订单和激活码保留，可重新激活；对应设备联网心跳后当前授权失效。",
+        trial_requests: "删除后官网不再显示该试用，当前试用客户端联网心跳后失效；用户重新登录时可能按现行规则重新获得试用。",
+        invoices: "只删除官网和后台中的开票申请记录，不会撤销已经开具的真实发票，也不会执行退款。",
+        refund_requests: "只删除退款申请记录，不会执行或撤回支付宝退款；已作废的激活码不会因此恢复。删除待审核申请后，对应激活限制会解除。",
+        order_events: "只删除所选订单事件，不删除订单，也不影响客户端授权。",
+        auth_codes: "删除后对应邮箱验证码立即不可用，用户仍可重新获取验证码；不会删除账号或订单。",
+      };
+      return impacts[table] || "删除后不可恢复。";
+    }
+
+    async function deleteAdminRecords(ids) {
+      if (deletingRecords || !ids.length) return;
+      const rows = ids.map((id) => selectedRecords.get(String(id)) || adminRowsById.get(String(id)));
+      const details = rows.slice(0, 8).map((row, index) => `${index + 1}. ${adminRecordDescription(row, ids[index])}`);
+      if (ids.length > 8) details.push(`… 另有 ${ids.length - 8} 条记录`);
+      const tableLabel = TABLES[activeTable] || activeTable;
+      const message = `数据类型：${tableLabel}\n删除数量：${ids.length} 条\n\n删除信息：\n${details.join("\n")}\n\n操作影响：\n${adminDeleteImpact(activeTable)}\n\n此操作不可撤销，请再次核对。`;
+      const confirmed = await confirmDialog({
+        title: ids.length > 1 ? `确认批量删除 ${ids.length} 条记录？` : "确认删除这条记录？",
+        message,
+        eyebrow: "高风险操作 · 二次确认",
+        confirmText: `确认删除 ${ids.length} 条`,
+        danger: true,
+      });
+      if (!confirmed) return;
+      deletingRecords = true;
+      setActiveTab();
+      try {
+        const response = await fetch("/api/v1/admin/db/delete", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`,
+          },
+          body: JSON.stringify({ table: activeTable, ids: ids.map(String) }),
+        });
+        if (response.status === 401) {
+          sessionStorage.removeItem("bidredact_admin_token");
+          location.reload();
+          return;
+        }
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || payload.error || "删除失败");
+        ids.forEach((id) => selectedRecords.delete(String(id)));
+        await refresh();
+        const missing = (payload.missing || []).length;
+        await noticeDialog({
+          title: "删除完成",
+          message: `已删除 ${payload.deleted || 0} 条${tableLabel}记录。${missing ? `另有 ${missing} 条已不存在。` : ""}`,
+          tone: "success",
+        });
+      } catch (error) {
+        await noticeDialog({ title: "删除失败", message: error.message || "操作未完成，请稍后重试。", tone: "error" });
+      } finally {
+        deletingRecords = false;
+        setActiveTab();
+      }
+    }
+
+    function deleteAdminRecord(id) {
+      deleteAdminRecords([String(id)]);
+    }
+
+    function deleteSelectedRecords() {
+      deleteAdminRecords(Array.from(selectedRecords.keys()));
     }
 
     function noticeDialog({ title, message, eyebrow = "提示", tone = "info", okText = "知道了" }) {
@@ -2971,6 +3327,93 @@ ADMIN_UI_HTML = r"""<!doctype html>
     }
 
     let announcementCache = {};
+    let announcementSavedRange = null;
+
+    function announcementSafeStyle(style) {
+      let size = "";
+      let weight = "";
+      String(style || "").split(";").forEach((declaration) => {
+        const separator = declaration.indexOf(":");
+        if (separator < 0) return;
+        const name = declaration.slice(0, separator).trim().toLowerCase();
+        const value = declaration.slice(separator + 1).trim().toLowerCase();
+        if (name === "font-size") {
+          const match = /^(\d{1,2})(?:px)?$/.exec(value);
+          if (match && [12, 14, 16, 18, 20, 24, 28, 32].includes(Number(match[1]))) size = `${Number(match[1])}px`;
+        } else if (name === "font-weight") {
+          const normalized = value === "normal" ? "400" : value === "bold" ? "700" : value;
+          if (["400", "500", "600", "700", "800"].includes(normalized)) weight = normalized;
+        }
+      });
+      return `${size ? `font-size:${size}` : ""}${size && weight ? ";" : ""}${weight ? `font-weight:${weight}` : ""}`;
+    }
+
+    function sanitizeAnnouncementHtml(value) {
+      const documentNode = new DOMParser().parseFromString(String(value || ""), "text/html");
+      documentNode.body.querySelectorAll("script,style,iframe,object,embed,link,meta").forEach((element) => element.remove());
+      Array.from(documentNode.body.querySelectorAll("*")).forEach((element) => {
+        const tag = element.tagName.toUpperCase();
+        if (!["P", "DIV", "BR", "STRONG", "B", "SPAN"].includes(tag)) {
+          element.replaceWith(...Array.from(element.childNodes));
+          return;
+        }
+        const safeStyle = tag === "SPAN" ? announcementSafeStyle(element.getAttribute("style")) : "";
+        Array.from(element.attributes).forEach((attribute) => element.removeAttribute(attribute.name));
+        if (safeStyle) element.setAttribute("style", safeStyle);
+      });
+      return documentNode.body.innerHTML;
+    }
+
+    function announcementBodyToEditorHtml(value) {
+      const body = String(value || "");
+      if (/<\s*(p|div|br|strong|b|span)(?:\s[^>]*)?>/i.test(body)) return sanitizeAnnouncementHtml(body);
+      return escapeHtml(body).replace(/\r?\n/g, "<br>");
+    }
+
+    function saveAnnouncementSelection() {
+      const editor = document.getElementById("announceBodyEditor");
+      const selection = window.getSelection();
+      if (editor && selection && selection.rangeCount && editor.contains(selection.anchorNode)) {
+        announcementSavedRange = selection.getRangeAt(0).cloneRange();
+      }
+    }
+
+    function restoreAnnouncementSelection() {
+      const editor = document.getElementById("announceBodyEditor");
+      if (!editor) return;
+      editor.focus();
+      if (!announcementSavedRange) return;
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(announcementSavedRange);
+    }
+
+    function setAnnouncementStyle(property, value) {
+      if (!value) return;
+      restoreAnnouncementSelection();
+      const selection = window.getSelection();
+      if (!selection || !selection.rangeCount || selection.isCollapsed) {
+        document.getElementById("announceEditorHint").hidden = false;
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      const span = document.createElement("span");
+      span.style[property] = value;
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(span);
+      selection.removeAllRanges();
+      selection.addRange(nextRange);
+      announcementSavedRange = nextRange.cloneRange();
+      document.getElementById("announceEditorHint").hidden = true;
+    }
+
+    function clearAnnouncementFormat() {
+      restoreAnnouncementSelection();
+      document.execCommand("removeFormat", false);
+      saveAnnouncementSelection();
+    }
 
     async function renderAnnouncementConfig(result, countEl) {
       const data = await api("/api/v1/admin/announcements");
@@ -2988,7 +3431,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <b>${escapeHtml(item.title)}</b>
             <span class="announce-meta">${item.active ? "已启用" : "已停用"} · ${formatAdminDate(item.updated_at || item.created_at)}</span>
           </header>
-          <p>${escapeHtml(item.body || "（无正文）")}</p>
+          <div class="announce-preview">${sanitizeAnnouncementHtml(item.body) || "（无正文）"}</div>
           <div class="custom-actions">
             <button type="button" onclick="openAnnouncementDialog(${item.id})">编辑</button>
             <button type="button" class="secondary" onclick="deleteAnnouncement(${item.id})">删除</button>
@@ -3001,12 +3444,24 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const item = announcementCache[id] || { title: "", body: "", level: "info", active: true };
       document.body.insertAdjacentHTML("beforeend", `
         <div class="overlay" id="announcementOverlay">
-          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="announcementDialogTitle" style="width:min(640px,100%)">
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="announcementDialogTitle" style="width:min(720px,100%)">
             <button class="modal-close" type="button" onclick="closeAnnouncementDialog()" aria-label="关闭">×</button>
             <h3 id="announcementDialogTitle">${id ? "编辑公告" : "新建公告"}</h3>
             <div class="dialog-body">
               <label>标题<input id="announceTitleInput" maxlength="120" value="${escapeHtml(item.title || "")}"></label>
-              <label>正文<textarea id="announceBodyInput" rows="6" maxlength="4000">${escapeHtml(item.body || "")}</textarea></label>
+              <div class="announce-editor-label">正文</div>
+              <div class="announce-editor-toolbar" aria-label="公告排版工具">
+                <select aria-label="字重" onchange="setAnnouncementStyle('fontWeight',this.value);this.selectedIndex=0">
+                  <option value="">字重</option><option value="400">常规</option><option value="500">中等</option><option value="600">半粗</option><option value="700">加粗</option><option value="800">特粗</option>
+                </select>
+                <select aria-label="字号" onchange="setAnnouncementStyle('fontSize',this.value);this.selectedIndex=0">
+                  <option value="">字号</option><option value="12px">12 px</option><option value="14px">14 px</option><option value="16px">16 px</option><option value="18px">18 px</option><option value="20px">20 px</option><option value="24px">24 px</option><option value="28px">28 px</option><option value="32px">32 px</option>
+                </select>
+                <button type="button" class="secondary" onclick="clearAnnouncementFormat()">清除格式</button>
+                <span>选中文字后设置字重或字号，Enter 换行</span>
+              </div>
+              <div id="announceBodyEditor" class="announce-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="公告正文" onmouseup="saveAnnouncementSelection()" onkeyup="saveAnnouncementSelection()" onblur="saveAnnouncementSelection()"></div>
+              <p class="announce-editor-hint" id="announceEditorHint" hidden>请先在正文中选中文字，再设置字重或字号。</p>
               <label>级别
                 <select id="announceLevelInput">
                   <option value="info" ${item.level === "info" ? "selected" : ""}>普通</option>
@@ -3023,6 +3478,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
             </div>
           </div>
         </div>`);
+      announcementSavedRange = null;
+      document.getElementById("announceBodyEditor").innerHTML = announcementBodyToEditorHtml(item.body || "");
     }
 
     function closeAnnouncementDialog() {
@@ -3032,7 +3489,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     async function submitAnnouncement(id) {
       const title = document.getElementById("announceTitleInput").value.trim();
-      const body = document.getElementById("announceBodyInput").value;
+      const body = sanitizeAnnouncementHtml(document.getElementById("announceBodyEditor").innerHTML);
       const level = document.getElementById("announceLevelInput").value;
       const active = document.getElementById("announceActiveInput").checked;
       const errorBox = document.getElementById("announceError");
@@ -3095,6 +3552,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
           offset: String(currentPage * pageSize),
         });
         if (searchTerm) params.set("search", searchTerm);
+        if (MANAGED_TABLES.includes(activeTable)) {
+          if (recordCreatedFrom) params.set("created_from", recordCreatedFrom);
+          if (recordCreatedTo) params.set("created_to", recordCreatedTo);
+        }
         const rows = await api(`/api/v1/admin/db/rows/${activeTable}?${params.toString()}`);
         renderRows(rows);
       } catch (error) {
@@ -3320,6 +3781,114 @@ def parse_imported_training_samples(content: str) -> tuple[list[dict], list[str]
             "note": str(row.get("note") or "").strip() or None,
         })
     return samples, errors
+
+
+# ===== 训练样本导入预校验 =====
+# 负例（reject / spans 为空）占比上限：负例过多会压过正例，把模型训成"漏识别"
+# （线上事故中负例占比 70.6%，导致公司名整句漏识别、门禁失败）
+TRAINING_NEG_RATIO_MAX = 0.6
+# 负例文本里若出现以下"完整公司后缀"且前缀不是泛指修饰词，判定负例混进了真实公司名
+_TRAINING_COMPANY_SUFFIX_RE = re.compile(
+    r"[一-龥A-Za-z0-9（）()·]{2,12}?(?:股份有限公司|有限责任公司|有限公司|集团公司|集团|事务所|研究院|设计院|合作社)"
+)
+# 公司名前紧邻这些泛指修饰词时，视为合法的行业泛指负例（如"所属公司""下属公司"），不拦截
+_TRAINING_GENERIC_PREFIX_RE = re.compile(
+    r"(?:所属|下属|全资|关联|控股|参股|同一控制下|两家|各|等|本|其|该|投标|供应|中标|成交|候选"
+    r"|潜在|合格|所有|任意|相关|类似|同类型|各类|多家|任意一家|以上|以下|母公司|子公司|分公司)$"
+)
+# 负例中含具体人名/地址线索（仅统计预警，默认不拦截，避免误伤合法负例）
+_TRAINING_PERSON_RE = re.compile(
+    r"(?:联系人|负责人|授权代表|经办人|法人代表|法定代表人|项目经理|项目负责人|专员|工程师"
+    r"|会计师|律师|评审专家|股东|报关员|实施经理|法定代表人)[：:]?\s*[一-龥]{2,4}"
+)
+_TRAINING_ADDRESS_RE = re.compile(
+    r"(?:地址|住所地|位于|注册地址|办公地址|经营地址|送达地址)[^，。；；]{3,40}?"
+    r"(?:号|路|街|大道|层|楼|室|号院|大厦|广场)"
+)
+
+
+def _negative_contains_company(text: str) -> str | None:
+    """若负例文本里含有非泛指的完整公司名，返回该公司名；否则返回 None。"""
+    for match in _TRAINING_COMPANY_SUFFIX_RE.finditer(text):
+        entity = match.group(0)
+        prefix = text[max(0, match.start() - 4):match.start()]
+        if _TRAINING_GENERIC_PREFIX_RE.search(prefix):
+            continue
+        return entity
+    return None
+
+
+def validate_training_samples(samples: list[dict]) -> tuple[list[str], dict]:
+    """导入前的样本健康度校验。
+
+    返回 (blocking_errors, stats)：
+      - blocking_errors 非空时应拒绝导入（不写库），把错误逐条返回给管理员；
+      - stats 始终返回，成功导入时也展示正/负例数量与可疑负例数，便于管理员核对。
+    """
+    total = len(samples)
+    positive = [s for s in samples if s.get("decision") == "accept"]
+    negative = [s for s in samples if s.get("decision") != "accept"]
+    stats: dict[str, Any] = {
+        "total": total,
+        "positive": len(positive),
+        "negative": len(negative),
+        "negative_with_company": 0,
+        "negative_with_person": 0,
+        "negative_with_address": 0,
+        "conflict_count": 0,
+    }
+    errors: list[str] = []
+
+    # 1) 负例里混进真实公司名（本次事故的直接根因）
+    bad_company_examples: list[str] = []
+    for idx, sample in enumerate(negative, 1):
+        entity = _negative_contains_company(sample.get("text") or "")
+        if entity:
+            stats["negative_with_company"] += 1
+            if len(bad_company_examples) < 8:
+                bad_company_examples.append(f"第{idx}条负例含公司名「{entity}」")
+    if stats["negative_with_company"]:
+        errors.append(
+            f"发现 {stats['negative_with_company']} 条负例的文本里含有完整公司名"
+            f"（负例整句会被标为 O，等于教模型'不要识别公司'，会导致公司名漏识别、门禁失败）。"
+            f"示例：{ '；'.join(bad_company_examples) }。请把这些句子改为正例或删除后重导。"
+        )
+
+    # 2) 同一 (domain, text) 在本批里既有 accept 又有 reject → 标签冲突
+    decision_by_key: dict[tuple[str, str], str] = {}
+    conflict_examples: list[str] = []
+    for idx, sample in enumerate(samples, 1):
+        key = (sample.get("domain") or "", sample.get("text") or "")
+        prev = decision_by_key.get(key)
+        if prev and prev != sample.get("decision") and len(conflict_examples) < 5:
+            conflict_examples.append(f"第{idx}条「{key[1][:30]}」同时标为正例和负例")
+        decision_by_key.setdefault(key, sample.get("decision"))
+    stats["conflict_count"] = len(conflict_examples)
+    if conflict_examples:
+        errors.append(
+            f"发现同一条文本同时被标为正例和负例（标签矛盾，模型无法学习）："
+            + "；".join(conflict_examples)
+        )
+
+    # 3) 负例占比过高
+    if total > 0:
+        ratio = len(negative) / total
+        if ratio > TRAINING_NEG_RATIO_MAX:
+            errors.append(
+                f"负例占比 {ratio * 100:.1f}% 超过 {TRAINING_NEG_RATIO_MAX * 100:.0f}% 上限"
+                f"（正例 {len(positive)} / 负例 {len(negative)}）。负例过多会压制正例，"
+                f"导致模型学成漏识别，请补充正例或删减负例后重导。"
+            )
+
+    # 仅统计预警，不拦截
+    for sample in negative:
+        text = sample.get("text") or ""
+        if _TRAINING_PERSON_RE.search(text):
+            stats["negative_with_person"] += 1
+        if _TRAINING_ADDRESS_RE.search(text):
+            stats["negative_with_address"] += 1
+
+    return errors, stats
 
 
 def imported_training_rows(
@@ -3690,6 +4259,13 @@ async def import_training_samples(
     if not samples:
         detail = "；".join(errors[:10]) if errors else "未解析到任何有效样本"
         raise HTTPException(status_code=400, detail=detail)
+    # 导入前预校验：数据有问题直接拦截，不写库，避免训练一个多小时后才发现门禁失败
+    blocking_errors, stats = validate_training_samples(samples)
+    if blocking_errors:
+        raise HTTPException(
+            status_code=400,
+            detail="样本校验未通过，已阻止导入（未写入任何数据）：\n" + "\n".join(blocking_errors),
+        )
     timestamp = now_iso()
     inserted = 0
     restored = 0
@@ -3732,6 +4308,7 @@ async def import_training_samples(
         "restored": restored,
         "skipped_duplicate": skipped,
         "errors": errors[:50],
+        "stats": stats,
     }
 
 
@@ -4659,6 +5236,19 @@ def admin_db_tables(_: None = Depends(require_admin_token)) -> dict[str, Any]:
     return {"tables": counts}
 
 
+def admin_time_bound(value: str, label: str) -> datetime | None:
+    text = compact(value, 50)
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"{label}格式不正确") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 @app.get("/api/v1/admin/db/rows/{table}")
 def admin_db_rows(
     table: str,
@@ -4666,12 +5256,20 @@ def admin_db_rows(
     offset: int = 0,
     search: str = "",
     filters: str = "",
+    created_from: str = "",
+    created_to: str = "",
     _: None = Depends(require_admin_token),
 ) -> dict[str, Any]:
     if table not in ADMIN_TABLES:
         raise HTTPException(status_code=404, detail="table not found")
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
+    start_time = admin_time_bound(created_from, "开始时间")
+    end_time = admin_time_bound(created_to, "结束时间")
+    if (start_time or end_time) and table not in ADMIN_MANAGED_TABLES:
+        raise HTTPException(status_code=400, detail="该数据表不支持创建时间筛选")
+    if start_time and end_time and start_time > end_time:
+        raise HTTPException(status_code=400, detail="开始时间不能晚于结束时间")
     connection = connect_db()
     try:
         columns = [row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()]
@@ -4683,6 +5281,12 @@ def admin_db_rows(
         if table == "training_samples":
             # 软删除的样本不展示
             clauses.append("deleted_at IS NULL")
+        if start_time:
+            clauses.append('julianday("created_at") >= julianday(?)')
+            params.append(start_time.isoformat())
+        if end_time:
+            clauses.append('julianday("created_at") < julianday(?)')
+            params.append(end_time.isoformat())
         if search:
             escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             search_clauses = [
@@ -4724,6 +5328,22 @@ def admin_db_rows(
         subscriptions: dict[str, sqlite3.Row] = {}
         legacy_licensed: set[str] = set()
         event_emails: dict[str, str] = {}
+        job_releases: dict[str, dict[str, Any]] = {}
+        if table == "training_jobs" and rows:
+            # 训练任务与发版任务的关联：用于在列表里直接判断该任务是否已发版
+            job_nos = [str(row["job_no"]) for row in rows]
+            placeholders = ",".join("?" * len(job_nos))
+            for release_row in connection.execute(
+                f"""SELECT job_no, release_no, version, status FROM release_jobs
+                    WHERE job_no IN ({placeholders}) ORDER BY id DESC""",
+                job_nos,
+            ):
+                key = str(release_row["job_no"])
+                latest = dict(release_row)
+                current = job_releases.get(key)
+                # 优先展示有效发版记录，只有全部失败时才回落到失败记录
+                if current is None or (current["status"] == "failed" and latest["status"] != "failed"):
+                    job_releases[key] = latest
         if table == "order_events" and rows:
             order_ids = [str(row["order_id"]) for row in rows]
             placeholders = ",".join("?" * len(order_ids))
@@ -4768,6 +5388,11 @@ def admin_db_rows(
             item["plan"] = plan_label(str(row["plan"]))
         if table == "order_events":
             item["邮箱"] = event_emails.get(str(row["order_id"]), "")
+        if table == "training_jobs":
+            release = job_releases.get(str(row["job_no"]))
+            item["release_no"] = release["release_no"] if release else ""
+            item["release_status"] = release["status"] if release else ""
+            item["release_version"] = release["version"] if release else ""
         if table == "trial_requests":
             if row["status"] != "activated":
                 item["试用剩余天数"] = "激活后开始计算"
@@ -4799,6 +5424,87 @@ def admin_db_rows(
                 )
         records.append(item)
     return {"table": table, "columns": columns, "rows": records, "total": total}
+
+
+def delete_orders_by_ids(connection: sqlite3.Connection, order_ids: list[str]) -> None:
+    if not order_ids:
+        return
+    placeholders = ",".join("?" * len(order_ids))
+    orders = connection.execute(
+        f"SELECT id, order_no FROM orders WHERE id IN ({placeholders})", order_ids
+    ).fetchall()
+    order_nos = [str(row["order_no"]) for row in orders]
+    if order_nos:
+        code_placeholders = ",".join("?" * len(order_nos))
+        for table in ("refund_requests", "invoices", "activations", "activation_codes", "subscriptions"):
+            connection.execute(f"DELETE FROM {table} WHERE order_no IN ({code_placeholders})", order_nos)
+    if orders:
+        id_placeholders = ",".join("?" * len(order_ids))
+        connection.execute(f"DELETE FROM order_events WHERE order_id IN ({id_placeholders})", order_ids)
+        connection.execute(f"DELETE FROM orders WHERE id IN ({id_placeholders})", order_ids)
+
+
+def delete_managed_records(connection: sqlite3.Connection, table: str, ids: list[str]) -> list[sqlite3.Row]:
+    placeholders = ",".join("?" * len(ids))
+    rows = connection.execute(f'SELECT * FROM "{table}" WHERE id IN ({placeholders})', ids).fetchall()
+    if not rows:
+        return []
+    found_ids = [str(row["id"]) for row in rows]
+    found_placeholders = ",".join("?" * len(found_ids))
+    if table == "orders":
+        delete_orders_by_ids(connection, found_ids)
+        return rows
+    if table == "subscriptions":
+        delete_orders_by_ids(connection, [str(row["order_id"]) for row in rows])
+        return rows
+    if table == "activation_codes":
+        codes = [str(row["code"]) for row in rows]
+        order_nos = sorted({str(row["order_no"]) for row in rows})
+        code_placeholders = ",".join("?" * len(codes))
+        for related in ("activations", "refund_requests", "invoices"):
+            connection.execute(f"DELETE FROM {related} WHERE activation_code IN ({code_placeholders})", codes)
+        connection.execute(f"DELETE FROM activation_codes WHERE id IN ({found_placeholders})", found_ids)
+        for order_no in order_nos:
+            connection.execute(
+                f"""UPDATE orders SET activation_code = (
+                        SELECT code FROM activation_codes WHERE order_no = ? ORDER BY slot LIMIT 1
+                    ) WHERE order_no = ? AND activation_code IN ({code_placeholders})""",
+                [order_no, order_no, *codes],
+            )
+        return rows
+    connection.execute(f'DELETE FROM "{table}" WHERE id IN ({found_placeholders})', found_ids)
+    return rows
+
+
+class AdminRecordDeleteRequest(BaseModel):
+    table: str
+    ids: list[str] = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/v1/admin/db/delete")
+def admin_delete_records(
+    payload: AdminRecordDeleteRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    table = compact(payload.table, 50)
+    if table not in ADMIN_MANAGED_TABLES:
+        raise HTTPException(status_code=400, detail="该数据表不支持删除")
+    ids = list(dict.fromkeys(value for item in payload.ids if (value := compact(item, 100))))
+    if not ids:
+        raise HTTPException(status_code=400, detail="请选择要删除的记录")
+    connection = connect_db()
+    try:
+        with connection:
+            deleted_rows = delete_managed_records(connection, table, ids)
+        found_ids = {str(row["id"]) for row in deleted_rows}
+        return {
+            "ok": True,
+            "table": table,
+            "deleted": len(deleted_rows),
+            "missing": [item for item in ids if item not in found_ids],
+        }
+    finally:
+        connection.close()
 
 
 def _public_site_plan(row: sqlite3.Row) -> dict[str, Any]:
@@ -5038,7 +5744,7 @@ def create_announcement(
             cursor = connection.execute(
                 "INSERT INTO announcements (title, body, level, active, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (title, compact(payload.body, 4000), payload.level, 1 if payload.active else 0, timestamp, timestamp),
+                (title, normalize_announcement_body(payload.body), payload.level, 1 if payload.active else 0, timestamp, timestamp),
             )
         row = connection.execute(
             "SELECT * FROM announcements WHERE id = ?", (cursor.lastrowid,)
@@ -5060,7 +5766,7 @@ def update_announcement(
         with connection:
             cursor = connection.execute(
                 "UPDATE announcements SET title = ?, body = ?, level = ?, active = ?, updated_at = ? WHERE id = ?",
-                (title, compact(payload.body, 4000), payload.level, 1 if payload.active else 0, now_iso(), announcement_id),
+                (title, normalize_announcement_body(payload.body), payload.level, 1 if payload.active else 0, now_iso(), announcement_id),
             )
     finally:
         connection.close()
@@ -5891,6 +6597,24 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
         connection.close()
 
 
+def revoked_license_response(
+    connection: sqlite3.Connection,
+    license_id: str,
+    machine: str,
+    order: sqlite3.Row | dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    trial = connection.execute(
+        "SELECT * FROM trial_requests WHERE activated_machine = ? AND status IN ('issued', 'activated') "
+        "ORDER BY expires_at DESC LIMIT 1",
+        (machine,),
+    ).fetchone()
+    trial_expires = parse_iso(trial["expires_at"]) if trial is not None else None
+    if trial is not None and trial_expires is not None and trial_expires > datetime.now(timezone.utc):
+        return {"license": issue_trial_license(trial, machine), "fallback": "trial"}
+    revoked_order = order or {"order_no": license_id, "email": "", "plan": "授权已删除"}
+    return {"license": issue_expired_license(revoked_order, machine), "revoked": True}
+
+
 @app.post("/api/heartbeat")
 def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
     """客户端心跳：校验许可证与设备绑定，返回续签许可证"""
@@ -5907,29 +6631,21 @@ def client_heartbeat(payload: HeartbeatRequest) -> dict[str, Any]:
                 (order_no, machine),
             ).fetchone()
             if trial is None:
-                raise HTTPException(status_code=404, detail="订单不存在或未支付")
+                return revoked_license_response(connection, order_no, machine)
             return {"license": issue_trial_license(trial, machine)}
         bound = connection.execute(
             "SELECT 1 FROM activations WHERE order_no = ? AND machine_id = ?", (order_no, machine)
         ).fetchone()
         if bound is None:
-            raise HTTPException(status_code=403, detail="许可证与设备不匹配")
+            return revoked_license_response(connection, order_no, machine, order)
         machine_codes = connection.execute(
             "SELECT code, revoked_at FROM activation_codes WHERE order_no = ? AND code IN "
             "(SELECT activation_code FROM activations WHERE order_no = ? AND machine_id = ?)",
             (order_no, order_no, machine),
         ).fetchall()
-        if order["status"] != "paid" or (machine_codes and all(row["revoked_at"] for row in machine_codes)):
-            # 订单已退款或该设备使用的激活码已作废：若本机试用仍有效则回退到试用，否则下发已过期许可证
-            trial = connection.execute(
-                "SELECT * FROM trial_requests WHERE activated_machine = ? AND status IN ('issued', 'activated') "
-                "ORDER BY expires_at DESC LIMIT 1",
-                (machine,),
-            ).fetchone()
-            trial_expires = parse_iso(trial["expires_at"]) if trial is not None else None
-            if trial is not None and trial_expires is not None and trial_expires > datetime.now(timezone.utc):
-                return {"license": issue_trial_license(trial, machine), "fallback": "trial"}
-            return {"license": issue_expired_license(order, machine), "revoked": True}
+        if order["status"] != "paid" or not machine_codes or all(row["revoked_at"] for row in machine_codes):
+            # 激活码被删除、作废或订单非已支付时，当前设备必须收到失效许可证。
+            return revoked_license_response(connection, order_no, machine, order)
         return {"license": issue_license(order, machine, connection)}
     finally:
         connection.close()

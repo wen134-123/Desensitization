@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 export function SiteFooter() {
   const pathname = usePathname();
+  if (pathname !== "/") return null;
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
@@ -24,8 +25,8 @@ export function SiteFooter() {
         </nav>
         <nav aria-label="支持链接">
           <b>支持</b>
-          <Link href="/help">帮助中心</Link>
-          <Link href="/activate">激活指引</Link>
+          <Link href="/docs">使用文档</Link>
+          <Link href="/docs/quickstart#activation">激活指引</Link>
           <Link href="/account">登录 / 订单</Link>
         </nav>
         <nav aria-label="合规链接">
@@ -62,8 +63,8 @@ export function SiteFooter() {
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </summary>
           <nav aria-label="手机端支持链接">
-            <Link href="/help">帮助中心</Link>
-            <Link href="/activate">激活指引</Link>
+            <Link href="/docs">使用文档</Link>
+            <Link href="/docs/quickstart#activation">激活指引</Link>
             <Link href="/account">登录 / 订单</Link>
           </nav>
         </details>

@@ -8,6 +8,11 @@
 (bidredact_site) {
 	@backend path /api/v1/* /api/activate /api/heartbeat /manifest.json /download/* /healthz /admin
 
+	@legacy_help path /help /help/
+	redir @legacy_help /docs permanent
+	@legacy_activate path /activate /activate/
+	redir @legacy_activate /docs/quickstart#activation permanent
+
 	handle @backend {
 		reverse_proxy backend:8000
 	}

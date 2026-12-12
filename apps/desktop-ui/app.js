@@ -2239,6 +2239,7 @@
   // ---------------------------------------------------------------
   var ANNOUNCEMENT_SEEN_KEY = "bidredact_announcement_seen";
   var currentAnnouncementId = "";
+  var currentAnnouncement = null;
 
   function announcementSeenIds() {
     try {
@@ -2259,17 +2260,69 @@
     } catch (e) {}
   }
 
+  function announcementSafeStyle(style) {
+    var size = "";
+    var weight = "";
+    String(style || "").split(";").forEach(function (declaration) {
+      var separator = declaration.indexOf(":");
+      if (separator < 0) return;
+      var name = declaration.slice(0, separator).trim().toLowerCase();
+      var value = declaration.slice(separator + 1).trim().toLowerCase();
+      if (name === "font-size") {
+        var match = /^(\d{1,2})(?:px)?$/.exec(value);
+        if (match && [12, 14, 16, 18, 20, 24, 28, 32].indexOf(Number(match[1])) >= 0) size = Number(match[1]) + "px";
+      } else if (name === "font-weight") {
+        var normalized = value === "normal" ? "400" : value === "bold" ? "700" : value;
+        if (["400", "500", "600", "700", "800"].indexOf(normalized) >= 0) weight = normalized;
+      }
+    });
+    return (size ? "font-size:" + size : "") + (size && weight ? ";" : "") + (weight ? "font-weight:" + weight : "");
+  }
+
+  function sanitizeAnnouncementHtml(value) {
+    var documentNode = new DOMParser().parseFromString(String(value || ""), "text/html");
+    qsa("script,style,iframe,object,embed,link,meta", documentNode.body).forEach(function (element) { element.remove(); });
+    qsa("*", documentNode.body).forEach(function (element) {
+      var tag = element.tagName.toUpperCase();
+      if (["P", "DIV", "BR", "STRONG", "B", "SPAN"].indexOf(tag) < 0) {
+        element.replaceWith.apply(element, Array.prototype.slice.call(element.childNodes));
+        return;
+      }
+      var safeStyle = tag === "SPAN" ? announcementSafeStyle(element.getAttribute("style")) : "";
+      Array.prototype.slice.call(element.attributes).forEach(function (attribute) { element.removeAttribute(attribute.name); });
+      if (safeStyle) element.setAttribute("style", safeStyle);
+    });
+    return documentNode.body.innerHTML;
+  }
+
   function showAnnouncement(item) {
     var bar = $("announcementBar");
     if (!bar) return;
     var level = item.level === "warning" || item.level === "important" ? " " + item.level : "";
     bar.className = "announce-bar" + level;
     $("announcementTitle").textContent = item.title || "公告";
+    var bodyHtml = sanitizeAnnouncementHtml(item.body);
+    var fullText = document.createElement("div");
+    fullText.innerHTML = bodyHtml;
+    var summary = (fullText.textContent || "").replace(/\s+/g, " ").trim();
     var text = $("announcementText");
-    text.textContent = item.body || "";
-    text.title = item.body || "";
+    text.textContent = summary;
+    text.title = summary;
+    if (summary) show($("announcementMore")); else hide($("announcementMore"));
+    currentAnnouncement = item;
     currentAnnouncementId = item.id ? String(item.id) : "";
     show(bar);
+  }
+
+  function openAnnouncementModal() {
+    if (!currentAnnouncement) return;
+    $("announcementModalTitle").textContent = currentAnnouncement.title || "公告";
+    $("announcementFullBody").innerHTML = sanitizeAnnouncementHtml(currentAnnouncement.body) || "暂无正文";
+    show($("announcementModal"));
+  }
+
+  function closeAnnouncementModal() {
+    hide($("announcementModal"));
   }
 
   function loadAnnouncement() {
@@ -2282,6 +2335,11 @@
         markAnnouncementSeen(currentAnnouncementId);
       });
     }
+    $("announcementMore").addEventListener("click", openAnnouncementModal);
+    $("announcementModalClose").addEventListener("click", closeAnnouncementModal);
+    $("announcementModal").addEventListener("click", function (event) {
+      if (event.target === this) closeAnnouncementModal();
+    });
     fetch("/api/app/announcements").then(function (res) {
       return res.ok ? res.json() : null;
     }).then(function (data) {

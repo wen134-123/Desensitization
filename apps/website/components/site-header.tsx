@@ -16,12 +16,10 @@ import {
 
 const navigation = [
   { href: "/#features", label: "核心能力" },
-  { href: "/#modes", label: "还原策略" },
-  { href: "/#privacy", label: "隐私边界" },
   { href: "/#scenario", label: "适用场景" },
-  { href: "/#pricing", label: "价格" },
-  { href: "/#faq", label: "常见问题" },
-  { href: "/help", label: "帮助" },
+  { href: "/buy", label: "购买" },
+  { href: "/download", label: "下载" },
+  { href: "/docs", label: "文档" },
 ];
 
 export function SiteHeader() {
@@ -112,7 +110,10 @@ export function SiteHeader() {
           <span><b>遂新脱敏</b></span>
         </Link>
         <nav className="main-nav" aria-label="站点导航">
-          {navigation.map((item) => <Link key={item.href} href={item.href}>{item.label}</Link>)}
+          {navigation.map((item) => {
+            const active = item.href === "/docs" && pathname.startsWith("/docs");
+            return <Link key={item.href} href={item.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>{item.label}</Link>;
+          })}
         </nav>
         <div className="auth-actions">
           {user ? (

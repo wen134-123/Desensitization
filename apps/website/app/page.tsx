@@ -28,7 +28,7 @@ const capabilityCards = [
 ];
 
 const sideCards = [
-  { title: "三档遮蔽强度", copy: "严格合规（全遮，对外提交/监管报送）· 平衡（默认，保留少量对账字符）· 可读对账（内部整理，保留更多）。" },
+  { title: "三档遮蔽强度", copy: "严格合规（所有敏感类别至少星号遮盖）· 平衡（默认，保留少量对账字符）· 可读对账（内部整理，保留更多）。" },
   { title: "外发模式", copy: "一键收紧：日期、银行支行等低敏信息在内部版保留、外发版自动遮蔽——一个开关切换两套口径。" },
   { title: "可逆还原", copy: "假名替换的类别写入加密映射，脱敏件 + 映射 + 口令三要素逐字还原；星号遮盖不可还原，导出前明确提示。" },
   { title: "词库定制", copy: "公司白名单、行业词库界面化管理，误报自己动手修。" },
@@ -42,14 +42,11 @@ const scenarios = [
 ];
 
 const faqs = [
-  ["试用版有什么限制？", "注册邮箱账号后自动开通 3 天客户端试用，试用期内核心功能完整可用；到期后购买授权即可继续使用。"],
+  ["试用版有什么限制？", "注册邮箱账号后获得 3 天试用激活码，首次激活时开始计算有效期；试用期内核心功能完整可用。"],
   ["我的标书会被上传吗？", "不会。识别与遮蔽全程本机；反馈上传默认关闭，开启也由你逐条授权。"],
   ["星号遮盖和假名替换怎么选？", "要还原选假名；确定不回改选星号。复核页按类别单独切换。"],
-  ["「外发模式」是什么？", "内部版保留日期、支行名便于对账；勾选外发后这些也自动遮蔽——一套工具出两种口径的文件。"],
-  ["支持 PDF / 扫描件吗？", "暂不支持，当前支持 .docx / .txt / .md；图片、印章需人工处理。"],
-  ["识别错了怎么办？", "预览复核页手动修 + 导出前自动残差扫描二次兜底。"],
-  ["换电脑怎么办？", "机器码绑定，「帮助-解绑」自助换绑，每年 2 次。"],
-  ["发票怎么开？", "支付后凭订单号申请电子发票。"],
+  ["支持 PDF / 扫描件吗？", "暂不支持，当前支持 .docx / .txt / .md / .markdown；图片、印章需人工处理。"],
+  ["识别错了怎么办？", "复核页可取消误标、补充漏标，导出前还会自动进行残差扫描。"],
 ];
 
 export default function Home() {
@@ -98,7 +95,7 @@ export default function Home() {
               </div>
             </div>
           </div>
-          <div className="matrix-link"><Link href="/help">查看 30 类清单与三档对照表 ↗</Link></div>
+          <div className="matrix-link"><Link href="/docs">查看完整使用文档 ↗</Link></div>
         </div>
       </section>
 
@@ -143,13 +140,13 @@ export default function Home() {
 
       <section className="section-v2" id="faq">
         <div className="container">
-          <div className="section-head-v2"><span>常见问题</span><h2>上线前最常被问到的 8 件事</h2></div>
+          <div className="section-head-v2"><span>常见问题</span><h2>下载前最常被问到的 5 件事</h2></div>
           <div className="faq-grid">{faqs.map(([question, answer]) => (<details key={question}><summary>{question}</summary><p>{answer}</p></details>))}</div>
         </div>
       </section>
 
       <section className="final-cta-v2">
-        <div className="container"><h2>先把下一份标书，交给自己人审一遍</h2><div className="cta-group"><DownloadButton className="btn btn-accent" href="/download" label="免费下载" /><Link className="btn btn-outline-blue" href="/help#support">联系我们</Link></div></div>
+        <div className="container"><h2>先把下一份标书，交给自己人审一遍</h2><div className="cta-group"><DownloadButton className="btn btn-accent" href="/download" label="免费下载" /><Link className="btn btn-outline-blue" href="/docs/support#support">联系我们</Link></div></div>
       </section>
     </>
   );
