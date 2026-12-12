@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS training_jobs (
   artifact_key TEXT,
   progress INTEGER NOT NULL DEFAULT 0,
   progress_note TEXT,
+  source_job_nos TEXT NOT NULL DEFAULT '[]',
   note TEXT,
   created_at TEXT NOT NULL,
   started_at TEXT,
@@ -60,6 +61,15 @@ CREATE TABLE IF NOT EXISTS training_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_training_jobs_status ON training_jobs(status, id);
+
+-- 合并重训任务引用历史任务的手动样本，不搬动原样本，也不改变原任务的样本归属
+CREATE TABLE IF NOT EXISTS training_job_sample_refs (
+  job_no TEXT NOT NULL,
+  sample_id INTEGER NOT NULL,
+  PRIMARY KEY (job_no, sample_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_training_job_sample_refs_sample ON training_job_sample_refs(sample_id);
 
 CREATE TABLE IF NOT EXISTS release_jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

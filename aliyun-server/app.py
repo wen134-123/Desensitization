@@ -449,6 +449,7 @@ def init_db() -> None:
             ("artifact_key", "TEXT"),
             ("progress", "REAL NOT NULL DEFAULT 0"),
             ("progress_note", "TEXT"),
+            ("source_job_nos", "TEXT NOT NULL DEFAULT '[]'"),
         ):
             if training_columns and column not in training_columns:
                 connection.execute(f"ALTER TABLE training_jobs ADD COLUMN {column} {ddl}")
@@ -946,6 +947,12 @@ class TrainingJobBulkCancelRequest(BaseModel):
     cancel_all: bool = False
 
 
+class TrainingJobMergeRequest(BaseModel):
+    """选择多个已完成任务，合并其样本重新训练并重新执行发布门禁。"""
+
+    job_nos: list[str] = Field(default_factory=list)
+
+
 class ReleaseRequest(BaseModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     notes: str = Field(default="", max_length=1000)
@@ -1184,7 +1191,7 @@ ADMIN_COLUMN_LABELS = {
         "submission_ids": "反馈提交", "sample_count": "样本数", "model_output": "模型输出",
         "metrics": "评估指标", "gate_status": "门禁", "gate_report": "门禁报告",
         "artifact_key": "模型产物", "progress": "训练进度", "progress_note": "进度说明",
-        "note": "备注", "created_at": "创建时间",
+        "source_job_nos": "合并来源", "note": "备注", "created_at": "创建时间",
         "started_at": "开始时间", "finished_at": "完成时间",
     },
     "release_jobs": {
@@ -1238,6 +1245,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>遂新脱敏 · 数据库查看</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #fff; color: #172b4d; font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
@@ -1383,6 +1392,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     let pageSize = 20;
     let selectedSamples = new Set();
     let selectedJobs = new Set();
+    let selectedMergeJobs = new Set();
     let flywheelTimer = null;
     let flywheelLastJob = null;
     let flywheelLastRelease = null;
@@ -1586,6 +1596,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <button id="bulkDeleteSamplesBtn" class="secondary" onclick="deleteSelectedSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>批量删除选中</button>
             <button id="deleteAllSamplesBtn" class="secondary" onclick="deleteAllSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>全部删除</button>
             <button id="bulkCancelJobsBtn" class="secondary" onclick="cancelSelectedJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>批量取消选中</button>
+            <button id="mergeJobsBtn" onclick="mergeSelectedJobs()" ${activeTable === "training_jobs" ? "" : "hidden"} title="合并所选任务的样本重新训练，生成一个模型后再一次发版">合并样本重训</button>
             <button id="cancelAllJobsBtn" class="secondary" onclick="cancelAllJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>全部取消</button>
             <input type="file" id="sampleFile" accept=".jsonl,.json,text/plain" multiple hidden onchange="uploadTrainingSamples(this)">
             <span class="muted" id="count"></span>
@@ -1616,6 +1627,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (dropZone) dropZone.hidden = activeTable !== "training_samples";
       const bulkCancelBtn = document.getElementById("bulkCancelJobsBtn");
       if (bulkCancelBtn) bulkCancelBtn.hidden = activeTable !== "training_jobs";
+      const mergeJobsBtn = document.getElementById("mergeJobsBtn");
+      if (mergeJobsBtn) mergeJobsBtn.hidden = activeTable !== "training_jobs";
       const cancelAllBtn = document.getElementById("cancelAllJobsBtn");
       if (cancelAllBtn) cancelAllBtn.hidden = activeTable !== "training_jobs";
       const search = document.getElementById("search");
@@ -1642,6 +1655,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       currentPage = 0;
       selectedSamples.clear();
       selectedJobs.clear();
+      selectedMergeJobs.clear();
       document.getElementById("search").value = "";
       setActiveTab();
       refresh();
@@ -1720,6 +1734,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           refund_manual: "管理员手动退款",
         },
         decision: { accept: "采纳", reject: "不采纳" },
+        requested_by: { admin: "后台", admin_merge: "合并重训" },
         gate_status: { passed: "通过", failed: "未通过", skipped: "未执行", pending: "待执行" },
         context_mode: { hash: "哈希", result: "脱敏结果", short: "短上下文", full: "完整上下文" },
         domain: {
@@ -1746,6 +1761,12 @@ ADMIN_UI_HTML = r"""<!doctype html>
         if (column === "status") return (STATUS_LABELS[data.table] || {})[value] || value;
         if (column === "review_status") return ({ pending: "待审核", approved: "已通过", rejected: "已拒绝" })[value] || value;
         if (column === "progress") return value === null || value === undefined ? "0.0%" : `${Number(value).toFixed(1)}%`;
+        if (column === "source_job_nos") {
+          try {
+            const sources = JSON.parse(value || "[]");
+            return sources.length ? sources.join("、") : "—";
+          } catch (e) { return value || "—"; }
+        }
         if (isTrainingSample && column === "spans") {
           try {
             const list = JSON.parse(value || "[]");
@@ -1771,7 +1792,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
                 ? `<td class="actions">${
                     row.status === "completed"
                       ? (row.gate_status === "passed"
-                          ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button> <button class="link-btn" onclick="restoreJobSamples('${row.job_no}')">恢复样本</button>`
+                          ? `<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button> ${row.requested_by === "admin_merge" ? "" : `<button class="link-btn" onclick="restoreJobSamples('${row.job_no}')">恢复样本</button>`}`
                           : `<span class="muted">门禁未通过</span>`)
                       : `${
                           row.status === "running" || row.status === "failed"
@@ -1802,7 +1823,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
               selectCell = `<td class="select-col"><input type="checkbox" class="sample-check" data-id="${row.id}" ${selectedSamples.has(row.id) ? "checked" : ""} aria-label="选择样本 ${row.id}"></td>`;
             } else if (isTrainingJob) {
               const cancellable = row.status === "pending" || row.status === "failed";
-              selectCell = `<td class="select-col"><input type="checkbox" class="job-check" data-job="${row.job_no}" ${selectedJobs.has(row.job_no) ? "checked" : ""} ${cancellable ? "" : "disabled"} aria-label="选择任务 ${row.job_no}"></td>`;
+              const mergeable = row.status === "completed";
+              const kind = mergeable ? "merge" : "cancel";
+              const selected = mergeable ? selectedMergeJobs.has(row.job_no) : selectedJobs.has(row.job_no);
+              selectCell = `<td class="select-col"><input type="checkbox" class="job-check" data-job="${row.job_no}" data-kind="${kind}" ${selected ? "checked" : ""} ${cancellable || mergeable ? "" : "disabled"} aria-label="选择任务 ${row.job_no}"></td>`;
             }
             return `<tr>${selectCell}${columns.map((c) => `<td>${escapeHtml(cellValue(row, c))}</td>`).join("")}${actionCell(row)}</tr>`;
           }).join("")
@@ -1818,10 +1842,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const selectAll = document.getElementById(isJobs ? "jobSelectAll" : "sampleSelectAll");
       const selected = isJobs ? selectedJobs : selectedSamples;
       const btn = document.getElementById(isJobs ? "bulkCancelJobsBtn" : "bulkDeleteSamplesBtn");
+      const mergeBtn = document.getElementById("mergeJobsBtn");
       const baseLabel = isJobs ? "批量取消选中" : "批量删除选中";
       const readKey = (box) => isJobs ? box.dataset.job : Number(box.dataset.id);
+      const targetSet = (box) => isJobs && box.dataset.kind === "merge" ? selectedMergeJobs : selected;
       const sync = () => {
         if (btn) btn.textContent = selected.size ? `${baseLabel}（${selected.size}）` : baseLabel;
+        if (mergeBtn && isJobs) mergeBtn.textContent = selectedMergeJobs.size ? `合并样本重训（${selectedMergeJobs.size}）` : "合并样本重训";
         if (selectAll) {
           const checkedCount = checks.filter((box) => box.checked).length;
           selectAll.checked = checks.length > 0 && checkedCount === checks.length;
@@ -1831,7 +1858,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       checks.forEach((box) => {
         box.addEventListener("change", () => {
           const key = readKey(box);
-          if (box.checked) selected.add(key); else selected.delete(key);
+          if (box.checked) targetSet(box).add(key); else targetSet(box).delete(key);
           sync();
         });
       });
@@ -1840,7 +1867,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           checks.forEach((box) => {
             box.checked = selectAll.checked;
             const key = readKey(box);
-            if (selectAll.checked) selected.add(key); else selected.delete(key);
+            if (selectAll.checked) targetSet(box).add(key); else targetSet(box).delete(key);
           });
           sync();
         });
@@ -2326,7 +2353,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     async function cancelSelectedJobs() {
       const jobNos = Array.from(selectedJobs);
       if (!jobNos.length) {
-        await noticeDialog({ title: "未选择任务", message: "请先勾选要取消的训练任务（已完成的任务不可勾选）。", tone: "warning" });
+        await noticeDialog({ title: "未选择任务", message: "请先勾选「待领取」或「失败」的训练任务；已完成任务用于合并重训。", tone: "warning" });
         return;
       }
       await bulkCancelTrainingJobs(
@@ -2342,6 +2369,42 @@ ADMIN_UI_HTML = r"""<!doctype html>
         "取消全部可取消任务",
         "确定取消所有「待领取/失败」的训练任务？占用样本会释放；已完成的任务不受影响。"
       );
+    }
+
+    async function mergeSelectedJobs() {
+      const jobNos = Array.from(selectedMergeJobs);
+      if (jobNos.length < 2) {
+        await noticeDialog({ title: "至少选择两个任务", message: "请勾选两个或更多「已完成」的训练任务，再合并样本重训；原任务门禁未通过的也可以合并，新模型会重新检查质量。", tone: "warning" });
+        return;
+      }
+      if (!(await confirmDialog({
+        title: "合并样本重训",
+        eyebrow: "模型飞轮 · 训练任务",
+        message: `将合并 ${jobNos.length} 个任务的训练样本，创建一个新的训练任务。\n\n原任务和已有发版记录不受影响。新任务训练完成且门禁通过后，在该任务行点击「提交发版」，即可只发布一个整合后的模型安装包。`,
+        confirmText: "创建合并任务"
+      }))) return;
+      try {
+        const response = await fetch("/api/v1/admin/training/jobs/merge", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+          },
+          body: JSON.stringify({ job_nos: jobNos })
+        });
+        if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) { await noticeDialog({ title: "合并重训创建失败", message: payload.error || payload.detail || "创建失败", tone: "error" }); return; }
+        selectedMergeJobs.clear();
+        await noticeDialog({
+          title: "合并训练任务已创建",
+          message: `新任务 ${payload.job_no}，合并样本 ${payload.sample_count} 条。\n\n本机 training_worker 领取后会自动训练；完成且门禁通过后，再点击该任务的「提交发版」。`,
+          tone: "success"
+        });
+        refresh();
+      } catch (err) {
+        await noticeDialog({ title: "合并重训创建失败", message: err.message, tone: "error" });
+      }
     }
 
     async function deleteSelectedSamples() {
@@ -2833,19 +2896,28 @@ def parse_imported_training_samples(content: str) -> tuple[list[dict], list[str]
     return samples, errors
 
 
-def imported_training_rows(connection: sqlite3.Connection, training_job_no: str | None = None) -> list[dict]:
-    """读取手动导入样本，转成与 training_rows 一致的结构，供训练任务合并使用。
-    training_job_no 为 None 时读未使用的样本；否则读该任务锁定的样本。"""
+def imported_training_rows(
+    connection: sqlite3.Connection,
+    training_job_no: str | None = None,
+    include_deleted: bool = False,
+) -> list[dict]:
+    """读取手动导入样本；合并任务可读取历史样本引用，不改变原样本归属。"""
     if training_job_no is None:
         rows = connection.execute(
             """SELECT * FROM training_samples
                WHERE training_job_no IS NULL AND deleted_at IS NULL ORDER BY id ASC"""
         ).fetchall()
     else:
+        direct_condition = "ts.training_job_no = ?"
+        if not include_deleted:
+            direct_condition += " AND ts.deleted_at IS NULL"
         rows = connection.execute(
-            """SELECT * FROM training_samples
-               WHERE training_job_no = ? AND deleted_at IS NULL ORDER BY id ASC""",
-            (training_job_no,),
+            f"""SELECT DISTINCT ts.* FROM training_samples ts
+                LEFT JOIN training_job_sample_refs ref
+                  ON ref.sample_id = ts.id AND ref.job_no = ?
+                WHERE ({direct_condition}) OR ref.job_no IS NOT NULL
+                ORDER BY ts.id ASC""",
+            (training_job_no, training_job_no),
         ).fetchall()
     samples: list[dict] = []
     for row in rows:
@@ -3362,6 +3434,7 @@ def cancel_training_job(job_no: str, _: None = Depends(require_admin_token)) -> 
                 "UPDATE training_samples SET training_job_no = NULL WHERE training_job_no = ?",
                 (normalized,),
             )
+            connection.execute("DELETE FROM training_job_sample_refs WHERE job_no = ?", (normalized,))
             connection.execute("DELETE FROM training_jobs WHERE job_no = ?", (normalized,))
     finally:
         connection.close()
@@ -3396,6 +3469,7 @@ def bulk_cancel_training_jobs(
                     "UPDATE training_samples SET training_job_no = NULL WHERE training_job_no = ?",
                     (job_no,),
                 )
+                connection.execute("DELETE FROM training_job_sample_refs WHERE job_no = ?", (job_no,))
                 connection.execute("DELETE FROM training_jobs WHERE job_no = ?", (job_no,))
     finally:
         connection.close()
@@ -3528,6 +3602,87 @@ def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any
         connection.close()
     return {
         "job_no": job_no,
+        "sample_count": len(samples),
+        "submission_count": len(submission_ids),
+        "manual_count": len(manual_samples),
+        "status": "pending",
+    }
+
+
+@app.post("/api/v1/admin/training/jobs/merge")
+def merge_training_jobs(
+    payload: TrainingJobMergeRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """合并多个历史任务的样本重新训练，产出单一模型后再走原有发版流程。"""
+    job_nos = list(dict.fromkeys(compact(value, 40) for value in payload.job_nos if compact(value, 40)))
+    if len(job_nos) < 2:
+        raise HTTPException(status_code=400, detail="请至少选择两个已完成的训练任务")
+    if len(job_nos) > 20:
+        raise HTTPException(status_code=400, detail="一次最多合并 20 个训练任务")
+    connection = connect_db()
+    try:
+        placeholders = ",".join("?" for _ in job_nos)
+        rows = connection.execute(
+            f"SELECT * FROM training_jobs WHERE job_no IN ({placeholders})", job_nos
+        ).fetchall()
+        jobs = {row["job_no"]: row for row in rows}
+        missing = [job_no for job_no in job_nos if job_no not in jobs]
+        if missing:
+            raise HTTPException(status_code=404, detail=f"训练任务不存在：{', '.join(missing)}")
+        invalid = [job_no for job_no in job_nos if jobs[job_no]["status"] != "completed"]
+        if invalid:
+            raise HTTPException(
+                status_code=400,
+                detail=f"只能合并已完成的任务，请取消选择：{', '.join(invalid)}",
+            )
+        active = connection.execute(
+            """SELECT job_no, status FROM training_jobs
+               WHERE status IN ('pending', 'running') ORDER BY id DESC LIMIT 1"""
+        ).fetchone()
+        if active is not None:
+            status_cn = "待领取" if active["status"] == "pending" else "训练中"
+            raise HTTPException(
+                status_code=409,
+                detail=f"已有{status_cn}任务 {active['job_no']}，请等待完成或取消后再合并重训",
+            )
+
+        submission_ids = list(dict.fromkeys(
+            submission_id
+            for source_job_no in job_nos
+            for submission_id in json.loads(jobs[source_job_no]["submission_ids"] or "[]")
+        ))
+        cloud_samples = training_rows(submission_ids)
+        manual_by_id: dict[str, dict] = {}
+        for source_job_no in job_nos:
+            for sample in imported_training_rows(connection, source_job_no, include_deleted=True):
+                manual_by_id.setdefault(sample["id"], sample)
+        manual_samples = list(manual_by_id.values())
+        samples = _dedupe_training_samples(cloud_samples + manual_samples)
+        if not samples:
+            raise HTTPException(status_code=400, detail="所选任务没有可合并的训练样本")
+
+        job_no = f"TR-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
+        timestamp = now_iso()
+        with connection:
+            connection.execute(
+                """INSERT INTO training_jobs
+                   (job_no, status, requested_by, submission_ids, sample_count,
+                    progress, progress_note, source_job_nos, note, created_at)
+                   VALUES (?, 'pending', 'admin_merge', ?, ?, 0, '等待 worker 领取', ?, ?, ?)""",
+                (job_no, json.dumps(submission_ids), len(samples), json.dumps(job_nos),
+                 f"合并 {len(job_nos)} 个历史任务的样本重新训练", timestamp),
+            )
+            connection.executemany(
+                "INSERT OR IGNORE INTO training_job_sample_refs (job_no, sample_id) VALUES (?, ?)",
+                [(job_no, int(sample["id"].removeprefix("manual-"))) for sample in manual_samples],
+            )
+    finally:
+        connection.close()
+    return {
+        "job_no": job_no,
+        "source_job_nos": job_nos,
+        "source_job_count": len(job_nos),
         "sample_count": len(samples),
         "submission_count": len(submission_ids),
         "manual_count": len(manual_samples),
@@ -4286,13 +4441,11 @@ async def auth_request_code(payload: CodeRequest, request: Request) -> dict[str,
         await send_email(email, "遂新脱敏 登录验证码", f"你的遂新脱敏验证码是：{code}\n\n10 分钟内有效。如果不是你本人操作，请忽略这封邮件。")
     except Exception as exc:
         LOGGER.error("%s", exc)
-        detail = "验证码邮件发送失败，请稍后重试"
-        if "testing emails to your own email address" in str(exc):
-            detail = f"Resend 测试模式只能发送到测试账号邮箱：{EMAIL_FROM.replace('onboarding@resend.dev', 'correhcj8@gmail.com')}"
-        elif "use our testing email address" in str(exc):
-            detail = "Resend 测试模式不支持该邮箱；请使用 correhcj8@gmail.com，或完成发件域名验证后再测试"
-        elif "has not been verified" in str(exc):
-            detail = "发件域名尚未在 Resend 验证，正式上线前请先完成域名验证"
+        detail = "验证码没能发出去，请稍后重试，或换一个邮箱"
+        if "has not been verified" in str(exc):
+            detail = "邮件服务正在维护，暂时发不出验证码，请稍后再试"
+        elif "Invalid `to` field" in str(exc) or "testing email address" in str(exc) or "own email address" in str(exc):
+            detail = "这个邮箱收不到信，请检查有没有写错，或换一个常用的邮箱"
         raise HTTPException(status_code=500, detail=detail)
     return {"sent": True, "mode": purpose, "expires_in_seconds": CODE_TTL_SECONDS}
 

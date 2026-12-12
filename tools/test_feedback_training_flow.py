@@ -216,6 +216,58 @@ def main() -> int:
           claimed2["job"]["job_no"] == job2["job_no"] and len(claimed2["samples"]) == 3,
           f"job={claimed2['job']['job_no']} samples={len(claimed2['samples'])}")
 
+    # 两个历史任务的样本可合并重训：原样本保持软删除，新任务通过引用读取
+    for finished_job_no in ("TR-20261210-000009", job2["job_no"]):
+        client.post(f"/api/v1/training/jobs/{finished_job_no}/status", headers=worker,
+                    json={"status": "completed", "gate_status": "passed", "gate_report": "{\"passed\": true}"})
+    second_jsonl = (
+        '{"domain":"bidding_finance","text":"第二批由⟦示例建设有限公司⟧签署","label":"COMPANY","decision":"accept"}\n'
+        '{"domain":"legal","text":"第二批原告⟦赵六⟧起诉","label":"PERSON","decision":"accept"}\n'
+    )
+    client.post("/api/v1/admin/training/samples/import", headers=admin,
+                files={"file": ("second.jsonl", second_jsonl)})
+    job3 = app.create_training_job(True)
+    claimed3 = client.get("/api/v1/training/jobs/next", headers=worker).json()
+    check("第二个样本任务可领取", claimed3["job"]["job_no"] == job3["job_no"], str(claimed3))
+    client.post(f"/api/v1/training/jobs/{job3['job_no']}/status", headers=worker,
+                json={"status": "completed", "gate_status": "passed", "gate_report": "{\"passed\": true}"})
+
+    r = client.post("/api/v1/admin/training/jobs/merge", headers=admin,
+                    json={"job_nos": [job2["job_no"], gate_job["job_no"]]})
+    gate_retry = r.json()
+    check("原任务门禁未通过也可合并重训", r.status_code == 200 and gate_retry.get("job_no"), r.text)
+    r = client.post(f"/api/v1/admin/training/jobs/{gate_retry['job_no']}/cancel", headers=admin)
+    check("待领取合并任务可取消", r.status_code == 200, r.text)
+    r = client.post("/api/v1/admin/training/jobs/merge", headers=admin,
+                    json={"job_nos": [job2["job_no"], job3["job_no"]]})
+    merged = r.json()
+    check("创建合并重训任务",
+          r.status_code == 200 and merged.get("sample_count") == 5 and merged.get("manual_count") == 5,
+          str(merged))
+    claimed_merged = client.get("/api/v1/training/jobs/next", headers=worker).json()
+    merged_samples = claimed_merged.get("samples", [])
+    check("合并任务领取两个历史任务的样本",
+          claimed_merged["job"]["job_no"] == merged["job_no"] and len(merged_samples) == 5,
+          f"job={claimed_merged.get('job')} samples={len(merged_samples)}")
+    conn = app.connect_db()
+    original_deleted = conn.execute(
+        "SELECT COUNT(*) AS c FROM training_samples WHERE training_job_no IN (?, ?) AND deleted_at IS NOT NULL",
+        (job2["job_no"], job3["job_no"]),
+    ).fetchone()["c"]
+    ref_count = conn.execute("SELECT COUNT(*) AS c FROM training_job_sample_refs WHERE job_no = ?",
+                             (merged["job_no"],)).fetchone()["c"]
+    conn.close()
+    check("合并不恢复原样本且保留引用", original_deleted == 5 and ref_count == 5,
+          f"deleted={original_deleted} refs={ref_count}")
+    r = client.post("/api/v1/admin/training/jobs/merge", headers=admin,
+                    json={"job_nos": [job2["job_no"], job3["job_no"]]})
+    check("合并任务进行中禁止重复合并", r.status_code == 409, r.text)
+    client.post(f"/api/v1/training/jobs/{merged['job_no']}/status", headers=worker,
+                json={"status": "completed", "gate_status": "passed", "gate_report": "{\"passed\": true}"})
+    r = client.post(f"/api/v1/admin/training/jobs/{merged['job_no']}/release", headers=admin,
+                    json={"version": "1.0.22", "notes": "合并模型更新"})
+    check("合并模型只创建一个发版任务", r.status_code == 200 and r.json().get("release_no"), r.text)
+
     print(f"\n通过 {len(PASSED)} 项，失败 {len(FAILED)} 项")
     for name in FAILED:
         print(f"  - {name}")
