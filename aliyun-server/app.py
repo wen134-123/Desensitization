@@ -1338,6 +1338,8 @@ ADMIN_MANAGED_TABLES = {
     "invoices", "refund_requests", "order_events", "auth_codes",
     "users", "user_feedback",
 }
+# 试用激活码不单独删除，只在删除用户时随订单、发票等一并级联清理
+ADMIN_DELETABLE_TABLES = ADMIN_MANAGED_TABLES - {"trial_requests"}
 
 
 ADMIN_COLUMN_LABELS = {
@@ -1676,6 +1678,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     ];
     const CUSTOM_TABLES = ["site_plans", "site_banners", "announcements"];
     const MANAGED_TABLES = ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests", "order_events", "auth_codes", "users", "user_feedback"];
+    // 试用激活码不单独删除，随用户删除级联清理；时间筛选仍按 MANAGED_TABLES 开放
+    const DELETABLE_TABLES = MANAGED_TABLES.filter((table) => table !== "trial_requests");
     const GIFT_MAX_DAYS = 3650;
     let activeTable = "users";
     let activeGroup = "users";
@@ -1968,7 +1972,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (timeFilters) timeFilters.hidden = !managed;
       const bulkDelete = document.getElementById("bulkDeleteRecordsBtn");
       if (bulkDelete) {
-        bulkDelete.hidden = !managed;
+        bulkDelete.hidden = !DELETABLE_TABLES.includes(activeTable);
         bulkDelete.disabled = deletingRecords || !selectedRecords.size;
         bulkDelete.textContent = selectedRecords.size ? `批量删除（${selectedRecords.size}）` : "批量删除";
       }
@@ -2240,7 +2244,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const isTrainingJob = data.table === "training_jobs";
       const isReleaseJob = data.table === "release_jobs";
       const isTrainingSample = data.table === "training_samples";
-      const isManaged = MANAGED_TABLES.includes(data.table);
+      const isDeletable = DELETABLE_TABLES.includes(data.table);
       adminRowsById = new Map(rows.map((row) => [String(row.id), row]));
       const STATUS_LABELS = {
         orders: { pending: "待支付", paid: "已支付", refunded: "已退款", cancelled: "已取消" },
@@ -2310,7 +2314,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         return value;
       };
       const isFeedback = data.table === "user_feedback";
-      const actionHead = isManaged || isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
+      const actionHead = isDeletable || isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
       const baseActionCell = (row) => isInvoice
         ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="issueInvoice('${row.invoice_no}')">开具</button><button class="link-btn" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
@@ -2356,14 +2360,14 @@ ADMIN_UI_HTML = r"""<!doctype html>
                 : "";
       const actionCell = (row) => {
         const base = baseActionCell(row);
-        if (!isManaged) return base;
+        if (!isDeletable) return base;
         const id = escapeHtml(String(row.id));
         const deleteButton = `<button class="link-btn danger" data-record-id="${id}" onclick="deleteAdminRecord(this.dataset.recordId)">删除</button>`;
         return base ? base.replace("</td>", `${deleteButton}</td>`) : `<td class="actions">${deleteButton}</td>`;
       };
       const filterRow = "";
-      const selectable = isTrainingSample || isTrainingJob || isManaged;
-      const selectHead = isManaged
+      const selectable = isTrainingSample || isTrainingJob || isDeletable;
+      const selectHead = isDeletable
         ? '<th class="select-col"><input type="checkbox" id="adminRecordSelectAll" aria-label="全选当前页"></th>'
         : isTrainingSample || isTrainingJob
           ? `<th class="select-col"><input type="checkbox" id="${isTrainingJob ? "jobSelectAll" : "sampleSelectAll"}" aria-label="全选本页"></th>`
@@ -2371,7 +2375,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const bodyRows = rows.length
         ? rows.map((row) => {
             let selectCell = "";
-            if (isManaged) {
+            if (isDeletable) {
               const id = escapeHtml(String(row.id));
               selectCell = `<td class="select-col"><input type="checkbox" class="admin-record-check" data-id="${id}" ${selectedRecords.has(String(row.id)) ? "checked" : ""} aria-label="选择记录 ${id}"></td>`;
             } else if (isTrainingSample) {
@@ -2388,7 +2392,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         : `<tr><td class="empty" colspan="${columns.length + (actionHead ? 1 : 0) + (selectable ? 1 : 0)}">暂无数据</td></tr>`;
       document.getElementById("result").innerHTML = `<table><thead><tr>${selectHead}${columns.map(c => `<th>${labels[c] || c}</th>`).join("")}${actionHead}</tr>${filterRow}</thead><tbody>${bodyRows}</tbody></table>`;
       if (isTrainingSample || isTrainingJob) bindTableSelection();
-      if (isManaged) bindAdminRecordSelection();
+      if (isDeletable) bindAdminRecordSelection();
     }
 
     function bindAdminRecordSelection() {
@@ -3080,12 +3084,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
         subscriptions: "将连同所属订单一起删除，并同步清理全部激活码、设备绑定、退款/开票记录及订单事件。不会自动退款或撤销真实发票；客户端联网心跳后对应付费授权失效。",
         activation_codes: "将同步删除该激活码的设备绑定及关联退款/开票记录，同订单其他激活码保留。不会自动退款或撤销真实发票；对应设备联网心跳后授权失效。",
         activations: "只解除所选设备绑定，订单和激活码保留，可重新激活；对应设备联网心跳后当前授权失效。",
-        trial_requests: "删除后官网不再显示该试用，当前试用客户端联网心跳后失效；用户重新登录时可能按现行规则重新获得试用。",
         invoices: "只删除官网和后台中的开票申请记录，不会撤销已经开具的真实发票，也不会执行退款。",
         refund_requests: "只删除退款申请记录，不会执行或撤回支付宝退款；已作废的激活码不会因此恢复。删除待审核申请后，对应激活限制会解除。",
         order_events: "只删除所选订单事件，不删除订单，也不影响客户端授权。",
         auth_codes: "删除后对应邮箱验证码立即不可用，用户仍可重新获取验证码；不会删除账号或订单。",
-        users: "将删除该账号及其全部订单、订阅、激活码、设备绑定、试用资格、邮箱验证码与用户反馈；不会自动执行支付宝退款或撤销真实发票，客户端联网心跳后对应授权失效。账号删除后该邮箱可重新注册。",
+        users: "将删除该账号及其全部订单、订阅、激活码、设备绑定、退款与发票记录、试用激活码、邮箱验证码与用户反馈；不会自动执行支付宝退款或撤销真实发票，客户端联网心跳后对应授权失效。账号删除后该邮箱可重新注册，并按新用户规则重新获得试用。",
         user_feedback: "只删除所选用户反馈记录，不影响账号、订单或客户端授权；删除后不可恢复。",
       };
       return impacts[table] || "删除后不可恢复。";
@@ -5961,7 +5964,9 @@ def admin_delete_records(
     _: None = Depends(require_admin_token),
 ) -> dict[str, Any]:
     table = compact(payload.table, 50)
-    if table not in ADMIN_MANAGED_TABLES:
+    if table == "trial_requests":
+        raise HTTPException(status_code=400, detail="试用激活码不支持单独删除，删除用户时会一并清理")
+    if table not in ADMIN_DELETABLE_TABLES:
         raise HTTPException(status_code=400, detail="该数据表不支持删除")
     ids = list(dict.fromkeys(value for item in payload.ids if (value := compact(item, 100))))
     if not ids:
@@ -5992,7 +5997,9 @@ def admin_delete_preview(
     _: None = Depends(require_admin_token),
 ) -> dict[str, Any]:
     table = compact(payload.table, 50)
-    if table not in ADMIN_MANAGED_TABLES:
+    if table == "trial_requests":
+        raise HTTPException(status_code=400, detail="试用激活码不支持单独删除，删除用户时会一并清理")
+    if table not in ADMIN_DELETABLE_TABLES:
         raise HTTPException(status_code=400, detail="该数据表不支持删除")
     ids = list(dict.fromkeys(value for item in payload.ids if (value := compact(item, 100))))
     if not ids:
