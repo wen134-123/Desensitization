@@ -69,6 +69,7 @@ function InvoiceDetails({ invoice, onCancel, unread = false }: { invoice: Invoic
       <p>申请编号：{invoice.invoice_no}</p>
       <p>开票金额：¥{(invoice.amount_cents / 100).toFixed(2)}</p>
       <p>抬头：{invoice.title}（{invoice.title_type === "company" ? "单位" : "个人"}）</p>
+      <p>发票类型：{invoice.invoice_type === "special" ? "增值税专用发票" : "电子普通发票"}</p>
       {invoice.taxpayer_id && <p>纳税人识别号：{invoice.taxpayer_id}</p>}
       <p>接收邮箱：{invoice.receive_email}</p>
       <p>申请时间：{fmtTime(invoice.created_at)}</p>
@@ -318,6 +319,7 @@ export default function AccountPage() {
   const [unreadInvoiceNos, setUnreadInvoiceNos] = useState<string[]>([]);
   const [trial, setTrial] = useState<Trial | null>(null);
   const [invoiceTitleType, setInvoiceTitleType] = useState<"personal" | "company">("company");
+  const [invoiceType, setInvoiceType] = useState<"normal" | "special">("normal");
   const [invoiceTitle, setInvoiceTitle] = useState("");
   const [taxpayerId, setTaxpayerId] = useState("");
   const [receiveEmail, setReceiveEmail] = useState("");
@@ -359,6 +361,7 @@ export default function AccountPage() {
     Boolean(invoiceTarget)
     && invoiceTitle.trim().length > 0
     && (invoiceTitleType === "personal" || /^[0-9A-Z]{15,20}$/.test(taxpayerId.trim()))
+    && (invoiceType === "normal" || invoiceTitleType === "company")
     && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((receiveEmail.trim() || user?.email || "").trim())
     && invoiceAgree;
   const lookupReady = lookupOrderNo.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(lookupEmail.trim());
@@ -521,6 +524,7 @@ export default function AccountPage() {
   const openInvoice = (order: Order, amountCents: number, existing?: Invoice) => {
     setInvoiceTarget({ order_no: order.order_no, email: order.email, amount_cents: amountCents });
     setInvoiceTitleType(existing?.title_type ?? "company");
+    setInvoiceType(existing?.invoice_type ?? "normal");
     setInvoiceTitle(existing?.title ?? "");
     setTaxpayerId(existing?.taxpayer_id ?? "");
     setReceiveEmail(existing?.receive_email || user?.email || order.email);
@@ -558,6 +562,7 @@ export default function AccountPage() {
         order_no: invoiceTarget.order_no,
         email: invoiceTarget.email,
         title_type: invoiceTitleType,
+        invoice_type: invoiceType,
         title: invoiceTitle.trim(),
         taxpayer_id: taxpayerId.trim(),
         receive_email: receiveEmail.trim() || user?.email || "",
@@ -716,9 +721,22 @@ export default function AccountPage() {
               </div>
               <form onSubmit={submitInvoice}>
                 <label className="field"><span>抬头类型</span>
-                  <select value={invoiceTitleType} onChange={(event) => setInvoiceTitleType(event.target.value as "personal" | "company")}>
-                    <option value="company">单位</option>
+                  <select
+                    value={invoiceTitleType}
+                    onChange={(event) => {
+                      const next = event.target.value as "personal" | "company";
+                      setInvoiceTitleType(next);
+                      if (next === "personal") setInvoiceType("normal");
+                    }}
+                  >
+                    <option value="company">单位（企业 / 个体工商户）</option>
                     <option value="personal">个人</option>
+                  </select>
+                </label>
+                <label className="field"><span>发票类型</span>
+                  <select value={invoiceType} onChange={(event) => setInvoiceType(event.target.value as "normal" | "special")}>
+                    <option value="normal">电子普通发票</option>
+                    <option value="special" disabled={invoiceTitleType === "personal"}>增值税专用发票</option>
                   </select>
                 </label>
                 <label className="field"><span>{invoiceTitleType === "company" ? "单位名称" : "个人姓名"}</span>

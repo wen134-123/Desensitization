@@ -1821,7 +1821,8 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 .docs-section h3 { margin: 24px 0 8px; color: #2d3e57; font-size: 17px; }
 .docs-section p { margin: 10px 0 0; color: #4a5b74; line-height: 1.85; }
 .docs-section ul, .docs-section ol { color: #4a5b74; }
-.docs-section ul { margin: 12px 0 0; padding-left: 22px; }
+.docs-section ul { margin: 12px 0 0; padding-left: 22px; list-style: disc; }
+.docs-section ol { margin: 12px 0 0; padding-left: 24px; list-style: decimal; }
 .docs-section li { line-height: 1.85; }
 .docs-section li + li { margin-top: 8px; }
 .docs-section p a, .docs-section li a { color: var(--primary); font-weight: 700; }

@@ -35,9 +35,10 @@ export default function DocsHomePage() {
         <h2>推荐阅读顺序</h2>
         <p>第一次使用时，按下面的顺序阅读即可，不必先看完整个类别表。</p>
         <div className="docs-reading-path">
-          <Link href="/docs/quickstart"><span>1</span><b>快速开始</b><small>安装、激活、首次导出</small></Link>
-          <Link href="/docs/guide"><span>2</span><b>操作指南</b><small>复核、导出与还原</small></Link>
-          <Link href="/docs/rules"><span>3</span><b>策略与规则</b><small>按场景调整遮蔽口径</small></Link>
+          <Link href="/docs/product"><span>1</span><b>产品简介</b><small>确认是否符合需求</small></Link>
+          <Link href="/docs/quickstart"><span>2</span><b>快速开始</b><small>安装、激活、首次导出</small></Link>
+          <Link href="/docs/guide"><span>3</span><b>操作指南</b><small>复核、导出与还原</small></Link>
+          <Link href="/docs/install"><span>4</span><b>安装与故障排查</b><small>系统安全提示与报错</small></Link>
         </div>
       </section>
 

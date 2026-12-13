@@ -87,6 +87,7 @@ export type Invoice = {
   amount_cents: number;
   currency: string;
   title_type: "personal" | "company";
+  invoice_type: "normal" | "special";
   title: string;
   taxpayer_id?: string;
   receive_email: string;
@@ -201,6 +202,7 @@ export function requestInvoice(input: {
   activation_code?: string;
   email?: string;
   title_type: "personal" | "company";
+  invoice_type: "normal" | "special";
   title: string;
   taxpayer_id?: string;
   receive_email: string;

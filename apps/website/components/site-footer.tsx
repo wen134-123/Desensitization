@@ -26,6 +26,8 @@ export function SiteFooter() {
         <nav aria-label="支持链接">
           <b>支持</b>
           <Link href="/docs">使用文档</Link>
+          <Link href="/docs/faq">常见问题</Link>
+          <Link href="/docs/install">安装与故障排查</Link>
           <Link href="/docs/quickstart#activation">激活指引</Link>
           <Link href="/account">登录 / 订单</Link>
         </nav>
@@ -64,6 +66,8 @@ export function SiteFooter() {
           </summary>
           <nav aria-label="手机端支持链接">
             <Link href="/docs">使用文档</Link>
+            <Link href="/docs/faq">常见问题</Link>
+            <Link href="/docs/install">安装与故障排查</Link>
             <Link href="/docs/quickstart#activation">激活指引</Link>
             <Link href="/account">登录 / 订单</Link>
           </nav>
