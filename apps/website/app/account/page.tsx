@@ -125,6 +125,8 @@ function OrderCard({
   const paid = order.status === "paid";
   const status = orderStatusMeta(order);
   const [copiedCode, setCopiedCode] = useState("");
+  // 管理员赠送订单没有实际支付，不支持退款
+  const giftOrder = order.payment_provider === "gift";
   const codes = order.activation_codes?.length
     ? order.activation_codes
     : order.activation_code
@@ -226,7 +228,7 @@ function OrderCard({
           <div className="order-code-block" key={code.code}>
             <div className="order-code-head">
               <span className="order-code-label">
-                激活码{codes.length > 1 ? ` ${code.slot}/${codes.length}` : ""}（激活后不支持退款）
+                激活码{codes.length > 1 ? ` ${code.slot}/${codes.length}` : ""}（{giftOrder ? "管理员赠送" : "激活后不支持退款"}）
               </span>
               <em className={`order-status ${refunded ? "status-muted" : refundPending ? "status-pending" : used ? "status-done" : "status-muted"}`}>
                 {refunded
@@ -254,7 +256,12 @@ function OrderCard({
                 )}
               </button>
             </div>
-            {onRefund && !used && !refunded && (
+            {giftOrder && !used && !refunded && (
+              <div className="order-code-foot">
+                <span className="order-code-amount">管理员赠送的激活码不支持退款</span>
+              </div>
+            )}
+            {onRefund && !used && !refunded && !giftOrder && (
               <div className="order-code-foot">
                 {refundPending ? (
                   <span className="order-code-amount">退款审核中，请等待处理</span>

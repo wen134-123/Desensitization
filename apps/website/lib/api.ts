@@ -20,6 +20,7 @@ export type Order = {
   amount_cents: number;
   currency: string;
   status: "pending" | "paid" | "cancelled" | "refunded";
+  payment_provider?: string;
   created_at?: string;
   paid_at?: string | null;
   activation_code?: string | null;

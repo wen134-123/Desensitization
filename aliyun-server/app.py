@@ -850,6 +850,7 @@ def public_order(order: sqlite3.Row, connection: sqlite3.Connection | None = Non
         "amount_cents": order["amount_cents"],
         "currency": order["currency"],
         "status": order["status"],
+        "payment_provider": order["payment_provider"],
         "created_at": order["created_at"],
         "paid_at": order["paid_at"],
         "activation_code": active_code or (codes[0]["code"] if codes else order["activation_code"]),
@@ -2347,7 +2348,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
                   : isTrainingSample
                     ? `<td class="actions"><button class="link-btn danger" onclick="deleteTrainingSample(${row.id})">删除</button></td>`
                   : isOrders
-                ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
+                ? `<td class="actions">${row.status === "paid" ? (String(row.payment_provider || "") === "gift"
+                    ? `<span class="muted">赠送订单，无可退款项</span>`
+                    : `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>`) : ""}</td>`
                 : isUsers
                 ? `<td class="actions"><button class="link-btn" data-user-email="${escapeHtml(String(row.email))}" onclick="openGiftDialog(this.dataset.userEmail)">赠送激活码</button></td>`
                 : "";
@@ -6796,6 +6799,8 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
             raise HTTPException(status_code=404, detail="未找到匹配订单")
         if order["status"] != "paid":
             raise HTTPException(status_code=400, detail="仅已支付订单可申请退款")
+        if order["payment_provider"] == "gift":
+            raise HTTPException(status_code=400, detail="管理员赠送的激活码没有实际支付，不支持退款")
         codes = order_activation_codes(connection, order)
         slot: int | None = None
         if code:
@@ -7734,6 +7739,8 @@ def admin_refund_order(
             raise HTTPException(status_code=404, detail="未找到订单")
         if order["status"] != "paid":
             raise HTTPException(status_code=400, detail="仅已支付订单可退款")
+        if order["payment_provider"] == "gift":
+            raise HTTPException(status_code=400, detail="管理员赠送订单没有实际支付，无法退款")
         invoice = connection.execute(
             "SELECT 1 FROM invoices WHERE order_no = ? AND status IN ('pending', 'issued') LIMIT 1",
             (clean_no,),
