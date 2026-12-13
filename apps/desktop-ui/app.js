@@ -727,7 +727,7 @@
       paragraph.className = "doc-heading doc-h" + level;
     } else { paragraph.className = "doc-p"; }
     applyStyle(paragraph, block.style);
-    fillParts(paragraph, parts, hlClass);
+    fillParts(paragraph, parts, hlClass, side);
     cell.appendChild(paragraph);
     return cell;
   }
@@ -758,7 +758,7 @@
       row.forEach(function (cellData) {
         var td = document.createElement("td");
         applyStyle(td, cellData.style);
-        fillParts(td, cellData[side + "_parts"], hlClass);
+        fillParts(td, cellData[side + "_parts"], hlClass, side);
         tr.appendChild(td);
       });
       table.appendChild(tr);
@@ -767,10 +767,11 @@
     return cell;
   }
 
-  function fillParts(container, parts, hlClass) {
+  function fillParts(container, parts, hlClass, side) {
     (parts || []).forEach(function (part) {
       if (part.changed) {
-        var isMask = part.strategy === "mask";
+        // 遮蔽效果只用于「脱敏后」一侧；「脱敏前」必须保留可读原文，否则用户无法核对
+        var isMask = side === "redacted" && part.strategy === "mask";
         var mark = document.createElement("mark");
         mark.className = hlClass + (isMask ? " hl-mask" : "");
         mark.textContent = part.text;
@@ -871,6 +872,7 @@
   function renderReview(data) {
     state.analysis = data;
     state.categoryNavIndex = {};
+    $("searchBox").value = "";
     renderReviewSummary();
     renderFindings();
     $("findingsList").scrollTop = 0;
@@ -879,7 +881,6 @@
     if (!$("strategiesList").children.length) renderStrategies(ALL_CATEGORIES);
     updateSelectionInfo();
     setAlert($("redactError"), "");
-    $("searchBox").value = "";
     $("selectAll").checked = true;
     $("onlyChanged").checked = false;
     state.previewPage = 0;
@@ -916,9 +917,8 @@
       row.dataset.key = finding.key;
       row.dataset.category = finding.category;
       row.dataset.confidence = finding.confidence === "high" ? "high" : "medium";
-      var contexts = (finding.contexts || []).concat((finding.occurrences || []).map(function (o) { return o.context; })).join(" ");
-      row.dataset.search = (finding.text + " " + finding.category_cn + " " + finding.category + " " + contexts)
-        .replace(/[⟦⟧]/g, "").toLowerCase();
+      // 搜索只匹配敏感词本身，不匹配类别名与上下文，避免出现无法解释的命中
+      row.dataset.search = String(finding.text || "").toLowerCase();
 
       var box = document.createElement("input");
       box.type = "checkbox"; box.checked = true; box.className = "finding-entity-check"; box.dataset.key = finding.key;
@@ -1009,6 +1009,84 @@
       list.appendChild(createSectionHead("中置信命中 · 建议复核", mediumCount, "medium"));
       mediumFindings.forEach(function (finding) { list.appendChild(createFindingRow(finding)); });
     }
+    applyFindingSearch($("searchBox") ? $("searchBox").value : "");
+  }
+
+  function applyFindingSearch(rawQuery) {
+    var list = $("findingsList");
+    if (!list) return;
+    var q = String(rawQuery || "").trim().toLowerCase();
+    qsa(".finding", list).forEach(function (row) {
+      row.style.display = !q || (row.dataset.search || "").indexOf(q) >= 0 ? "" : "none";
+    });
+    // 搜索结果为空的类别分组，连标题一起隐藏，避免出现「类别标题+空白」的错觉
+    qsa(".finding-section-head", list).forEach(function (head) {
+      var visible = 0;
+      var node = head.nextElementSibling;
+      while (node && !node.classList.contains("finding-section-head")) {
+        if (node.classList.contains("finding") && node.style.display !== "none") visible += 1;
+        node = node.nextElementSibling;
+      }
+      head.style.display = visible ? "" : "none";
+    });
+    var tip = list.querySelector(".finding-search-empty");
+    var hasVisible = qsa(".finding", list).some(function (row) { return row.style.display !== "none"; });
+    if (q && !hasVisible) {
+      if (!tip) {
+        tip = document.createElement("div");
+        tip.className = "empty finding-search-empty";
+        list.appendChild(tip);
+      }
+      tip.textContent = "没有匹配「" + String(rawQuery).trim() + "」的敏感词。";
+      tip.style.display = "";
+    } else if (tip) {
+      tip.style.display = "none";
+    }
+  }
+
+  // 解析「补充敏感词 / 白名单」并提示重复项：白名单优先级最高，重复时按不脱敏处理
+  function updateCustomWordsStatus() {
+    var status = $("customWordsStatus");
+    var textarea = $("customWords");
+    if (!status || !textarea) return;
+    var sensitive = [];
+    var whitelist = [];
+    String(textarea.value || "").split("\n").forEach(function (raw) {
+      var line = raw.trim();
+      if (!line || line.charAt(0) === "#") return;
+      var separator = line.indexOf("|") >= 0 ? "|" : (line.indexOf("｜") >= 0 ? "｜" : "");
+      var category = "";
+      var word = line;
+      if (separator) {
+        var at = line.indexOf(separator);
+        category = line.slice(0, at).trim();
+        word = line.slice(at + 1).trim();
+      }
+      if (!word) return;
+      if (category === "白名单" || category.toUpperCase() === "WHITELIST") whitelist.push(word);
+      else sensitive.push(word);
+    });
+    var conflicts = sensitive.filter(function (word, index) {
+      return whitelist.indexOf(word) >= 0 && sensitive.indexOf(word) === index;
+    });
+    if (!sensitive.length && !whitelist.length) {
+      status.textContent = "";
+      status.classList.remove("warn");
+      status.classList.add("hidden");
+      return;
+    }
+    status.classList.remove("hidden");
+    var parts = ["已解析 " + (sensitive.length + whitelist.length) + " 条：敏感词 " +
+      sensitive.length + " 条、白名单 " + whitelist.length + " 条。"];
+    if (conflicts.length) {
+      parts.push("「" + conflicts.slice(0, 3).join("、") +
+        (conflicts.length > 3 ? " 等 " + conflicts.length + " 个词" : "") +
+        "」同时出现在白名单和敏感词中，将按白名单处理（不脱敏）；如需脱敏，请删除对应的白名单行。");
+      status.classList.add("warn");
+    } else {
+      status.classList.remove("warn");
+    }
+    status.textContent = parts.join(" ");
   }
 
   function renderStrategies(categories) {
@@ -2071,11 +2149,12 @@
     $("updateProgressReveal").addEventListener("click", revealUpdateFolder);
     $("updateProgressClose").addEventListener("click", closeUpdateProgress);
     $("searchBox").addEventListener("input", function () {
-      var q = this.value.trim().toLowerCase();
-      qsa("#findingsList .finding").forEach(function (row) {
-        row.style.display = !q || row.dataset.search.indexOf(q) >= 0 ? "" : "none";
-      });
+      applyFindingSearch(this.value);
     });
+    if ($("customWords")) {
+      $("customWords").addEventListener("input", updateCustomWordsStatus);
+      updateCustomWordsStatus();
+    }
     $("selectAll").addEventListener("change", function () {
       var checked = this.checked;
       qsa("#findingsList input[type=checkbox]").forEach(function (box) {

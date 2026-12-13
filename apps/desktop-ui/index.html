@@ -134,7 +134,8 @@
               <textarea id="customWords" rows="3" spellcheck="false"
                 placeholder="代号|青龙湾三期项目&#10;白名单|中国银行&#10;人名|王工"></textarea>
             </label>
-            <p class="hint">格式：<code>类别|词</code>。类别可填 公司 / 人名 / 电话 / 身份证 / 银行卡 / 邮箱 / 地址 / 报价 / 代号 / 信用代码。<code>白名单|词语</code> 表示该词明确不脱敏。</p>
+            <p class="hint">格式：<code>类别|词</code>。类别可填 公司 / 人名 / 电话 / 身份证 / 银行卡 / 邮箱 / 地址 / 报价 / 代号 / 信用代码。<code>白名单|词语</code> 表示该词明确不脱敏。同一个词不要同时写成敏感词和白名单；若重复，优先按白名单处理（不脱敏）。</p>
+            <p id="customWordsStatus" class="hint custom-words-status" role="status"></p>
           </fieldset>
         </div>
 
@@ -198,7 +199,7 @@
             <div class="toolbar">
               <label class="check-inline"><input id="selectAll" type="checkbox" checked> 全选</label>
               <span id="selectionInfo" class="hint"></span>
-              <input id="searchBox" class="search" type="search" placeholder="搜索敏感词、类别或上下文">
+              <input id="searchBox" class="search" type="search" placeholder="搜索敏感词">
               <label class="feedback-export">
                 <span>反馈领域</span>
                 <select id="nerFeedbackDomain">

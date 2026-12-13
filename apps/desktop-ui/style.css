@@ -421,6 +421,7 @@ body[data-view="work"] .steps { display: flex; }
 
 .hint { margin: 6px 0 0; color: var(--muted); font-size: 12.8px; }
 .hint.center { text-align: center; }
+.custom-words-status.warn { color: #b45309; }
 .hidden { display: none !important; }
 
 .card-head-right { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
@@ -431,10 +432,16 @@ body[data-view="work"] .steps { display: flex; }
 #uploadCard {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 16px 4px 0 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 0 0;
   margin: 0;
+  scrollbar-width: thin;
 }
+#uploadCard::-webkit-scrollbar { width: 8px; }
+#uploadCard::-webkit-scrollbar-track { background: transparent; }
+#uploadCard::-webkit-scrollbar-thumb { background: #d3dce8; border-radius: 999px; }
+#uploadCard::-webkit-scrollbar-thumb:hover { background: #bcc9da; }
 
 #reviewCard,
 #previewCard {
@@ -821,8 +828,13 @@ body[data-view="work"] .steps { display: flex; }
 .strategy-head-controls {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-width: 0;
 }
+.strategy-head-controls > * { min-width: 0; }
+/* 「外发模式」提示靠右，弹层改为向左展开，避免撑出内容区产生横向留白 */
+.strategy-head-controls .check-inline .help-pop { left: auto; right: -6px; }
 .strategy-strength {
   display: flex;
   align-items: center;
