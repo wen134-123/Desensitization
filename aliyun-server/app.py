@@ -162,7 +162,23 @@ def plan_meta(plan_key: str, connection: sqlite3.Connection | None = None) -> di
     return PLANS.get(plan_key) or {}
 
 
+GIFT_PLAN_PATTERN = re.compile(r"^gift_(\d{1,4})d$")
+GIFT_MAX_DAYS = 3650
+
+
+def gift_plan_key(days: int) -> str:
+    return f"gift_{int(days)}d"
+
+
+def gift_days_from_plan(plan_key: str) -> int | None:
+    match = GIFT_PLAN_PATTERN.match(plan_key or "")
+    return int(match.group(1)) if match else None
+
+
 def plan_label(plan_key: str) -> str:
+    days = gift_days_from_plan(plan_key)
+    if days is not None:
+        return f"管理员赠送 · {days} 天"
     return plan_meta(plan_key).get("label", plan_key)
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -333,14 +349,18 @@ def trial_bonus_days(connection: sqlite3.Connection, email: str, now: datetime) 
 
 def ensure_subscription(connection: sqlite3.Connection, order: sqlite3.Row) -> sqlite3.Row | None:
     """首次激活时固化订阅到期时间：续费叠加原到期时间，试用剩余天数一次性叠加"""
-    meta = PLANS.get(order["plan"])
-    if not meta or not meta.get("days"):
-        return None  # 买断老订单保持永久授权
     existing = connection.execute(
         "SELECT * FROM subscriptions WHERE order_no = ?", (order["order_no"],)
     ).fetchone()
     if existing is not None:
         return existing
+    meta = PLANS.get(order["plan"]) or {}
+    days = int(meta.get("days") or 0)
+    if not days:
+        # 管理员自定义赠送按 gift_<天数>d 计价，天数直接来自订单套餐标识
+        days = gift_days_from_plan(order["plan"]) or 0
+    if not days:
+        return None  # 买断老订单保持永久授权
     now = datetime.now(timezone.utc)
     base = now
     previous = connection.execute(
@@ -371,7 +391,7 @@ def ensure_subscription(connection: sqlite3.Connection, order: sqlite3.Row) -> s
         (order["email"],),
     ).fetchone()
     bonus = 0 if credited is not None else trial_bonus_days(connection, order["email"], now)
-    expires = base + timedelta(days=int(meta["days"]) + bonus)
+    expires = base + timedelta(days=days + bonus)
     timestamp = now_iso()
     try:
         with connection:
@@ -380,7 +400,7 @@ def ensure_subscription(connection: sqlite3.Connection, order: sqlite3.Row) -> s
                    (id, order_id, order_no, user_id, email, plan, duration_days, bonus_days, starts_at, expires_at, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (str(uuid.uuid4()), order["id"], order["order_no"], order["user_id"], order["email"],
-                 order["plan"], int(meta["days"]), bonus,
+                 order["plan"], days, bonus,
                  base.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                  expires.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                  timestamp, timestamp),
@@ -465,7 +485,8 @@ def init_db() -> None:
             row["name"] for row in connection.execute("PRAGMA table_info(invoices)").fetchall()
         }
         for column, ddl in (("reject_reason", "TEXT"), ("reject_count", "INTEGER NOT NULL DEFAULT 0"),
-                            ("activation_code", "TEXT"), ("slot", "INTEGER")):
+                            ("activation_code", "TEXT"), ("slot", "INTEGER"),
+                            ("invoice_type", "TEXT NOT NULL DEFAULT 'normal'")):
             if invoice_columns and column not in invoice_columns:
                 connection.execute(f"ALTER TABLE invoices ADD COLUMN {column} {ddl}")
         # 历史驳回记录按已驳回一次处理，保证仍可重新提交一次
@@ -927,6 +948,7 @@ def public_invoice(invoice: sqlite3.Row) -> dict[str, Any]:
         "amount_cents": invoice["amount_cents"],
         "currency": invoice["currency"],
         "title_type": invoice["title_type"],
+        "invoice_type": invoice["invoice_type"],
         "title": invoice["title"],
         "taxpayer_id": invoice["taxpayer_id"],
         "receive_email": invoice["receive_email"],
@@ -1217,6 +1239,7 @@ class InvoiceRequest(BaseModel):
     activation_code: str = Field(default="", max_length=80)
     email: str = Field(default="", max_length=254)
     title_type: str = Field(default="company", max_length=20)
+    invoice_type: str = Field(default="normal", max_length=20)
     title: str = Field(min_length=1, max_length=200)
     taxpayer_id: str = Field(default="", max_length=40)
     receive_email: str = Field(default="", max_length=254)
@@ -1312,6 +1335,7 @@ ADMIN_TABLES = {
 ADMIN_MANAGED_TABLES = {
     "orders", "subscriptions", "activation_codes", "activations", "trial_requests",
     "invoices", "refund_requests", "order_events", "auth_codes",
+    "users", "user_feedback",
 }
 
 
@@ -1341,7 +1365,7 @@ ADMIN_COLUMN_LABELS = {
     "invoices": {
         "id": "发票 ID", "invoice_no": "申请编号", "order_no": "订单号", "user_id": "用户 ID",
         "email": "下单邮箱", "amount_cents": "金额（分）", "currency": "币种",
-        "title_type": "抬头类型", "title": "抬头", "taxpayer_id": "纳税人识别号",
+        "title_type": "抬头类型", "invoice_type": "发票类型", "title": "抬头", "taxpayer_id": "纳税人识别号",
         "receive_email": "接收邮箱", "phone": "手机号", "remark": "备注", "status": "状态",
         "provider": "开票服务商", "invoice_number": "数电票号码", "invoice_url": "发票链接",
         "reject_reason": "驳回原因", "reject_count": "驳回次数", "activation_code": "对应激活码", "slot": "设备序号",
@@ -1461,11 +1485,33 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
     .tab.active { background: #f2f7ff; color: #1664ff; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
-    .time-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 10px 0; border-top: 1px solid #edf2f8; border-bottom: 1px solid #edf2f8; }
-    .time-filter-bar label { display: flex; align-items: center; gap: 6px; color: #52657d; font-size: 13px; }
-    .time-filter-bar input { width: 184px; min-width: 0; padding: 8px 10px; border: 1px solid #c9d7e6; border-radius: 8px; background: #fff; color: #24364b; font: inherit; }
-    .time-filter-note { color: #7b8aa0; font-size: 12px; }
-    @media (max-width: 640px) { .time-filter-bar { align-items: flex-start; } .time-filter-bar label { width: 100%; justify-content: space-between; } .time-filter-bar input { width: min(240px, 70%); } }
+    /* 创建时间范围选择：单个控件，先点起始日期再点结束日期 */
+    .range-picker { position: relative; flex: none; }
+    .range-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #c9d7e6; border-radius: 8px; background: #fff; color: #24364b; font: inherit; cursor: pointer; white-space: nowrap; }
+    .range-trigger:hover { border-color: #1664ff; }
+    .range-trigger.active { border-color: #1664ff; color: #1664ff; background: #f2f7ff; }
+    .range-clear { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #dbe6f5; color: #40536f; font-size: 12px; line-height: 1; }
+    .range-clear:hover { background: #c7d7ec; }
+    .range-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 520px; max-width: min(92vw, 520px); background: #fff; border: 1px solid #e3ebf5; border-radius: 12px; box-shadow: 0 16px 40px rgba(23,43,77,.14); padding: 12px; }
+    .range-pop-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .range-pop-head > button { width: 26px; height: 26px; border: 1px solid #e3ebf5; border-radius: 6px; background: #fff; color: #40536f; cursor: pointer; }
+    .range-pop-head > button:hover { border-color: #1664ff; color: #1664ff; }
+    .range-pop-title { font-weight: 700; color: #172b4d; }
+    .range-pop-hint { margin-left: auto; color: #7b8aa0; font-size: 12px; }
+    .range-cal { display: flex; gap: 16px; }
+    .range-cal .cal { flex: 1 1 0; min-width: 0; }
+    .cal-title { text-align: center; font-weight: 700; color: #40536f; margin-bottom: 6px; }
+    .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cal-week span { text-align: center; color: #8b9ab0; font-size: 11.5px; padding: 2px 0; }
+    .cal-day { border: 0; background: transparent; border-radius: 6px; padding: 6px 0; font: inherit; color: #24364b; cursor: pointer; }
+    .cal-day:hover { background: #eef4ff; color: #1664ff; }
+    .cal-day.muted { color: #c3cedd; }
+    .cal-day.in-range { background: #e8f1ff; border-radius: 0; }
+    .cal-day.range-cap { background: #1664ff; color: #fff; font-weight: 700; }
+    .cal-day.today { box-shadow: inset 0 0 0 1px #9dbcff; }
+    .range-pop-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf2f8; }
+    .range-pop-foot .status { flex: 1; color: #52657d; font-size: 12.5px; }
+    @media (max-width: 760px) { .range-pop { position: fixed; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); width: auto; max-width: none; } .range-cal { flex-direction: column; } .range-cal .cal:nth-child(2) { display: none; } }
     .fw-steps { flex: none; display: flex; gap: 6px; align-items: stretch; margin: 0 0 8px; padding: 6px 10px; border: 1px solid #e8eef7; border-radius: 12px; background: linear-gradient(180deg, #fbfdff, #f6f9fe); overflow-x: auto; }
     .fw-step { flex: 1 1 0; min-width: 130px; position: relative; padding: 5px 9px 5px 28px; border-radius: 9px; cursor: pointer; background: #fff; border: 1px solid #e8eef7; transition: border-color .15s, box-shadow .15s; }
     .fw-step:hover { border-color: #bcd3ff; }
@@ -1526,7 +1572,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .dialog-subtitle { margin: 0 0 4px; color: #5b6b82; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
     .dialog.confirm-dialog { width: min(460px, 100%); }
     .dialog label { display: block; font-size: 13px; color: #40536f; margin-bottom: 12px; }
-    .dialog input { display: block; width: 100%; min-width: 0; margin-top: 6px; }
+    .dialog input, .dialog select, .dialog textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 12px; border: 1px solid #dbe5f2; border-radius: 8px; background: #fff; font: inherit; }
+    .dialog textarea { resize: vertical; min-height: 70px; }
+    .dialog input[readonly] { background: #f5f8fc; color: #5b6b82; }
     .dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin: 0; padding: 16px 30px 22px; border-top: 1px solid #edf2f8; flex: none; background: #fff; }
     .dialog .actions button { padding: 10px 20px; border-radius: 10px; font-size: 14px; }
     .dialog .actions button.danger { background: #c0392b; }
@@ -1626,7 +1674,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
     ];
     const CUSTOM_TABLES = ["site_plans", "site_banners", "announcements"];
-    const MANAGED_TABLES = ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests", "order_events", "auth_codes"];
+    const MANAGED_TABLES = ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests", "order_events", "auth_codes", "users", "user_feedback"];
+    const GIFT_MAX_DAYS = 3650;
     let activeTable = "users";
     let activeGroup = "users";
     let searchTerm = "";
@@ -1639,9 +1688,14 @@ ADMIN_UI_HTML = r"""<!doctype html>
     let adminRowsById = new Map();
     let recordCreatedFrom = "";
     let recordCreatedTo = "";
-    let recordTimeFromInput = "";
-    let recordTimeToInput = "";
+    // 日期范围选择器状态：rangeStart/rangeEnd 为本地零点 Date
+    let rangeStart = null;
+    let rangeEnd = null;
+    let rangeHover = null;
+    let pickerView = null;
+    let rangePicking = false;
     let deletingRecords = false;
+    let giftingLicense = false;
     let flywheelTimer = null;
     let flywheelLastJob = null;
     let flywheelLastRelease = null;
@@ -1671,10 +1725,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const tables = groupTables(groupKey);
       activeTable = tables.includes(activeTable) ? activeTable : tables[0];
       searchTerm = "";
-      recordCreatedFrom = "";
-      recordCreatedTo = "";
-      recordTimeFromInput = "";
-      recordTimeToInput = "";
+      clearDateRangeState();
       selectedRecords.clear();
       currentPage = 0;
       shell();
@@ -1843,6 +1894,24 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <div id="flywheelSteps" class="fw-steps" hidden></div>
           <div id="flywheelHint" class="fw-hint" hidden></div>
           <div class="toolbar">
+            <div id="recordTimeFilters" class="range-picker" hidden>
+              <button type="button" id="dateRangeBtn" class="range-trigger" onclick="toggleDateRange(event)">
+                <span>创建时间：</span><span id="dateRangeLabel">全部</span>
+                <span id="dateRangeClear" class="range-clear" onclick="clearDateRange(event)" hidden>×</span>
+              </button>
+              <div id="dateRangePop" class="range-pop" hidden>
+                <div class="range-pop-head">
+                  <button type="button" onclick="shiftPickerMonth(-1)" aria-label="上个月">‹</button>
+                  <button type="button" onclick="shiftPickerMonth(1)" aria-label="下个月">›</button>
+                  <span class="range-pop-hint" id="rangePopHint">先选开始日期，再选结束日期</span>
+                </div>
+                <div class="range-cal" id="rangeCalendars"></div>
+                <div class="range-pop-foot">
+                  <span class="status" id="rangePopStatus">未选择时间范围</span>
+                  <button type="button" class="secondary" onclick="clearDateRange(event)">清空</button>
+                </div>
+              </div>
+            </div>
             <input id="search" placeholder="搜索本表全部字段..." value="${searchTerm}" onkeydown="if(event.key==='Enter'){applyRecordFilters()}">
             <button id="searchBtn" onclick="applyRecordFilters()">搜索</button>
             <button id="bulkDeleteRecordsBtn" class="secondary" onclick="deleteSelectedRecords()" hidden disabled>批量删除</button>
@@ -1855,13 +1924,6 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <button id="cancelAllJobsBtn" class="secondary" onclick="cancelAllJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>全部取消</button>
             <input type="file" id="sampleFile" accept=".jsonl,.json,text/plain" multiple hidden onchange="uploadTrainingSamples(this)">
             <span class="muted" id="count"></span>
-          </div>
-          <div id="recordTimeFilters" class="time-filter-bar" hidden>
-            <label>创建时间从 <input id="createdFromInput" type="datetime-local" step="60" value="${recordTimeFromInput}"></label>
-            <label>到 <input id="createdToInput" type="datetime-local" step="60" value="${recordTimeToInput}"></label>
-            <button type="button" onclick="applyRecordFilters()">应用筛选</button>
-            <button type="button" class="secondary" onclick="resetRecordFilters()">重置</button>
-            <span class="time-filter-note">按创建时间筛选，结束时间包含所选分钟</span>
           </div>
           <div id="sampleDropZone" class="drop-zone" hidden>
             <strong>拖拽导入训练样本</strong>
@@ -1909,10 +1971,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         bulkDelete.disabled = deletingRecords || !selectedRecords.size;
         bulkDelete.textContent = selectedRecords.size ? `批量删除（${selectedRecords.size}）` : "批量删除";
       }
-      const fromInput = document.getElementById("createdFromInput");
-      const toInput = document.getElementById("createdToInput");
-      if (fromInput) fromInput.value = recordTimeFromInput;
-      if (toInput) toInput.value = recordTimeToInput;
+      renderDateRangeLabel();
     }
 
     function saveToken() {
@@ -1928,37 +1987,187 @@ ADMIN_UI_HTML = r"""<!doctype html>
       location.reload();
     }
 
-    function applyRecordFilters() {
-      const from = document.getElementById("createdFromInput")?.value || "";
-      const to = document.getElementById("createdToInput")?.value || "";
-      if (from && to && from > to) {
-        noticeDialog({ title: "时间范围不正确", message: "开始时间不能晚于结束时间。", tone: "error" });
+    // ===== 创建时间范围选择器：单个控件，先点起始日期，再点结束日期 =====
+    function fmtDateKey(d) {
+      return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function startOfDay(d) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    function clearDateRangeState() {
+      rangeStart = null;
+      rangeEnd = null;
+      rangeHover = null;
+      rangePicking = false;
+      recordCreatedFrom = "";
+      recordCreatedTo = "";
+      const pop = document.getElementById("dateRangePop");
+      if (pop) pop.hidden = true;
+      renderDateRangeLabel();
+    }
+
+    function renderDateRangeLabel() {
+      const label = document.getElementById("dateRangeLabel");
+      const clearBtn = document.getElementById("dateRangeClear");
+      const trigger = document.getElementById("dateRangeBtn");
+      if (!label) return;
+      if (rangeStart && rangeEnd) {
+        label.textContent = `${fmtDateKey(rangeStart)} 至 ${fmtDateKey(rangeEnd)}`;
+      } else if (rangeStart) {
+        label.textContent = `${fmtDateKey(rangeStart)} 至 选择结束日期…`;
+      } else {
+        label.textContent = "全部";
+      }
+      if (clearBtn) clearBtn.hidden = !(rangeStart || rangeEnd);
+      if (trigger) trigger.classList.toggle("active", Boolean(rangeStart));
+    }
+
+    function toggleDateRange(event) {
+      event.stopPropagation();
+      const pop = document.getElementById("dateRangePop");
+      if (!pop) return;
+      if (!pop.hidden) { pop.hidden = true; return; }
+      const anchor = rangeStart || new Date();
+      if (!pickerView) pickerView = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+      renderRangeCalendar();
+      pop.hidden = false;
+    }
+
+    function shiftPickerMonth(delta) {
+      if (!pickerView) pickerView = new Date();
+      pickerView = new Date(pickerView.getFullYear(), pickerView.getMonth() + delta, 1);
+      renderRangeCalendar();
+    }
+
+    function buildMonth(monthDate) {
+      const year = monthDate.getFullYear();
+      const month = monthDate.getMonth();
+      const startOffset = new Date(year, month, 1).getDay();
+      const days = new Date(year, month + 1, 0).getDate();
+      const today = startOfDay(new Date()).getTime();
+      const cells = [];
+      for (let i = 0; i < startOffset; i += 1) cells.push(`<button type="button" class="cal-day muted" disabled></button>`);
+      for (let d = 1; d <= days; d += 1) {
+        const ts = new Date(year, month, d).getTime();
+        const classes = ["cal-day"];
+        if (ts === today) classes.push("today");
+        cells.push(`<button type="button" class="${classes.join(" ")}" data-ts="${ts}">${d}</button>`);
+      }
+      return `
+        <div class="cal">
+          <div class="cal-title">${year} 年 ${month + 1} 月</div>
+          <div class="cal-week">${["日", "一", "二", "三", "四", "五", "六"].map((w) => `<span>${w}</span>`).join("")}</div>
+          <div class="cal-grid">${cells.join("")}</div>
+        </div>`;
+    }
+
+    function paintRange() {
+      const wrap = document.getElementById("rangeCalendars");
+      if (!wrap) return;
+      const previewStart = rangeStart ? rangeStart.getTime() : 0;
+      const previewEnd = rangePicking && rangeHover
+        ? rangeHover.getTime()
+        : (rangeEnd ? rangeEnd.getTime() : 0);
+      wrap.querySelectorAll(".cal-day[data-ts]").forEach((btn) => {
+        const ts = Number(btn.dataset.ts);
+        btn.classList.remove("range-cap", "in-range");
+        if ((rangeStart && ts === previewStart) || (rangeEnd && ts === previewEnd && !rangePicking)) btn.classList.add("range-cap");
+        else if (previewStart && previewEnd && ts > Math.min(previewStart, previewEnd) && ts < Math.max(previewStart, previewEnd)) btn.classList.add("in-range");
+        if (rangePicking && previewEnd && ts === previewEnd) btn.classList.add("range-cap");
+      });
+    }
+
+    function renderRangeCalendar() {
+      const wrap = document.getElementById("rangeCalendars");
+      if (!wrap || !pickerView) return;
+      wrap.innerHTML = buildMonth(pickerView) + buildMonth(new Date(pickerView.getFullYear(), pickerView.getMonth() + 1, 1));
+      const status = document.getElementById("rangePopStatus");
+      if (status) {
+        if (rangeStart && rangeEnd) status.textContent = `已选：${fmtDateKey(rangeStart)} 至 ${fmtDateKey(rangeEnd)}（含首尾两天）`;
+        else if (rangeStart) status.textContent = `已选开始：${fmtDateKey(rangeStart)}，请再选结束日期`;
+        else status.textContent = "未选择时间范围";
+      }
+      wrap.querySelectorAll(".cal-day[data-ts]").forEach((btn) => {
+        btn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          pickRangeDay(Number(btn.dataset.ts));
+        });
+        btn.addEventListener("mouseenter", () => {
+          if (!rangePicking) return;
+          rangeHover = startOfDay(new Date(Number(btn.dataset.ts)));
+          paintRange();
+        });
+      });
+      paintRange();
+    }
+
+    function pickRangeDay(ts) {
+      const day = startOfDay(new Date(ts));
+      if (!rangeStart || rangeEnd) {
+        rangeStart = day;
+        rangeEnd = null;
+        rangePicking = true;
+        rangeHover = null;
+      } else {
+        if (day.getTime() < rangeStart.getTime()) {
+          rangeEnd = rangeStart;
+          rangeStart = day;
+        } else {
+          rangeEnd = day;
+        }
+        rangePicking = false;
+        rangeHover = null;
+        renderDateRangeLabel();
+        applyDateRange();
         return;
       }
-      recordTimeFromInput = from;
-      recordTimeToInput = to;
-      recordCreatedFrom = from ? new Date(from).toISOString() : "";
-      if (to) {
-        const end = new Date(to);
-        end.setMinutes(end.getMinutes() + 1);
-        recordCreatedTo = end.toISOString();
-      } else {
-        recordCreatedTo = "";
-      }
+      renderDateRangeLabel();
+      renderRangeCalendar();
+    }
+
+    function applyDateRange() {
+      const pop = document.getElementById("dateRangePop");
+      if (pop) pop.hidden = true;
+      if (!rangeStart) { recordCreatedFrom = ""; recordCreatedTo = ""; return; }
+      const endBase = rangeEnd || rangeStart;
+      // 起始取当天 00:00，结束取次日 00:00（后端用 < 比较，含结束当天）
+      recordCreatedFrom = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate()).toISOString();
+      recordCreatedTo = new Date(endBase.getFullYear(), endBase.getMonth(), endBase.getDate() + 1).toISOString();
+      selectedRecords.clear();
+      currentPage = 0;
+      refresh();
+    }
+
+    function clearDateRange(event) {
+      if (event) event.stopPropagation();
+      clearDateRangeState();
+      selectedRecords.clear();
+      currentPage = 0;
+      refresh();
+    }
+
+    document.addEventListener("click", (event) => {
+      const pop = document.getElementById("dateRangePop");
+      const picker = document.getElementById("recordTimeFilters");
+      if (!pop || pop.hidden || !picker) return;
+      if (!picker.contains(event.target)) pop.hidden = true;
+    });
+
+    function applyRecordFilters() {
       selectedRecords.clear();
       currentPage = 0;
       refresh();
     }
 
     function resetRecordFilters() {
-      recordCreatedFrom = "";
-      recordCreatedTo = "";
-      recordTimeFromInput = "";
-      recordTimeToInput = "";
+      clearDateRangeState();
       selectedRecords.clear();
       searchTerm = "";
       currentPage = 0;
-      document.getElementById("search").value = "";
+      const input = document.getElementById("search");
+      if (input) input.value = "";
       setActiveTab();
       refresh();
     }
@@ -1967,10 +2176,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       activeTable = key;
       activeGroup = groupFor(key);
       searchTerm = "";
-      recordCreatedFrom = "";
-      recordCreatedTo = "";
-      recordTimeFromInput = "";
-      recordTimeToInput = "";
+      clearDateRangeState();
       selectedRecords.clear();
       currentPage = 0;
       selectedSamples.clear();
@@ -2028,6 +2234,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const isInvoice = data.table === "invoices";
       const isRefund = data.table === "refund_requests";
       const isOrders = data.table === "orders";
+      const isUsers = data.table === "users";
       const isFeedbackSubmission = data.table === "feedback_submissions";
       const isTrainingJob = data.table === "training_jobs";
       const isReleaseJob = data.table === "release_jobs";
@@ -2047,6 +2254,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         payment_provider: { alipay: "支付宝", manual: "人工", wechat: "微信" },
         currency: { CNY: "人民币", USD: "美元" },
         title_type: { personal: "个人", company: "单位" },
+        invoice_type: { normal: "普通发票", special: "专用发票" },
         purpose: { login: "登录", signup: "注册" },
         category: { suggestion: "功能建议", bug: "问题反馈", other: "其他", PERSON: "人名", COMPANY: "公司", ADDRESS: "地址" },
         plan: { trial: "试用" },
@@ -2140,6 +2348,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
                     ? `<td class="actions"><button class="link-btn danger" onclick="deleteTrainingSample(${row.id})">删除</button></td>`
                   : isOrders
                 ? `<td class="actions">${row.status === "paid" ? `<button class="link-btn" onclick="manualRefund('${row.order_no}')">手动退款</button>` : ""}</td>`
+                : isUsers
+                ? `<td class="actions"><button class="link-btn" data-user-email="${escapeHtml(String(row.email))}" onclick="openGiftDialog(this.dataset.userEmail)">赠送激活码</button></td>`
                 : "";
       const actionCell = (row) => {
         const base = baseActionCell(row);
@@ -2852,7 +3062,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function adminRecordDescription(row, id) {
       if (!row) return id;
-      const identity = row.order_no || row.code || row.activation_code || row.invoice_no || row.refund_no || row.email || row["邮箱"] || row.id;
+      const identity = row.order_no || row.code || row.activation_code || row.invoice_no || row.refund_no || row.feedback_no || row.email || row["邮箱"] || row.id;
       const details = [];
       if (row.email && row.email !== identity) details.push(`邮箱 ${row.email}`);
       if (row.order_no && row.order_no !== identity) details.push(`订单 ${row.order_no}`);
@@ -2872,8 +3082,25 @@ ADMIN_UI_HTML = r"""<!doctype html>
         refund_requests: "只删除退款申请记录，不会执行或撤回支付宝退款；已作废的激活码不会因此恢复。删除待审核申请后，对应激活限制会解除。",
         order_events: "只删除所选订单事件，不删除订单，也不影响客户端授权。",
         auth_codes: "删除后对应邮箱验证码立即不可用，用户仍可重新获取验证码；不会删除账号或订单。",
+        users: "将删除该账号及其全部订单、订阅、激活码、设备绑定、试用资格、邮箱验证码与用户反馈；不会自动执行支付宝退款或撤销真实发票，客户端联网心跳后对应授权失效。账号删除后该邮箱可重新注册。",
+        user_feedback: "只删除所选用户反馈记录，不影响账号、订单或客户端授权；删除后不可恢复。",
       };
       return impacts[table] || "删除后不可恢复。";
+    }
+
+    function formatImpactPreview(preview) {
+      if (!preview || !Array.isArray(preview.cascade)) return "";
+      if (!preview.cascade.length) {
+        return `将删除 ${preview.target_count || 0} 条${preview.label || ""}记录，不影响其他关联数据。`;
+      }
+      const lines = ["将同步删除以下关联数据："];
+      for (const c of preview.cascade) {
+        const items = (c.items || []).join("、");
+        const truncated = c.count > (c.items || []).length;
+        const sample = items ? `（${items}${truncated ? " 等" : ""}）` : "";
+        lines.push(`· ${c.label} ${c.count} 条${sample}`);
+      }
+      return lines.join("\n");
     }
 
     async function deleteAdminRecords(ids) {
@@ -2882,7 +3109,27 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const details = rows.slice(0, 8).map((row, index) => `${index + 1}. ${adminRecordDescription(row, ids[index])}`);
       if (ids.length > 8) details.push(`… 另有 ${ids.length - 8} 条记录`);
       const tableLabel = TABLES[activeTable] || activeTable;
-      const message = `数据类型：${tableLabel}\n删除数量：${ids.length} 条\n\n删除信息：\n${details.join("\n")}\n\n操作影响：\n${adminDeleteImpact(activeTable)}\n\n此操作不可撤销，请再次核对。`;
+      const token = sessionStorage.getItem("bidredact_admin_token") || "";
+      let impactText = adminDeleteImpact(activeTable);
+      try {
+        const previewResp = await fetch("/api/v1/admin/db/delete/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ table: activeTable, ids: ids.map(String) }),
+        });
+        if (previewResp.status === 401) {
+          sessionStorage.removeItem("bidredact_admin_token");
+          location.reload();
+          return;
+        }
+        if (previewResp.ok) {
+          const dynamic = formatImpactPreview(await previewResp.json());
+          if (dynamic) impactText = `${dynamic}\n\n说明：${adminDeleteImpact(activeTable)}`;
+        }
+      } catch (e) {
+        // 预览失败时回退到静态说明，不阻塞删除确认
+      }
+      const message = `数据类型：${tableLabel}\n删除数量：${ids.length} 条\n\n删除信息：\n${details.join("\n")}\n\n影响范围：\n${impactText}\n\n此操作不可撤销，请再次核对。`;
       const confirmed = await confirmDialog({
         title: ids.length > 1 ? `确认批量删除 ${ids.length} 条记录？` : "确认删除这条记录？",
         message,
@@ -2931,6 +3178,85 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function deleteSelectedRecords() {
       deleteAdminRecords(Array.from(selectedRecords.keys()));
+    }
+
+    async function openGiftDialog(email) {
+      if (giftingLicense || !email) return;
+      const token = sessionStorage.getItem("bidredact_admin_token") || "";
+      const overlay = document.createElement("div");
+      overlay.className = "overlay";
+      overlay.innerHTML = `
+        <div class="dialog has-eyebrow confirm-dialog" role="dialog" aria-modal="true" style="width:min(520px,100%)">
+          <button class="modal-close" type="button" aria-label="关闭">×</button>
+          <div class="modal-eyebrow">管理员操作</div>
+          <h3>赠送激活码</h3>
+          <div class="dialog-body">
+            <p class="dialog-subtitle">将直接为该用户生成一笔已支付订单并发放 1 个激活码，同时邮件通知用户。</p>
+            <label>用户邮箱<input value="${escapeHtml(email)}" readonly /></label>
+            <label>授权天数<input type="number" data-gift-days min="1" max="${GIFT_MAX_DAYS}" step="1" value="30" /></label>
+            <p class="hint">1 个激活码绑定 1 台设备，有效期自用户首次激活起算；可填 1–${GIFT_MAX_DAYS} 天。</p>
+            <label>备注（可选，会写入邮件）<textarea data-gift-note rows="3" maxlength="300" placeholder="例如：补偿授权"></textarea></label>
+          </div>
+          <div class="actions">
+            <button class="secondary" type="button" data-act="cancel">取消</button>
+            <button type="button" data-act="confirm">确认赠送</button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+      const onKey = (event) => { if (event.key === "Escape") close(); };
+      function close() {
+        document.removeEventListener("keydown", onKey);
+        overlay.remove();
+      }
+      document.addEventListener("keydown", onKey);
+      overlay.querySelector(".modal-close").addEventListener("click", close);
+      overlay.querySelector('[data-act="cancel"]').addEventListener("click", close);
+      overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+      const confirmBtn = overlay.querySelector('[data-act="confirm"]');
+      confirmBtn.addEventListener("click", async () => {
+        if (giftingLicense) return;
+        const daysInput = overlay.querySelector("[data-gift-days]");
+        const days = Number.parseInt(daysInput.value, 10);
+        if (!Number.isInteger(days) || days < 1 || days > GIFT_MAX_DAYS) {
+          await noticeDialog({ title: "天数不正确", message: `请填写 1 到 ${GIFT_MAX_DAYS} 之间的整数天数。`, tone: "warning" });
+          return;
+        }
+        giftingLicense = true;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "赠送中…";
+        const note = overlay.querySelector("[data-gift-note]").value.trim();
+        try {
+          const response = await fetch("/api/v1/admin/users/gift", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ email, days, note: note || null }),
+          });
+          if (response.status === 401) {
+            sessionStorage.removeItem("bidredact_admin_token");
+            location.reload();
+            return;
+          }
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.detail || payload.error || "赠送失败");
+          close();
+          const codeLines = (payload.codes || []).map((c, i) => `${i + 1}. ${c}`).join("\n") || "（无）";
+          const emailLine = payload.email_sent
+            ? "已向用户发送通知邮件。"
+            : `⚠ 邮件未发送（${payload.email_error || "邮件服务未配置"}），但激活码已发放，请手动告知用户。`;
+          await noticeDialog({
+            title: "赠送成功",
+            message: `已为 ${email} 生成订单 ${payload.order_no}（${payload.plan_label}，有效期 ${payload.days} 天）。\n\n激活码：\n${codeLines}\n\n${emailLine}\n用户登录官网账号页也可查看订单与激活码。`,
+            tone: "success",
+          });
+          await refresh();
+        } catch (error) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "确认赠送";
+          await noticeDialog({ title: "赠送失败", message: error.message || "操作未完成，请稍后重试。", tone: "error" });
+        } finally {
+          giftingLicense = false;
+        }
+      });
     }
 
     function noticeDialog({ title, message, eyebrow = "提示", tone = "info", okText = "知道了" }) {
@@ -5472,8 +5798,153 @@ def delete_managed_records(connection: sqlite3.Connection, table: str, ids: list
                 [order_no, order_no, *codes],
             )
         return rows
+    if table == "users":
+        emails = [str(row["email"]) for row in rows]
+        email_placeholders = ",".join("?" * len(emails))
+        # 删除该用户名下全部订单：订阅、激活码、设备绑定、退款/发票/订单事件一并级联，联网心跳后付费授权失效
+        order_rows = connection.execute(
+            f"SELECT id FROM orders WHERE user_id IN ({found_placeholders}) OR email IN ({email_placeholders})",
+            [*found_ids, *emails],
+        ).fetchall()
+        if order_rows:
+            delete_orders_by_ids(connection, [str(row["id"]) for row in order_rows])
+        connection.execute(
+            f"DELETE FROM trial_requests WHERE user_id IN ({found_placeholders}) OR email IN ({email_placeholders})",
+            [*found_ids, *emails],
+        )
+        connection.execute(
+            f"DELETE FROM auth_codes WHERE email IN ({email_placeholders})", emails,
+        )
+        connection.execute(
+            f"DELETE FROM user_feedback WHERE user_id IN ({found_placeholders}) OR email IN ({email_placeholders})",
+            [*found_ids, *emails],
+        )
+        connection.execute(f'DELETE FROM users WHERE id IN ({found_placeholders})', found_ids)
+        return rows
     connection.execute(f'DELETE FROM "{table}" WHERE id IN ({found_placeholders})', found_ids)
     return rows
+
+
+def _preview_row_identifier(table: str, row: sqlite3.Row) -> str:
+    """删除预览里用来标识一条记录的可读字段，与实际删除的级联表一一对应。"""
+    if table == "orders":
+        return str(row["order_no"])
+    if table == "subscriptions":
+        return str(row["order_no"])
+    if table == "activation_codes":
+        return str(row["code"])
+    if table == "activations":
+        return str(row["machine_id"])
+    if table == "refund_requests":
+        return str(row["refund_no"])
+    if table == "invoices":
+        return str(row["invoice_no"])
+    if table == "order_events":
+        return f"{row['id']} · {row['event']}"
+    if table == "auth_codes":
+        return str(row["email"])
+    if table == "trial_requests":
+        return str(row["email"] or row["code"] or row["id"])
+    if table == "users":
+        return str(row["email"])
+    if table == "user_feedback":
+        return str(row["feedback_no"])
+    return str(row["id"])
+
+
+def _preview_query(
+    connection: sqlite3.Connection,
+    table: str,
+    where_sql: str,
+    params: list[Any],
+    item_limit: int = 5,
+) -> dict[str, Any] | None:
+    rows = connection.execute(f'SELECT * FROM "{table}" WHERE {where_sql}', params).fetchall()
+    if not rows:
+        return None
+    return {
+        "table": table,
+        "label": ADMIN_TABLES.get(table, table),
+        "count": len(rows),
+        "items": [_preview_row_identifier(table, row) for row in rows[:item_limit]],
+    }
+
+
+def preview_managed_delete(connection: sqlite3.Connection, table: str, ids: list[str]) -> dict[str, Any]:
+    """删除前预览：精确镜像 delete_managed_records 的级联范围，返回各关联表数量与示例标识。"""
+    placeholders = ",".join("?" * len(ids))
+    rows = connection.execute(f'SELECT * FROM "{table}" WHERE id IN ({placeholders})', ids).fetchall()
+    found_ids = [str(row["id"]) for row in rows]
+    result: dict[str, Any] = {
+        "table": table,
+        "label": ADMIN_TABLES.get(table, table),
+        "requested": len(ids),
+        "target_count": len(rows),
+        "target_items": [_preview_row_identifier(table, row) for row in rows[:8]],
+        "cascade": [],
+    }
+    if not rows:
+        return result
+    cascade: list[dict[str, Any]] = []
+
+    def append(entry: dict[str, Any] | None) -> None:
+        if entry is not None:
+            cascade.append(entry)
+
+    if table in ("orders", "subscriptions"):
+        order_ids = found_ids if table == "orders" else [str(row["order_id"]) for row in rows]
+        if order_ids:
+            order_rows = connection.execute(
+                f"SELECT id, order_no FROM orders WHERE id IN ({','.join('?' * len(order_ids))})", order_ids
+            ).fetchall()
+        else:
+            order_rows = []
+        order_nos = [str(r["order_no"]) for r in order_rows]
+        if order_nos:
+            ph = ",".join("?" * len(order_nos))
+            for related in ("subscriptions", "activation_codes", "activations", "refund_requests", "invoices"):
+                append(_preview_query(connection, related, f"order_no IN ({ph})", order_nos))
+        if order_ids:
+            ph = ",".join("?" * len(order_ids))
+            append(_preview_query(connection, "order_events", f"order_id IN ({ph})", order_ids))
+    elif table == "activation_codes":
+        codes = [str(row["code"]) for row in rows]
+        ph = ",".join("?" * len(codes))
+        for related in ("activations", "refund_requests", "invoices"):
+            append(_preview_query(connection, related, f"activation_code IN ({ph})", codes))
+    elif table == "users":
+        emails = [str(row["email"]) for row in rows]
+        id_ph = ",".join("?" * len(found_ids))
+        email_ph = ",".join("?" * len(emails))
+        order_rows = connection.execute(
+            f"SELECT id, order_no FROM orders WHERE user_id IN ({id_ph}) OR email IN ({email_ph})",
+            [*found_ids, *emails],
+        ).fetchall()
+        order_ids = [str(r["id"]) for r in order_rows]
+        order_nos = [str(r["order_no"]) for r in order_rows]
+        if order_rows:
+            cascade.append({
+                "table": "orders",
+                "label": ADMIN_TABLES["orders"],
+                "count": len(order_rows),
+                "items": [str(r["order_no"]) for r in order_rows[:5]],
+            })
+            if order_nos:
+                ph = ",".join("?" * len(order_nos))
+                for related in ("subscriptions", "activation_codes", "activations", "refund_requests", "invoices"):
+                    append(_preview_query(connection, related, f"order_no IN ({ph})", order_nos))
+            if order_ids:
+                ph = ",".join("?" * len(order_ids))
+                append(_preview_query(connection, "order_events", f"order_id IN ({ph})", order_ids))
+        append(_preview_query(
+            connection, "trial_requests", f"user_id IN ({id_ph}) OR email IN ({email_ph})", [*found_ids, *emails],
+        ))
+        append(_preview_query(connection, "auth_codes", f"email IN ({email_ph})", emails))
+        append(_preview_query(
+            connection, "user_feedback", f"user_id IN ({id_ph}) OR email IN ({email_ph})", [*found_ids, *emails],
+        ))
+    result["cascade"] = cascade
+    return result
 
 
 class AdminRecordDeleteRequest(BaseModel):
@@ -5503,6 +5974,29 @@ def admin_delete_records(
             "deleted": len(deleted_rows),
             "missing": [item for item in ids if item not in found_ids],
         }
+    finally:
+        connection.close()
+
+
+class AdminRecordDeletePreviewRequest(BaseModel):
+    table: str
+    ids: list[str] = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/v1/admin/db/delete/preview")
+def admin_delete_preview(
+    payload: AdminRecordDeletePreviewRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    table = compact(payload.table, 50)
+    if table not in ADMIN_MANAGED_TABLES:
+        raise HTTPException(status_code=400, detail="该数据表不支持删除")
+    ids = list(dict.fromkeys(value for item in payload.ids if (value := compact(item, 100))))
+    if not ids:
+        raise HTTPException(status_code=400, detail="请选择要预览的记录")
+    connection = connect_db()
+    try:
+        return preview_managed_delete(connection, table, ids)
     finally:
         connection.close()
 
@@ -6361,7 +6855,7 @@ def request_refund(payload: RefundRequestPayload, authorization: str = Header(de
         paid_at_raw = order["paid_at"] or order["created_at"]
         paid_at = datetime.fromisoformat(str(paid_at_raw).replace("Z", "+00:00"))
         if (datetime.now(timezone.utc) - paid_at).days >= REFUND_WINDOW_DAYS:
-            raise HTTPException(status_code=400, detail=f"已超过 {REFUND_WINDOW_DAYS} 天退款申请期，请联系支持邮箱")
+            raise HTTPException(status_code=400, detail=f"已超过 {REFUND_WINDOW_DAYS} 天退款申请期，无法申请退款")
         timestamp = now_iso()
         refund_no = f"RF-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
         with connection:
@@ -6838,6 +7332,10 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
         raise HTTPException(status_code=400, detail="请填写有效的下单邮箱和接收邮箱")
     if payload.title_type not in {"personal", "company"}:
         raise HTTPException(status_code=400, detail="发票抬头类型无效")
+    if payload.invoice_type not in {"normal", "special"}:
+        raise HTTPException(status_code=400, detail="发票类型无效")
+    if payload.invoice_type == "special" and payload.title_type != "company":
+        raise HTTPException(status_code=400, detail="专用发票仅支持单位抬头（企业或个体工商户），个人抬头请选择普通发票")
     if payload.title_type == "company" and not re.fullmatch(r"[0-9A-Z]{18}", payload.taxpayer_id.strip().upper() or ""):
         raise HTTPException(status_code=400, detail="单位抬头必须填写 18 位纳税人识别号")
     if payload.agree is not True:
@@ -6874,13 +7372,13 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
             resubmitted = True
             with connection:
                 connection.execute(
-                    """UPDATE invoices SET title_type = ?, title = ?, taxpayer_id = ?, receive_email = ?,
+                    """UPDATE invoices SET title_type = ?, invoice_type = ?, title = ?, taxpayer_id = ?, receive_email = ?,
                        phone = ?, remark = ?, amount_cents = ?, activation_code = NULL, slot = NULL,
                        status = 'pending', reject_reason = NULL, provider = NULL,
                        invoice_number = NULL, invoice_url = NULL, issued_at = NULL, updated_at = ?
                        WHERE id = ?""",
                     (
-                        payload.title_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
+                        payload.title_type, payload.invoice_type, compact(payload.title, 200), payload.taxpayer_id.strip().upper() or None,
                         receive_email, compact(payload.phone, 40) or None, compact(payload.remark, 300) or None,
                         amount_cents, now_iso(), latest_invoice["id"],
                     ),
@@ -6890,11 +7388,12 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
                 connection.execute(
                     """INSERT INTO invoices
                        (id, invoice_no, order_no, activation_code, slot, user_id, email, amount_cents, currency,
-                        title_type, title, taxpayer_id, receive_email, phone, remark, status, created_at, updated_at)
-                       VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                        title_type, invoice_type, title, taxpayer_id, receive_email, phone, remark, status, created_at, updated_at)
+                       VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
                     (
                         str(uuid.uuid4()), invoice_no, order_no, order["user_id"], email,
-                        amount_cents, order["currency"], payload.title_type, compact(payload.title, 200),
+                        amount_cents, order["currency"], payload.title_type, payload.invoice_type,
+                        compact(payload.title, 200),
                         payload.taxpayer_id.strip().upper() or None, receive_email,
                         compact(payload.phone, 40) or None, compact(payload.remark, 300) or None,
                         timestamp := now_iso(), timestamp,
@@ -6910,6 +7409,7 @@ async def request_invoice(payload: InvoiceRequest, authorization: str = Header(d
             receive_email,
             f"遂新脱敏 发票申请确认 {invoice_no}",
             f"订单 {order_no} 的数电票申请已{'重新' if resubmitted else ''}提交。\n"
+            f"发票类型：{'专用发票' if invoice['invoice_type'] == 'special' else '普通发票'}\n"
             f"开票金额：¥{invoice['amount_cents'] / 100:.2f}\n"
             f"申请编号：{invoice_no}\n状态：待开具。\n我们会在开具完成后发送发票链接。",
         )
@@ -7037,7 +7537,7 @@ def export_pending_invoices(_: None = Depends(require_admin_token)) -> Response:
         ).fetchall()
     finally:
         connection.close()
-    headers = ["申请编号", "订单号", "金额(元)", "抬头类型", "抬头名称",
+    headers = ["申请编号", "订单号", "金额(元)", "抬头类型", "发票类型", "抬头名称",
                "纳税人识别号", "接收邮箱", "手机号", "备注", "申请时间"]
     lines = [",".join(headers)]
     for row in rows:
@@ -7045,6 +7545,7 @@ def export_pending_invoices(_: None = Depends(require_admin_token)) -> Response:
         lines.append(",".join([
             csv_safe_cell(row["invoice_no"]), csv_safe_cell(row["order_no"]), csv_safe_cell(amount),
             csv_safe_cell("企业单位" if row["title_type"] == "company" else "个人"),
+            csv_safe_cell("专用发票" if (row["invoice_type"] or "normal") == "special" else "普通发票"),
             csv_safe_cell(row["title"]), csv_safe_cell(row["taxpayer_id"] or ""),
             csv_safe_cell(row["receive_email"]), csv_safe_cell(row["phone"] or ""),
             csv_safe_cell(row["remark"] or ""), csv_safe_cell(row["created_at"]),
@@ -7320,3 +7821,106 @@ def admin_refund_order(
     if failures:
         raise HTTPException(status_code=502, detail="；".join(failures))
     return {"refunds": refunds, "order": public_order(updated), "revoked": payload.revoke_codes}
+
+
+class AdminGiftRequest(BaseModel):
+    email: str
+    days: int
+    note: str | None = None
+
+
+def gift_email_content(order: sqlite3.Row, codes: list[str], note: str | None) -> str:
+    lines = [
+        "管理员已为你赠送一份授权，可直接在客户端激活使用。",
+        "",
+        f"订单号：{order['order_no']}",
+        f"产品：{plan_label(order['plan'])}",
+        f"有效期：{gift_days_from_plan(order['plan']) or 0} 天（自首次激活起算）",
+        f"下单邮箱：{order['email']}",
+    ]
+    if len(codes) == 1:
+        lines.append(f"激活码：{codes[0]}")
+    else:
+        lines.append("激活码：")
+        lines.extend(f"  {index}. {code}" for index, code in enumerate(codes, 1))
+    if note:
+        lines.extend(["", f"备注：{note}"])
+    lines.extend([
+        "",
+        "使用方法：下载客户端后在激活页面输入上述激活码，并登录该邮箱即可；登录官网账号页可随时查看订单与激活码。",
+        "如非本人操作，请忽略本邮件。",
+    ])
+    return "\n".join(lines)
+
+
+@app.post("/api/v1/admin/users/gift")
+async def admin_gift_license(
+    payload: AdminGiftRequest,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    email = normalize_email(payload.email)
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="请填写有效的用户邮箱")
+    days = int(payload.days or 0)
+    if days < 1 or days > GIFT_MAX_DAYS:
+        raise HTTPException(status_code=400, detail=f"赠送天数需在 1 到 {GIFT_MAX_DAYS} 天之间")
+    plan = gift_plan_key(days)
+    note = compact(payload.note, 500) or None
+    order_no = f"BR-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-G{random.randrange(1000000):06d}"
+    order_id = str(uuid.uuid4())
+    timestamp = now_iso()
+    connection = connect_db()
+    try:
+        user = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if user is None:
+            with connection:
+                connection.execute(
+                    "INSERT INTO users (id, email, email_verified, created_at, last_login_at) VALUES (?, ?, 1, ?, ?)",
+                    (str(uuid.uuid4()), email, timestamp, timestamp),
+                )
+            user = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        user_id = user["id"] if user is not None else None
+        meta = plan_meta(plan, connection)
+        amount_cents = int(meta.get("amount_cents", 0))
+        with connection:
+            connection.execute(
+                """INSERT INTO orders
+                   (id, order_no, email, user_id, plan, amount_cents, currency, status, note, created_at, updated_at, linked_at)
+                   VALUES (?, ?, ?, ?, ?, ?, 'CNY', 'pending', ?, ?, ?, ?)""",
+                (order_id, order_no, email, user_id, plan, amount_cents,
+                 note or f"管理员赠送 {days} 天", timestamp, timestamp, timestamp),
+            )
+            connection.execute(
+                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'created', ?, ?)",
+                (str(uuid.uuid4()), order_id,
+                 json.dumps({"plan": plan, "days": days, "email": email, "gift": True}, ensure_ascii=False), timestamp),
+            )
+        order = connection.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+        order = confirm_order_paid(connection, order, "gift", note or f"管理员赠送 {days} 天")
+        codes = [
+            row["code"]
+            for row in connection.execute(
+                "SELECT code FROM activation_codes WHERE order_no = ? ORDER BY slot", (order_no,)
+            ).fetchall()
+        ]
+        public = public_order(order, connection)
+    finally:
+        connection.close()
+    email_sent = False
+    email_error: str | None = None
+    try:
+        await send_email(email, f"管理员已为你赠送 {plan_label(plan)} 授权", gift_email_content(order, codes, note))
+        email_sent = True
+    except Exception as exc:  # noqa: BLE001 - 邮件失败不影响授权已发放
+        email_error = str(exc)
+    return {
+        "ok": True,
+        "order": public,
+        "order_no": order_no,
+        "plan": plan,
+        "plan_label": plan_label(plan),
+        "days": days,
+        "codes": codes,
+        "email_sent": email_sent,
+        "email_error": email_error,
+    }
