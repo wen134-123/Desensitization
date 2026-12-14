@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import re
 import shutil
 import sys
 from collections import Counter
@@ -24,7 +23,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from redactor import CATEGORIES
-from tools.ner_training_data import build_training_samples, load_jsonl, load_local_feedback
+from tools.ner_training_data import (
+    build_training_samples,
+    group_buckets,
+    load_jsonl,
+    load_local_feedback,
+    sample_entity_keys,
+)
 
 # 保留原三类的模型标签名，确保旧客户端仍能解码；其余 27 类使用官网类别 key 直接训练
 LABEL_TO_TAG = {category: category for category in CATEGORIES}
@@ -106,11 +111,10 @@ def load_samples(user_feedback: bool, feedback_dir: Path | None = None) -> list[
     hard_negatives = load_jsonl(hard_negatives_file)
     targeted_file = ROOT / "datasets" / "ner" / "targeted.jsonl"
     targeted = load_jsonl(targeted_file)
-    regression_file = ROOT / "datasets" / "ner" / "regression_cases.jsonl"
-    regression = load_jsonl(regression_file)
 
+    # 回归固定集只做评测，绝不进入训练（否则门禁的 0 误报/0 漏报是背下来的）
     samples = build_training_samples(
-        feedback + seed + synthetic + targeted + regression,
+        feedback + seed + synthetic + targeted,
         hard_negatives,
     )
     return samples
@@ -196,33 +200,62 @@ def export_onnx(model, tokenizer_path: Path, labels_path: Path, output_dir: Path
     (output_dir / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def group_key(sample: dict) -> str:
-    """防泄漏分组键：实体值相同的样本归入同一组，负例按模板骨架归组。"""
-    text = sample["text"]
-    spans = sample.get("spans") or []
-    if spans:
-        values = []
-        for span in spans:
-            entity = span.get("entity") or text[int(span["start"]):int(span["end"])]
-            values.append(str(entity))
-        return "pos:" + "|".join(sorted(set(values)))
-    skeleton = re.sub(r"[0-9A-Za-z]", "#", text)[:24]
-    return f"neg:{skeleton}:{len(text) // 20}"
+def validate_sources(paths: list[Path]) -> list[str]:
+    """训练前结构自检：脏 span、非法标签、正负冲突直接阻断训练。
+
+    占比纪律按合并后的训练池计算（专项负例池天然高占比，不逐文件套）。
+    """
+    from tools.validate_ner_jsonl import validate_file
+    problems: list[str] = []
+    for path in paths:
+        if not path.exists():
+            continue
+        result = validate_file(path, max_negative_ratio=1.0, warn_negative_ratio=0.0,
+                               require_reason=False, strict_entity=True, kind="train")
+        if result["errors"]:
+            problems.extend([f"{path.name}: {item}" for item in result["errors"][:5]])
+    return problems
+
+
+def check_pool_ratio(samples: list[dict], max_ratio: float = 0.30, min_ratio: float = 0.08) -> str | None:
+    total = len(samples)
+    if not total:
+        return "训练池为空"
+    negatives = sum(1 for sample in samples if not sample.get("spans"))
+    ratio = negatives / total
+    print(f"训练池 {total} 条，负例 {negatives} 条（{ratio:.1%}）")
+    if ratio > max_ratio:
+        return f"训练池负例占比 {ratio:.1%} 超过上限 {max_ratio:.0%}"
+    if ratio < min_ratio:
+        print(f"警告：负例占比 {ratio:.1%} 低于建议下限 {min_ratio:.0%}")
+    return None
+
+
+def exclude_holdout(samples: list[dict], holdout_path: Path) -> list[dict]:
+    """剔除留出集：文本相同或共享任一实体/模板骨架的样本一律不参与训练。"""
+    rows = [row for row in load_jsonl(holdout_path) if row.get("text")]
+    if not rows:
+        return samples
+    texts = {row["text"] for row in rows}
+    keys: set[str] = set()
+    for row in rows:
+        keys.update(sample_entity_keys(row))
+    kept = [sample for sample in samples
+            if sample["text"] not in texts and not (keys & set(sample_entity_keys(sample)))]
+    removed = len(samples) - len(kept)
+    print(f"留出集 {len(rows)} 条，训练侧排除 {removed} 条（文本或实体组命中）")
+    return kept
 
 
 def split_by_group(samples: list[dict], dev_ratio: float) -> tuple[list[dict], list[dict]]:
-    """按组划分训练/验证，保证同一实体或同一模板簇只出现在一侧。"""
-    groups: dict[str, list[dict]] = {}
-    for sample in samples:
-        groups.setdefault(group_key(sample), []).append(sample)
-    keys = list(groups)
-    random.shuffle(keys)
+    """按实体连通分量划分训练/验证，共享实体的样本只进一侧。"""
+    buckets = group_buckets(samples)
+    random.shuffle(buckets)
     target = max(1, round(len(samples) * dev_ratio))
     upper = max(target * 1.4, target + 1)
     train: list[dict] = []
     dev: list[dict] = []
-    for key in keys:
-        bucket = groups[key]
+    for bucket in buckets:
         if len(dev) < target and len(dev) + len(bucket) <= upper:
             dev.extend(bucket)
         else:
@@ -239,13 +272,12 @@ def split_by_group(samples: list[dict], dev_ratio: float) -> tuple[list[dict], l
     def entity_set(rows: list[dict]) -> set[str]:
         values: set[str] = set()
         for row in rows:
-            text = row["text"]
             for span in row.get("spans") or []:
-                values.add(span.get("entity") or text[int(span["start"]):int(span["end"])])
+                values.add(span.get("entity") or row["text"][int(span["start"]):int(span["end"])])
         return values
 
     leak = entity_set(train) & entity_set(dev)
-    print(f"groups={len(groups)} dev_ratio={len(dev) / max(1, len(samples)):.3f} 实体泄漏={len(leak)}")
+    print(f"groups={len(buckets)} dev_ratio={len(dev) / max(1, len(samples)):.3f} 实体泄漏={len(leak)}")
     if leak:
         print("警告：训练/验证存在相同实体，建议先清洗数据", list(leak)[:5])
     return train, dev
@@ -262,10 +294,30 @@ def main() -> None:
                         help="只读取该目录的反馈快照；不传则读取全部累积反馈")
     parser.add_argument("--model-version", default="", help="写入 model_meta.json 的版本号，默认取输出目录名")
     parser.add_argument("--app-version", default="", help="写入 model_meta.json 的应用版本")
+    parser.add_argument("--holdout", type=Path, default=ROOT / "datasets" / "ner" / "holdout.jsonl",
+                        help="留出评估集，训练侧会排除其文本与实体组")
+    parser.add_argument("--keep-holdout", action="store_true", help="不排除留出集（仅排障用）")
     args = parser.parse_args()
 
     random.seed(args.seed)
+    source_paths = [
+        ROOT / "datasets" / "ner" / name
+        for name in ("seed_core.jsonl", "synthetic.jsonl", "targeted.jsonl")
+    ]
+    problems = validate_sources(source_paths)
+    if problems:
+        print("训练前数据自检未通过：")
+        for item in problems:
+            print("  -", item)
+        raise SystemExit(1)
+
     samples = load_samples(user_feedback=True, feedback_dir=args.feedback_dir)
+    ratio_problem = check_pool_ratio(samples)
+    if ratio_problem:
+        print(f"训练前数据自检未通过：{ratio_problem}")
+        raise SystemExit(1)
+    if not args.keep_holdout:
+        samples = exclude_holdout(samples, args.holdout)
     train, dev = split_by_group(samples, args.dev_ratio)
 
     tagged = []

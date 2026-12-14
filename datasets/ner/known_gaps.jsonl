@@ -1,0 +1,4 @@
+{"text": "进场车辆车牌号京A12345，驾驶员登记在册", "expected_category": "VEHICLE_PLATE", "current_error": "被 NER 判成 VEHICLE，车牌未整串成实体", "layer": "规则层", "status": "open", "first_seen_version": "v-TR-20261214-959319"}
+{"text": "规格型号 DN100-PN16 碳钢法兰 12 片", "expected_category": "MATERIAL_SPEC", "current_error": "被切成 CODE(DN100-P) + MATERIAL_SPEC(6 碳钢法兰 12 片)，含数字碎片", "layer": "规则层", "status": "open", "first_seen_version": "v-TR-20261214-959319"}
+{"text": "杭州云杉企业管理咨询合伙企业（有限合伙）", "expected_category": "COMPANY", "current_error": "边界截断为「杭州云杉企业管理咨询合伙」，丢掉「企业（有限合伙）」", "layer": "NER COMPANY 边界", "status": "open", "first_seen_version": "v-TR-20261214-959319"}
+{"text": "甲方中州建工集团有限公司乙方临海置业有限公司", "expected_category": "COMPANY", "current_error": "两家公司被吞成一个实体，边界跨到下一家", "layer": "NER 边界/分句", "status": "open", "first_seen_version": "v-TR-20261214-959319"}

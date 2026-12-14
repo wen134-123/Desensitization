@@ -105,6 +105,18 @@ def compare_with_baseline(current: dict, baseline: dict, key_categories: tuple[s
     return {"enabled": True, "passed": not drops, "drops": drops, "max_drop": max_drop}
 
 
+def validate_dataset(path: Path) -> dict:
+    """评测集自检（eval 口径）：脏 span、非法标签、域外值一律阻断。"""
+    from tools.validate_ner_jsonl import validate_file
+    if not path.exists():
+        return {"enabled": False, "passed": False, "errors": [f"评测集不存在：{path}"], "warnings": []}
+    result = validate_file(path, max_negative_ratio=1.0, warn_negative_ratio=0.0,
+                           require_reason=False, strict_entity=True, kind="eval")
+    return {"enabled": True, "passed": not result["errors"],
+            "errors": result["errors"][:10], "warnings": result["warnings"][:10],
+            "rows": result["rows"], "placeholders": 0}
+
+
 def build_structured_cases() -> list[dict]:
     id_body = "11010519491231002"
     idcard = id_body + redactor.idcard_check_digit(id_body)
@@ -296,7 +308,10 @@ def write_markdown(report: dict, output_path: Path) -> None:
         f"- 最差类别：{report['macro']['worst_category']} {report['macro']['worst_f1']:.3f}",
         f"- 回归固定集：{'未配置' if not report['regression_cases']['enabled'] else str(report['regression_cases']['cases']) + ' 条'}，"
         f"误报 {len(report['regression_cases']['false_positives'])}，漏报 {len(report['regression_cases']['false_negatives'])}",
-        f"- 关键类回退检查：{'无基线报告' if not report['baseline_compare']['enabled'] else ('通过' if report['baseline_compare']['passed'] else '存在回退')}",
+        f"- 关键类回退检查：{'无基线报告' if not report['baseline_compare']['enabled'] else ('通过' if report['baseline_compare']['passed'] else '存在回退')}"
+        + (f"（基线 {report['baseline_compare'].get('model_version') or '未标注'}）" if report['baseline_compare']['enabled'] else ""),
+        "",
+        "> Macro-F1 只覆盖评测集中有正例支持的类别，其余类别的规则层由「结构化字段零漏报」与「过滤层回归」兜底。",
         "",
         "## NER 真实公开黄金集",
         "",
@@ -390,7 +405,7 @@ def evaluate_recall_gate() -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=Path, default=ROOT / "models" / "ner")
-    parser.add_argument("--dataset", type=Path, default=ROOT / "datasets" / "ner" / "release_gate.jsonl")
+    parser.add_argument("--dataset", type=Path, default=ROOT / "datasets" / "ner" / "holdout.jsonl")
     parser.add_argument("--golden-dataset", type=Path, default=ROOT / "datasets" / "ner" / "eval" / "golden_real.jsonl")
     parser.add_argument("--app-version", default="1.0.4")
     parser.add_argument("--output", type=Path, default=ROOT / "datasets" / "ner" / "release-gate-report.json")
@@ -408,8 +423,11 @@ def main() -> None:
     parser.add_argument("--min-worst-class-f1", type=float, default=0.55)
     parser.add_argument("--regression-cases", type=Path,
                         default=ROOT / "datasets" / "ner" / "regression_cases.jsonl")
-    parser.add_argument("--baseline-report", type=Path, default=None,
-                        help="基线上一次门禁报告；默认复用 --output 指向的历史报告")
+    parser.add_argument("--baseline-report", type=Path,
+                        default=ROOT / "datasets" / "ner" / "baseline-release-gate.json",
+                        help="冻结的基线报告；只在确认换基线时手动更新")
+    parser.add_argument("--update-baseline", action="store_true",
+                        help="把本次报告写成新基线（需显式确认，禁止自动覆盖）")
     parser.add_argument("--max-f1-drop", type=float, default=0.01)
     parser.add_argument("--check-consistency", action="store_true")
     parser.add_argument("--mapping", type=Path)
@@ -442,15 +460,21 @@ def main() -> None:
     recall_gate = evaluate_recall_gate()
     cases = evaluate_cases(args.model, args.regression_cases)
     macro = macro_summary(ner["metrics"])
+    dataset_check = validate_dataset(args.dataset)
     baseline_metrics: dict = {}
-    baseline_path = args.baseline_report or args.output
+    baseline_path = args.baseline_report
+    baseline_version = ""
     if baseline_path and baseline_path.exists():
         try:
-            baseline_metrics = (json.loads(baseline_path.read_text(encoding="utf-8")) or {}).get("ner", {}).get("metrics", {})
+            baseline_payload = json.loads(baseline_path.read_text(encoding="utf-8")) or {}
+            baseline_metrics = baseline_payload.get("ner", {}).get("metrics", {})
+            baseline_version = str(baseline_payload.get("model_version") or "")
         except (OSError, ValueError):
             baseline_metrics = {}
     baseline_cmp = compare_with_baseline(
         ner["metrics"], baseline_metrics, ("PERSON", "COMPANY", "ADDRESS"), args.max_f1_drop)
+    baseline_cmp["source"] = str(baseline_path) if baseline_path else ""
+    baseline_cmp["model_version"] = baseline_version
     labels_ok, labels_detail = check_model_labels(args.model)
     consistency = {"enabled": bool(args.check_consistency), "passed": True, "checked_formulae": 0, "failures": [], "warnings": []}
     if args.check_consistency:
@@ -466,6 +490,12 @@ def main() -> None:
             "name": "模型覆盖 30 类敏感信息",
             "passed": labels_ok,
             "detail": labels_detail,
+        },
+        {
+            "name": "评测集数据自检",
+            "passed": dataset_check["passed"],
+            "detail": (f"{dataset_check.get('rows', 0)} 条" if dataset_check["passed"]
+                       else "；".join(dataset_check["errors"][:3])),
         },
         {
             "name": "NER 总样本量",
@@ -582,6 +612,7 @@ def main() -> None:
         "golden_ner": golden,
         "macro": macro,
         "regression_cases": cases,
+        "dataset_check": dataset_check,
         "baseline_compare": baseline_cmp,
         "structured": structured,
         "regression": regression,
@@ -592,6 +623,10 @@ def main() -> None:
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    if args.update_baseline:
+        args.baseline_report.parent.mkdir(parents=True, exist_ok=True)
+        args.baseline_report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"基线已更新：{args.baseline_report}（model_version={model_version}）")
     write_markdown(report, args.markdown)
     print(json.dumps({"passed": report["passed"], "report": str(args.output), "markdown": str(args.markdown)}, ensure_ascii=False))
     if not report["passed"]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Iterable
 
@@ -25,6 +26,65 @@ def load_jsonl(path: Path) -> list[dict]:
             if isinstance(value, dict):
                 rows.append(value)
     return rows
+
+
+def sample_entity_keys(sample: dict) -> list[str]:
+    """原子分组键：每个实体值单独成键，负例按模板骨架成键。"""
+    text = sample["text"]
+    spans = sample.get("spans") or []
+    if not spans:
+        skeleton = re.sub(r"[0-9A-Za-z]", "#", text)[:24]
+        return [f"neg:{skeleton}:{len(text) // 20}"]
+    keys = []
+    for span in spans:
+        entity = span.get("entity") or text[int(span["start"]):int(span["end"])]
+        keys.append(f"ent:{entity}")
+    return sorted(set(keys))
+
+
+def group_buckets(samples: list[dict]) -> list[list[dict]]:
+    """按实体连通分量分组：共享任一实体的样本必进同一侧，杜绝跨组泄漏。"""
+    parent: dict[str, str] = {}
+
+    def find(node: str) -> str:
+        parent.setdefault(node, node)
+        root = node
+        while parent[root] != root:
+            root = parent[root]
+        while parent[node] != root:
+            parent[node], node = root, parent[node]
+        return root
+
+    def union(left: str, right: str) -> None:
+        left_root, right_root = find(left), find(right)
+        if left_root != right_root:
+            parent[right_root] = left_root
+
+    keys_of: list[list[str]] = []
+    for sample in samples:
+        keys = sample_entity_keys(sample)
+        keys_of.append(keys)
+        for key in keys[1:]:
+            union(keys[0], key)
+
+    buckets: dict[str, list[dict]] = {}
+    for sample, keys in zip(samples, keys_of):
+        buckets.setdefault(find(keys[0]), []).append(sample)
+    return list(buckets.values())
+
+
+def group_key(sample: dict) -> str:
+    """防泄漏分组键：实体值相同的样本归入同一组，负例按模板骨架归组。"""
+    text = sample["text"]
+    spans = sample.get("spans") or []
+    if spans:
+        values = []
+        for span in spans:
+            entity = span.get("entity") or text[int(span["start"]):int(span["end"])]
+            values.append(str(entity))
+        return "pos:" + "|".join(sorted(set(values)))
+    skeleton = re.sub(r"[0-9A-Za-z]", "#", text)[:24]
+    return f"neg:{skeleton}:{len(text) // 20}"
 
 
 def _valid_span(span: dict, text_length: int) -> bool:

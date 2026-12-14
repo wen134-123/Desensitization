@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 import redactor
 
 NER_CATEGORIES = set(redactor.CATEGORIES)
+EVAL_NAME_HINTS = ("release_gate", "release-gate", "holdout", "regression", "recall_gate")
 DOMAINS = {
     "bidding_finance",
     "legal",
@@ -47,7 +48,8 @@ def load_rows(path: Path) -> list[dict]:
 
 
 def validate_file(path: Path, *, max_negative_ratio: float, warn_negative_ratio: float,
-                  require_reason: bool, strict_entity: bool) -> dict:
+                  require_reason: bool, strict_entity: bool, kind: str = "train") -> dict:
+    """kind=train 查训练配比纪律；kind=eval 跳过配比与负例 reason，只查可校验性。"""
     rows = load_rows(path)
     errors: list[str] = []
     warnings: list[str] = []
@@ -100,7 +102,7 @@ def validate_file(path: Path, *, max_negative_ratio: float, warn_negative_ratio:
         (errors if strict_entity else warnings).append(message)
     if missing_reason:
         message = f"{missing_reason} 条负例缺少 hard_negative_reason 说明"
-        (errors if require_reason else warnings).append(message)
+        (errors if (require_reason and kind == "train") else warnings).append(message)
 
     conflict = positive_texts & negative_texts
     if conflict:
@@ -113,7 +115,10 @@ def validate_file(path: Path, *, max_negative_ratio: float, warn_negative_ratio:
 
     total = positives + negatives
     ratio = (negatives / total) if total else 0.0
-    if total and ratio > max_negative_ratio:
+    if kind == "eval":
+        # 评测集保留真实分布，不套训练配比纪律
+        pass
+    elif total and ratio > max_negative_ratio:
         errors.append(
             f"负例占比 {ratio:.1%} 超过上限 {max_negative_ratio:.0%}（正例 {positives} / 负例 {negatives}）"
         )
@@ -164,32 +169,49 @@ def _span_errors(text: str, spans: list, line: int | None, *, strict_entity: boo
     return errors, mismatches
 
 
+def resolve_kind(path: Path, kind: str) -> str:
+    """auto 口径：评测/门禁/回归文件跳过训练配比检查。"""
+    if kind in ("train", "eval"):
+        return kind
+    stem = path.stem.lower()
+    if stem.startswith("eval") or any(hint in stem for hint in EVAL_NAME_HINTS):
+        return "eval"
+    return "train"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="训练前数据自检")
     parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("--kind", choices=("auto", "train", "eval"), default="auto",
+                        help="train 查训练配比；eval 跳过配比与负例 reason 检查")
     parser.add_argument("--max-negative-ratio", type=float, default=0.30)
     parser.add_argument("--warn-negative-ratio", type=float, default=0.15)
     parser.add_argument("--require-negative-reason", action="store_true",
                         help="负例缺少 reason 直接判失败（默认仅警告）")
-    parser.add_argument("--strict-entity", action="store_true",
-                        help="entity 与 text 切片不一致时直接判失败")
+    parser.add_argument("--allow-entity-mismatch", action="store_true",
+                        help="eval 集也允许 entity 与切片不一致（默认阻断）")
     parser.add_argument("--json", action="store_true", help="输出机器可读结果")
     args = parser.parse_args()
 
-    results = [
-        validate_file(path, max_negative_ratio=args.max_negative_ratio,
-                      warn_negative_ratio=args.warn_negative_ratio,
-                      require_reason=args.require_negative_reason,
-                      strict_entity=args.strict_entity)
-        for path in args.files
-    ]
+    results = []
+    for path in args.files:
+        kind = resolve_kind(path, args.kind)
+        results.append(validate_file(
+            path,
+            max_negative_ratio=args.max_negative_ratio,
+            warn_negative_ratio=args.warn_negative_ratio,
+            require_reason=args.require_negative_reason,
+            strict_entity=(kind == "eval") and not args.allow_entity_mismatch,
+            kind=kind,
+        ))
+        results[-1]["kind"] = kind
     failed = any(item["errors"] for item in results)
 
     if args.json:
         print(json.dumps({"passed": not failed, "files": results}, ensure_ascii=False, indent=2))
     else:
         for item in results:
-            print(f"== {item['file']}")
+            print(f"== {item['file']}（{item['kind']} 口径）")
             print(f"   样本 {item['rows']} 条：正例 {item['positives']} / 负例 {item['negatives']}"
                   f"（负例占比 {item['negative_ratio']:.1%}），实体 {item['entities']} 个")
             if item["labels"]:
