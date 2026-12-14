@@ -12,6 +12,8 @@
 	redir @legacy_help /docs permanent
 	@legacy_activate path /activate /activate/
 	redir @legacy_activate /docs/quickstart#activation permanent
+	@legacy_release path /release-checklist /release-checklist/
+	redir @legacy_release /docs permanent
 
 	handle @backend {
 		reverse_proxy backend:8000
