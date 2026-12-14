@@ -159,6 +159,7 @@ export function SiteHeader() {
             </div>
           ) : (
             <>
+                <Link className="nav-text-link" href="/account#guest-orders">订单查询</Link>
                 <button className="nav-text-link" type="button" onClick={() => { setAuthMode("login"); setAuthOpen(true); }}>登录</button>
                 <button className="nav-text-link" type="button" onClick={() => { setAuthMode("register"); setAuthOpen(true); }}>注册</button>
             </>
@@ -198,6 +199,7 @@ export function SiteHeader() {
               {navigation.map((item) => (
                 <Link key={item.href} href={item.href} onClick={() => setNavOpen(false)}>{item.label}</Link>
               ))}
+              {!user && <Link href="/account#guest-orders" onClick={() => setNavOpen(false)}>订单查询</Link>}
             </nav>
           </div>
         </div>

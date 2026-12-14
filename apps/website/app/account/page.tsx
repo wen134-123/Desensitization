@@ -362,6 +362,12 @@ export default function AccountPage() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
   }, []);
 
+  // 未登录从头部「订单查询」进入时，直接定位到游客订单查询区块
+  useEffect(() => {
+    if (user || window.location.hash !== "#guest-orders") return;
+    document.getElementById("guest-orders")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [user]);
+
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const codeValid = /^\d{6}$/.test(code.trim());
   const invoiceReady =
@@ -819,7 +825,7 @@ export default function AccountPage() {
           </div>
         )}
         {!user && (
-          <section className="account-section">
+          <section className="account-section" id="guest-orders">
             <h2>游客订单查询</h2>
             <p className="legal-updated">如果你没有登录，使用下单邮箱 + 订单号查询。</p>
             <label className="field"><span>订单号</span><input placeholder="BR-YYYYMMDD-000000" value={lookupOrderNo} onChange={(event) => setLookupOrderNo(event.target.value)} /></label>
