@@ -2986,7 +2986,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
         const s = totals.stats;
         const ratio = (s.positive + s.negative) ? (s.negative / (s.positive + s.negative) * 100).toFixed(1) : 0;
         msg += `\n\n样本构成：正例 ${s.positive} 条，负例 ${s.negative} 条（占比 ${ratio}%）`;
-        msg += `\n可疑负例（建议人工复核）：含公司名 ${s.negative_with_company} 条、含人名 ${s.negative_with_person} 条、含地址 ${s.negative_with_address} 条、标签冲突 ${s.conflict_count} 条`;
+        // 只有确实存在可疑负例时才提示，全部为 0 不再显示这一行
+        const suspects = [];
+        if (s.negative_with_company) suspects.push(`含公司名 ${s.negative_with_company} 条`);
+        if (s.negative_with_person) suspects.push(`含人名 ${s.negative_with_person} 条`);
+        if (s.negative_with_address) suspects.push(`含地址 ${s.negative_with_address} 条`);
+        if (s.conflict_count) suspects.push(`标签冲突 ${s.conflict_count} 条`);
+        if (suspects.length) msg += `\n可疑负例（建议人工复核）：${suspects.join('、')}`;
         if (ratio > 60) msg += `\n⚠ 负例占比超过 60%，可能导致模型学成漏识别，请谨慎发起训练。`;
       }
       if (totals.errors.length) {
@@ -4346,8 +4352,11 @@ _TRAINING_GENERIC_PREFIX_RE = re.compile(
 # 负例中含具体人名/地址线索（仅统计预警，默认不拦截，避免误伤合法负例）
 _TRAINING_PERSON_RE = re.compile(
     r"(?:联系人|负责人|授权代表|经办人|法人代表|法定代表人|项目经理|项目负责人|专员|工程师"
-    r"|会计师|律师|评审专家|股东|报关员|实施经理|法定代表人)[：:]?\s*[一-龥]{2,4}"
+    r"|会计师|律师|评审专家|股东|报关员|实施经理|法定代表人)"
+    r"(?:姓名|名字|电话|手机|邮箱|地址)?[：:]?\s*([一-龥]{2,4})"
 )
+# "联系人电话""负责人姓名"这类是字段名而非人名，不计入可疑负例
+_TRAINING_PERSON_NOISE = set("电话邮址姓名传真方式信息签字意见单位部门职务身份号码见附")
 _TRAINING_ADDRESS_RE = re.compile(
     r"(?:地址|住所地|位于|注册地址|办公地址|经营地址|送达地址)[^，。；；]{3,40}?"
     r"(?:号|路|街|大道|层|楼|室|号院|大厦|广场)"
@@ -4366,6 +4375,16 @@ def _negative_contains_company(text: str) -> str | None:
             continue
         return entity
     return None
+
+
+def _negative_contains_person(text: str) -> bool:
+    """负例里是否出现「职务 + 具体姓名」；纯字段名（联系人电话）不算。"""
+    for match in _TRAINING_PERSON_RE.finditer(text):
+        name = match.group(1)
+        if any(char in _TRAINING_PERSON_NOISE for char in name):
+            continue
+        return True
+    return False
 
 
 def validate_training_samples(samples: list[dict]) -> tuple[list[str], dict]:
@@ -4433,7 +4452,7 @@ def validate_training_samples(samples: list[dict]) -> tuple[list[str], dict]:
     # 仅统计预警，不拦截
     for sample in negative:
         text = sample.get("text") or ""
-        if _TRAINING_PERSON_RE.search(text):
+        if _negative_contains_person(text):
             stats["negative_with_person"] += 1
         if _TRAINING_ADDRESS_RE.search(text):
             stats["negative_with_address"] += 1
