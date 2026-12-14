@@ -4450,6 +4450,38 @@ def validate_training_samples(samples: list[dict]) -> tuple[list[str], dict]:
                 f"导致模型学成漏识别，请补充正例或删减负例后重导。"
             )
 
+    # 4) span 结构自检：非法标签、偏移越界、偏移与实体不一致
+    bad_span_examples: list[str] = []
+    bad_span_count = 0
+    for idx, sample in enumerate(samples, 1):
+        text = sample.get("text") or ""
+        for span in sample.get("spans") or []:
+            label = span.get("label")
+            try:
+                start = int(span.get("start"))
+                end = int(span.get("end"))
+            except (TypeError, ValueError):
+                bad_span_count += 1
+                break
+            entity = span.get("entity")
+            problem = None
+            if label not in VALID_CATEGORIES:
+                problem = f"标签「{label}」不在 30 类内"
+            elif not (0 <= start < end <= len(text)):
+                problem = f"偏移越界 {start}-{end}（文本长度 {len(text)}）"
+            elif entity is not None and str(entity) != text[start:end]:
+                problem = f"偏移与实体不一致「{entity}」!=「{text[start:end]}」"
+            if problem:
+                bad_span_count += 1
+                if len(bad_span_examples) < 5:
+                    bad_span_examples.append(f"第{idx}条：{problem}")
+                break
+    if bad_span_count:
+        errors.append(
+            f"发现 {bad_span_count} 条样本的实体标注结构异常（会让模型学到错误边界）："
+            + "；".join(bad_span_examples)
+        )
+
     # 仅统计预警，不拦截
     for sample in negative:
         text = sample.get("text") or ""

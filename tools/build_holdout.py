@@ -25,12 +25,15 @@ from tools.ner_training_data import group_buckets, load_jsonl, sample_entity_key
 DATASET_DIR = ROOT / "datasets" / "ner"
 DEFAULT_SOURCES = ("seed_core.jsonl", "synthetic.jsonl", "targeted.jsonl", "hard_negatives.jsonl")
 PLACEHOLDER_MARKS = ("某某", "某公司", "某集团", "某单位")
+HARD_NEG_KEYWORDS = ("法》第", "条之规定", "车牌", "型号", "规格", "编号", "目标公司",
+                     "担保公司", "研究院", "采购中心", "商行", "配套部", "经销部")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="构建留出评估集")
     parser.add_argument("--ratio", type=float, default=0.15)
     parser.add_argument("--min-per-domain", type=int, default=120)
+    parser.add_argument("--min-negatives", type=int, default=200)
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--out", type=Path, default=DATASET_DIR / "holdout.jsonl")
     parser.add_argument("--sources", nargs="+", default=list(DEFAULT_SOURCES))
@@ -80,6 +83,16 @@ def main() -> None:
         for domain in domain_of:
             counts[domain] += 1
 
+    selected.sort(key=lambda item: (item["domain"], item["text"]))
+    # 难负例切片：车牌、规格、法条、泛指主体等易混句式只进留出集，撑住 precision 结论
+    chosen = {row["text"] for row in selected}
+    negatives = [row for row in pool if not row["spans"] and row["text"] not in chosen]
+    negatives.sort(key=lambda row: (-sum(1 for word in HARD_NEG_KEYWORDS if word in row["text"]),
+                                    0 if row["source"].endswith("hard_negatives.jsonl") else 1,
+                                    row["text"]))
+    need = max(0, args.min_negatives - sum(1 for row in selected if not row["spans"]))
+    for row in negatives[:need]:
+        selected.append(row)
     selected.sort(key=lambda item: (item["domain"], item["text"]))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as stream:

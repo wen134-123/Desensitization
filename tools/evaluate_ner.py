@@ -96,7 +96,7 @@ def main() -> None:
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, default=ROOT / "models" / "ner")
     parser.add_argument("--cases", type=Path, default=ROOT / "datasets" / "ner" / "regression_cases.jsonl")
-    parser.add_argument("--dataset", type=Path, help="Release gate JSONL; for example datasets/ner/release_gate.jsonl")
+    parser.add_argument("--dataset", type=Path, help="评测集 JSONL；默认 datasets/ner/holdout.jsonl（留出集，训练侧不可见）")
     parser.add_argument("--include-feedback", action="store_true", help="Also evaluate reviewed feedback snippets")
     parser.add_argument("--mode", choices=("filtered", "raw"), default="filtered", help="filtered=完整管道；raw=模型裸输出")
     parser.add_argument("--limit", type=int, default=0)

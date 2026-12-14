@@ -91,10 +91,10 @@ def evaluate_cases(model_dir: Path, cases_path: Path) -> dict:
 
 
 def compare_with_baseline(current: dict, baseline: dict, key_categories: tuple[str, ...],
-                          max_drop: float) -> dict:
-    """关键类不允许回退：候选 F1 低于基线超过 max_drop 即判失败。"""
+                          max_drop: float, enforced: bool = True) -> dict:
+    """关键类不允许回退；基线为样本内分数时只告警，不阻断发版。"""
     if not baseline:
-        return {"enabled": False, "passed": True, "drops": []}
+        return {"enabled": False, "passed": True, "drops": [], "enforced": False}
     drops = []
     for category in key_categories:
         before = float((baseline.get(category) or {}).get("f1") or 0.0)
@@ -102,7 +102,32 @@ def compare_with_baseline(current: dict, baseline: dict, key_categories: tuple[s
         if before and before - after > max_drop:
             drops.append({"category": category, "baseline_f1": before, "candidate_f1": after,
                           "drop": round(before - after, 4)})
-    return {"enabled": True, "passed": not drops, "drops": drops, "max_drop": max_drop}
+    return {"enabled": True, "passed": not drops, "drops": drops, "max_drop": max_drop,
+            "enforced": enforced}
+
+
+def evaluate_rule_layer(path: Path) -> dict:
+    """规则层逐类 P/R/F1（关闭 NER 只跑规则）：只报告，暂不纳入门禁。"""
+    if not path.exists():
+        return {"enabled": False, "categories": {}, "macro_f1": 0.0, "sample_count": 0}
+    rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
+    expected: set = set()
+    predicted: set = set()
+    for row in rows:
+        text = row["text"]
+        for span in row.get("spans") or []:
+            expected.add((int(span["start"]), int(span["end"]), span["label"]))
+        for hit in redactor.detect(text, use_smart=False):
+            predicted.add((hit.start, hit.end, hit.category))
+    categories = sorted({item[2] for item in expected} | {item[2] for item in predicted})
+    metrics = {category: metrics_for(expected, predicted, category) for category in categories}
+    scored = [item["f1"] for item in metrics.values() if (item["tp"] + item["fn"]) > 0]
+    return {
+        "enabled": True,
+        "sample_count": len(rows),
+        "categories": metrics,
+        "macro_f1": (sum(scored) / len(scored)) if scored else 0.0,
+    }
 
 
 def validate_dataset(path: Path) -> dict:
@@ -309,9 +334,11 @@ def write_markdown(report: dict, output_path: Path) -> None:
         f"- 回归固定集：{'未配置' if not report['regression_cases']['enabled'] else str(report['regression_cases']['cases']) + ' 条'}，"
         f"误报 {len(report['regression_cases']['false_positives'])}，漏报 {len(report['regression_cases']['false_negatives'])}",
         f"- 关键类回退检查：{'无基线报告' if not report['baseline_compare']['enabled'] else ('通过' if report['baseline_compare']['passed'] else '存在回退')}"
-        + (f"（基线 {report['baseline_compare'].get('model_version') or '未标注'}）" if report['baseline_compare']['enabled'] else ""),
+        + (f"（基线 {report['baseline_compare'].get('model_version') or '未标注'}，口径 {report['baseline_compare'].get('kind') or 'in_sample'}）" if report['baseline_compare']['enabled'] else "")
+        + ("" if report['baseline_compare'].get('enforced') or not report['baseline_compare']['enabled'] else " —— 样本内基线，仅告警"),
         "",
         "> Macro-F1 只覆盖评测集中有正例支持的类别，其余类别的规则层由「结构化字段零漏报」与「过滤层回归」兜底。",
+        f"> 规则层逐类指标见下方「规则层（只报告）」：{'未配置' if not report['rule_layer']['enabled'] else str(report['rule_layer']['sample_count']) + ' 条，Macro-F1 ' + format(report['rule_layer']['macro_f1'], '.3f')}",
         "",
         "## NER 真实公开黄金集",
         "",
@@ -327,6 +354,22 @@ def write_markdown(report: dict, output_path: Path) -> None:
             f"| {category} | {item['precision']:.3f} | {item['recall']:.3f} | "
             f"{item['f1']:.3f} | {item['fp']} | {item['fn']} |"
         )
+    lines.extend([
+        "",
+        "## 规则层（只报告，不进 checks）",
+        "",
+    ])
+    rule_layer = report.get("rule_layer") or {}
+    if not rule_layer.get("enabled"):
+        lines.append("- 未配置：`datasets/ner/rule_eval.jsonl`")
+    else:
+        lines.append(f"- 样本数：{rule_layer['sample_count']}，Macro-F1：{rule_layer['macro_f1']:.3f}")
+        lines.extend(["", "| 类别 | 精确率 | 召回率 | F1 | 误报 | 漏报 |", "|---|---:|---:|---:|---:|---:|"])
+        for category, item in rule_layer["categories"].items():
+            lines.append(
+                f"| {category} | {item['precision']:.3f} | {item['recall']:.3f} | "
+                f"{item['f1']:.3f} | {item['fp']} | {item['fn']} |"
+            )
     lines.extend([
         "",
         "## 领域覆盖",
@@ -429,6 +472,13 @@ def main() -> None:
     parser.add_argument("--update-baseline", action="store_true",
                         help="把本次报告写成新基线（需显式确认，禁止自动覆盖）")
     parser.add_argument("--max-f1-drop", type=float, default=0.01)
+    parser.add_argument("--baseline-kind", choices=("in_sample", "out_of_sample"), default="",
+                        help="基线口径；in_sample 时回退检查只告警，out_of_sample 才硬拦")
+    parser.add_argument("--enforce-baseline", action="store_true",
+                        help="强制把回退检查当硬门禁（仅确认基线为样本外分数时使用）")
+    parser.add_argument("--rule-eval", type=Path,
+                        default=ROOT / "datasets" / "ner" / "rule_eval.jsonl",
+                        help="规则层评测集（只报告，不进 checks）")
     parser.add_argument("--check-consistency", action="store_true")
     parser.add_argument("--mapping", type=Path)
     parser.add_argument("--mapping-password", default=None)
@@ -461,20 +511,26 @@ def main() -> None:
     cases = evaluate_cases(args.model, args.regression_cases)
     macro = macro_summary(ner["metrics"])
     dataset_check = validate_dataset(args.dataset)
+    rule_layer = evaluate_rule_layer(args.rule_eval)
     baseline_metrics: dict = {}
     baseline_path = args.baseline_report
     baseline_version = ""
+    baseline_kind = args.baseline_kind or "in_sample"
     if baseline_path and baseline_path.exists():
         try:
             baseline_payload = json.loads(baseline_path.read_text(encoding="utf-8")) or {}
             baseline_metrics = baseline_payload.get("ner", {}).get("metrics", {})
             baseline_version = str(baseline_payload.get("model_version") or "")
+            baseline_kind = args.baseline_kind or str(baseline_payload.get("baseline_kind") or "in_sample")
         except (OSError, ValueError):
             baseline_metrics = {}
+    enforce_baseline = args.enforce_baseline or baseline_kind == "out_of_sample"
     baseline_cmp = compare_with_baseline(
-        ner["metrics"], baseline_metrics, ("PERSON", "COMPANY", "ADDRESS"), args.max_f1_drop)
+        ner["metrics"], baseline_metrics, ("PERSON", "COMPANY", "ADDRESS"),
+        args.max_f1_drop, enforced=enforce_baseline)
     baseline_cmp["source"] = str(baseline_path) if baseline_path else ""
     baseline_cmp["model_version"] = baseline_version
+    baseline_cmp["kind"] = baseline_kind
     labels_ok, labels_detail = check_model_labels(args.model)
     consistency = {"enabled": bool(args.check_consistency), "passed": True, "checked_formulae": 0, "failures": [], "warnings": []}
     if args.check_consistency:
@@ -534,10 +590,11 @@ def main() -> None:
         },
         {
             "name": "关键类不回退",
-            "passed": baseline_cmp["passed"],
+            "passed": baseline_cmp["passed"] or not baseline_cmp.get("enforced", False),
             "detail": "无基线报告，跳过" if not baseline_cmp["enabled"] else (
-                "、".join(f"{item['category']} {item['baseline_f1']:.3f}→{item['candidate_f1']:.3f}"
-                         for item in baseline_cmp["drops"]) or f"允许下降 ≤ {args.max_f1_drop:.2f}"
+                ("、".join(f"{item['category']} {item['baseline_f1']:.3f}→{item['candidate_f1']:.3f}"
+                          for item in baseline_cmp["drops"]) or f"允许下降 ≤ {args.max_f1_drop:.2f}")
+                + ("" if baseline_cmp.get("enforced") else "（基线为样本内分数，仅告警不阻断）")
             ),
         },
         {
@@ -613,6 +670,8 @@ def main() -> None:
         "macro": macro,
         "regression_cases": cases,
         "dataset_check": dataset_check,
+        "rule_layer": rule_layer,
+        "baseline_kind": baseline_kind,
         "baseline_compare": baseline_cmp,
         "structured": structured,
         "regression": regression,
@@ -624,9 +683,10 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     if args.update_baseline:
+        report["baseline_kind"] = args.baseline_kind or baseline_kind
         args.baseline_report.parent.mkdir(parents=True, exist_ok=True)
         args.baseline_report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"基线已更新：{args.baseline_report}（model_version={model_version}）")
+        print(f"基线已更新：{args.baseline_report}（model_version={model_version}, kind={report['baseline_kind']}）")
     write_markdown(report, args.markdown)
     print(json.dumps({"passed": report["passed"], "report": str(args.output), "markdown": str(args.markdown)}, ensure_ascii=False))
     if not report["passed"]:

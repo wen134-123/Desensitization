@@ -1,10 +1,20 @@
+{"domain": "bidding_finance", "text": "万元，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "万元，需进一步确认。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "下属公司。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "下属公司应执行统一制度。", "spans": [], "hard_negative_reason": "下属公司是泛指，不是具体主体", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "下属公司，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "下属公司，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "东岳税务中心由马娜负责，地址为重庆市天河区启元路290号。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "东岳税务中心"}, {"start": 7, "end": 9, "label": "PERSON", "entity": "马娜"}, {"start": 15, "end": 28, "label": "ADDRESS", "entity": "重庆市天河区启元路290号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "中兴工程事务所分所的程文轩与令狐艳共同签署文件。，不作为评分依据。", "spans": [{"start": 0, "end": 9, "label": "COMPANY", "entity": "中兴工程事务所分所"}, {"start": 10, "end": 13, "label": "PERSON", "entity": "程文轩"}, {"start": 14, "end": 17, "label": "PERSON", "entity": "令狐艳"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中兴服务事务所与西岭建设事务所组成联合体参与本项目。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中兴服务事务所"}, {"start": 8, "end": 15, "label": "COMPANY", "entity": "西岭建设事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中兴物流有限公司由韩霞负责，地址为南京市天河区明诚大道714号。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "中兴物流有限公司"}, {"start": 9, "end": 11, "label": "PERSON", "entity": "韩霞"}, {"start": 17, "end": 31, "label": "ADDRESS", "entity": "南京市天河区明诚大道714号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "中兴贸易分公司由蒋泽楷负责，注册地址为北京市和平区开源路618号金融中心1208室。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中兴贸易分公司"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "蒋泽楷"}, {"start": 19, "end": 41, "label": "ADDRESS", "entity": "北京市和平区开源路618号金融中心1208室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "中国律师协会", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "中国律师协会，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "中国律师协会，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中国注册会计师协会", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中国注册会计师协会，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "中国注册会计师协会，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中曜环保研究院与青岚检测有限公司组成联合体参与本项目。，应按制度执行。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中曜环保研究院"}, {"start": 8, "end": 16, "label": "COMPANY", "entity": "青岚检测有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中曜科技有限公司委托林涛处理相关事项。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "中曜科技有限公司"}, {"start": 10, "end": 12, "label": "PERSON", "entity": "林涛"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "中曜软件事务所委托唐佳怡处理相关事项。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中曜软件事务所"}, {"start": 9, "end": 12, "label": "PERSON", "entity": "唐佳怡"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
@@ -13,6 +23,16 @@
 {"domain": "bidding_finance", "text": "中标人：永昌能源会计师事务所。，本项目暂不涉及。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "永昌能源会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中标人：泰岳物流研究所。，应按制度执行。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "泰岳物流研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "中标候选人：久安咨询设计院。，需进一步核实。", "spans": [{"start": 6, "end": 13, "label": "COMPANY", "entity": "久安咨询设计院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "中标通知书。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "中标通知书，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "主持公司", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "主持公司须组织开标。", "spans": [], "hard_negative_reason": "主持公司是动作加泛指，不是具体主体", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "主持公司，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "主持公司，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "主管税务机关", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "主管税务机关。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "主管税务机关，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "主管税务机关，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "久安信息研究所位于上海市和平区明诚大道363号。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "久安信息研究所"}, {"start": 9, "end": 23, "label": "ADDRESS", "entity": "上海市和平区明诚大道363号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "久安生物中心委托萧梓涵处理相关事项。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "久安生物中心"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "萧梓涵"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "久安生物中心由吴涛负责，地址为广州市西湖区幸福路594号。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "久安生物中心"}, {"start": 7, "end": 9, "label": "PERSON", "entity": "吴涛"}, {"start": 15, "end": 28, "label": "ADDRESS", "entity": "广州市西湖区幸福路594号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
@@ -34,8 +54,17 @@
 {"domain": "bidding_finance", "text": "会议纪要显示，蓝海电力集团有限公司与泰岳信息股份有限公司组成联合体参与本项目。，不作为评分依据。", "spans": [{"start": 7, "end": 17, "label": "COMPANY", "entity": "蓝海电力集团有限公司"}, {"start": 18, "end": 28, "label": "COMPANY", "entity": "泰岳信息股份有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "何娜的办公地址为苏州市雁塔区幸福路533号。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "何娜"}, {"start": 8, "end": 21, "label": "ADDRESS", "entity": "苏州市雁塔区幸福路533号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "何若曦的办公地址为郑州市市南区云谷路527号商务大厦西楼601室。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "何若曦"}, {"start": 9, "end": 32, "label": "ADDRESS", "entity": "郑州市市南区云谷路527号商务大厦西楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "供水范围包括水务设施维护。", "spans": [], "hard_negative_reason": "水务是行业词，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "傅仲谋、谢静均为本项目组成员。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "傅仲谋"}, {"start": 4, "end": 6, "label": "PERSON", "entity": "谢静"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "傅叔平担任项目负责人。，不作为评分依据。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "傅叔平"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "先与主管区县税务机关就适用路，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "先与主管区县税务机关就适用路，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "全资子公司，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "全资子公司，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "关联公司，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "关联公司，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "关键难点及应对思路详见方案。", "spans": [], "hard_negative_reason": "应对思路不是ADDRESS", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "其中集团层面需统筹预算。", "spans": [], "hard_negative_reason": "其中集团是泛指，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "冯雨桐的办公地址为成都市和平区开源路516号金融中心601室。，需进一步核实。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "冯雨桐"}, {"start": 9, "end": 30, "label": "ADDRESS", "entity": "成都市和平区开源路516号金融中心601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "刘敏的办公地址为武汉市江宁区同和街942号。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "刘敏"}, {"start": 8, "end": 21, "label": "ADDRESS", "entity": "武汉市江宁区同和街942号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "前准备至神佳米公司进场。", "spans": [{"start": 4, "end": 9, "label": "COMPANY", "entity": "神佳米公司"}], "hard_negative_reason": "引导词不应并入公司边界", "source": "holdout:hard_negatives.jsonl"}
@@ -45,11 +74,19 @@
 {"domain": "bidding_finance", "text": "办公地址为杭州市雁塔区启元路573号科技园研发楼B座12层。，需进一步核实。", "spans": [{"start": 5, "end": 29, "label": "ADDRESS", "entity": "杭州市雁塔区启元路573号科技园研发楼B座12层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "南宫明哲的办公地址为成都市武侯区望江路436号金融中心南楼3层。，本项目暂不涉及。", "spans": [{"start": 0, "end": 4, "label": "PERSON", "entity": "南宫明哲"}, {"start": 10, "end": 31, "label": "ADDRESS", "entity": "成都市武侯区望江路436号金融中心南楼3层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "博远管理中心北京分公司由韩知行负责。，本项目暂不涉及。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "博远管理中心"}, {"start": 12, "end": 15, "label": "PERSON", "entity": "韩知行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "印花税。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "印花税，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "即同时服务榆神公司及其分包方。", "spans": [{"start": 5, "end": 9, "label": "COMPANY", "entity": "榆神公司"}], "hard_negative_reason": "引导词不应并入公司边界", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "参加榆神公司组织的交底会。", "spans": [{"start": 2, "end": 6, "label": "COMPANY", "entity": "榆神公司"}], "hard_negative_reason": "引导词不应并入公司边界", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "发包人：天工管理事务所；承包人：东岳医疗支行。，不作为评分依据。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "天工管理事务所"}, {"start": 16, "end": 22, "label": "COMPANY", "entity": "东岳医疗支行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "发包人：宏远数据银行；承包人：致远科技有限责任公司。", "spans": [{"start": 4, "end": 10, "label": "COMPANY", "entity": "宏远数据银行"}, {"start": 15, "end": 25, "label": "COMPANY", "entity": "致远科技有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "发包人：常青生物股份有限公司；承包人：晨光工程研究院。，不作为评分依据。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "常青生物股份有限公司"}, {"start": 19, "end": 26, "label": "COMPANY", "entity": "晨光工程研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "受检单位包括集团总部。", "spans": [], "hard_negative_reason": "包括集团是泛指表述，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "可承接集团型企业全税种业务。", "spans": [], "hard_negative_reason": "可承接集团是动词短语，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "合同签订日至神佳米公司。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "合同签订日至神佳米公司，需进一步确认。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "合同编号 HT-2026-001 由规则层处理。", "spans": [], "hard_negative_reason": "结构化编号不进入NER训练目标", "source": "holdout:seed_core.jsonl"}
+{"domain": "bidding_finance", "text": "合同解除后需书面通知。", "spans": [], "hard_negative_reason": "解除是动词，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "合同金额为120万元。", "spans": [], "hard_negative_reason": "万元是计量单位，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "合同附件载明，中标人：博远服务股份有限公司。，材料已归档。", "spans": [{"start": 11, "end": 21, "label": "COMPANY", "entity": "博远服务股份有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "合同附件载明，代理机构：云杉网络会计师事务所。，本项目暂不涉及。", "spans": [{"start": 12, "end": 22, "label": "COMPANY", "entity": "云杉网络会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -65,13 +102,29 @@
 {"domain": "bidding_finance", "text": "名义参加榆神公司投标。", "spans": [{"start": 4, "end": 8, "label": "COMPANY", "entity": "榆神公司"}], "hard_negative_reason": "引导词不应并入公司边界", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "启元数据银行与联创信息税务师事务所组成联合体参与本项目。，需进一步核实。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "启元数据银行"}, {"start": 7, "end": 17, "label": "COMPANY", "entity": "联创信息税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "启元检测会计师事务所、同和科技税务师事务所组成联合体参与本项目。，应按制度执行。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "启元检测会计师事务所"}, {"start": 11, "end": 21, "label": "COMPANY", "entity": "同和科技税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "周末安排值班，不作为工期顺延依据。", "spans": [], "hard_negative_reason": "周末是时间词，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "周末，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "周末，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "嘉禾教育集团有限公司位于深圳市雁塔区望江路771号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "嘉禾教育集团有限公司"}, {"start": 12, "end": 25, "label": "ADDRESS", "entity": "深圳市雁塔区望江路771号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "国家市场监督管理总局，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家市场监督管理总局，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家知识产权局，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2012年第57号。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2012年第57号，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2012年第57号，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2016年第42号", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2016年第42号。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2016年第42号，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "国家税务总局公告2016年第42号，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "国家税务总局，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "基于两公司协议开展合作。", "spans": [], "hard_negative_reason": "泛指公司不是具体主体", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "完成后神佳米公司应继续履行义务。", "spans": [{"start": 3, "end": 8, "label": "COMPANY", "entity": "神佳米公司"}], "hard_negative_reason": "引导词不应并入公司边界", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "宏远咨询研究所位于杭州市静安区同和街119号。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "宏远咨询研究所"}, {"start": 9, "end": 22, "label": "ADDRESS", "entity": "杭州市静安区同和街119号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "宏远科技有限责任公司的梁清和与司徒明共同签署文件。，材料已归档。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "宏远科技有限责任公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "梁清和"}, {"start": 15, "end": 18, "label": "PERSON", "entity": "司徒明"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "实施方案包括路径一和路径二。", "spans": [], "hard_negative_reason": "路径一是序号表述，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "实施路径二见附件。", "spans": [], "hard_negative_reason": "路径二是序号表述，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "审核人，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "封面应加盖公章。", "spans": [], "hard_negative_reason": "封面是文档部位，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "尽职调查发现，发包人：开元管理集团有限公司；承包人：青岚投资支行。，需进一步核实。", "spans": [{"start": 11, "end": 21, "label": "COMPANY", "entity": "开元管理集团有限公司"}, {"start": 26, "end": 32, "label": "COMPANY", "entity": "青岚投资支行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "尽职调查发现，吴松岩的办公地址为合肥市武侯区康宁路775号商务大厦南楼3层。，本项目暂不涉及。", "spans": [{"start": 7, "end": 10, "label": "PERSON", "entity": "吴松岩"}, {"start": 16, "end": 37, "label": "ADDRESS", "entity": "合肥市武侯区康宁路775号商务大厦南楼3层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "尽职调查发现，投标人：中兴电力银行（盖章）。，本项目暂不涉及。", "spans": [{"start": 11, "end": 17, "label": "COMPANY", "entity": "中兴电力银行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -88,6 +141,7 @@
 {"domain": "bidding_finance", "text": "恒泰工程研究所委托冯思远处理相关事项。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "恒泰工程研究所"}, {"start": 9, "end": 12, "label": "PERSON", "entity": "冯思远"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "成交供应商：同和传媒股份有限公司。", "spans": [{"start": 6, "end": 16, "label": "COMPANY", "entity": "同和传媒股份有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "批准人，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "投标人为有限责任公司。", "spans": [], "hard_negative_reason": "有限责任公司是组织形式，不是具体主体", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "投标人：兴华传媒有限责任公司（盖章）。，需进一步核实。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "兴华传媒有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "投标人：南风文化律师事务所（盖章）。，不作为评分依据。", "spans": [{"start": 4, "end": 13, "label": "COMPANY", "entity": "南风文化律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "投标人：宏远信息律师事务所（盖章）。，不作为评分依据。", "spans": [{"start": 4, "end": 13, "label": "COMPANY", "entity": "宏远信息律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -102,8 +156,10 @@
 {"domain": "bidding_finance", "text": "明诚生物研究所与瀚海咨询分公司组成联合体参与本项目。，应按制度执行。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "明诚生物研究所"}, {"start": 8, "end": 15, "label": "COMPANY", "entity": "瀚海咨询分公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "景明医疗研究院北京分公司由南宫静姝负责。，本项目暂不涉及。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "景明医疗研究院"}, {"start": 13, "end": 17, "label": "PERSON", "entity": "南宫静姝"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "有限责任公司，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "服务半径覆盖集团主要单位。", "spans": [], "hard_negative_reason": "半径覆盖集团不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "本授权委托书声明：本人曾鸿飞，现授权委托许朗宁办理本项目事项。，需进一步核实。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "曾鸿飞"}, {"start": 20, "end": 23, "label": "PERSON", "entity": "许朗宁"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "本项目在企业所得税上存在两条可选路。", "spans": [], "hard_negative_reason": "可选路不是ADDRESS", "source": "holdout:hard_negatives.jsonl"}
+{"domain": "bidding_finance", "text": "本项目需缴纳印花税。", "spans": [], "hard_negative_reason": "印花税是税种，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "朱亦然的办公地址为天津市天河区科创大道612号创新广场1208室。，应按制度执行。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "朱亦然"}, {"start": 9, "end": 32, "label": "ADDRESS", "entity": "天津市天河区科创大道612号创新广场1208室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "朱清扬的办公地址为北京市浦东新区小寨西路718号国际中心B座12层。，应按制度执行。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "朱清扬"}, {"start": 9, "end": 33, "label": "ADDRESS", "entity": "北京市浦东新区小寨西路718号国际中心B座12层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "根据材料，中曜检测集团有限公司北京分公司由谢云舟负责。，不作为评分依据。", "spans": [{"start": 5, "end": 15, "label": "COMPANY", "entity": "中曜检测集团有限公司"}, {"start": 21, "end": 24, "label": "PERSON", "entity": "谢云舟"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -120,11 +176,13 @@
 {"domain": "bidding_finance", "text": "注册地址：广州市岳麓区致远路950号科技园研发楼A座8层。，材料已归档。", "spans": [{"start": 5, "end": 28, "label": "ADDRESS", "entity": "广州市岳麓区致远路950号科技园研发楼A座8层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "注册地址：苏州市静安区幸福路139号科技园研发楼A座8层。，需进一步核实。", "spans": [{"start": 5, "end": 28, "label": "ADDRESS", "entity": "苏州市静安区幸福路139号科技园研发楼A座8层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "泰岳咨询研究所由邓安然负责，注册地址为合肥市江汉区人民路757号金融中心南楼3层。，本项目暂不涉及。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "泰岳咨询研究所"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "邓安然"}, {"start": 19, "end": 40, "label": "ADDRESS", "entity": "合肥市江汉区人民路757号金融中心南楼3层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "涉及高速公路论证。", "spans": [], "hard_negative_reason": "高速公路不是通信地址", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "满足，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "bidding_finance", "text": "瑞成智能设计院北京分公司由西门慎行负责。，本项目暂不涉及。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "瑞成智能设计院"}, {"start": 13, "end": 17, "label": "PERSON", "entity": "西门慎行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "签字人：许文轩。，需进一步核实。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "许文轩"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "签字人：韩静姝。，本项目暂不涉及。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "韩静姝"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "管理费，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "bidding_finance", "text": "纳入集团管理后应统一核算。", "spans": [], "hard_negative_reason": "纳入集团是动词短语，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "纳入集团管理，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "经复核，何书瑶担任项目负责人。，不作为评分依据。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "何书瑶"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "经复核，华信信息银行北京分公司由马立恒负责。，材料已归档。", "spans": [{"start": 4, "end": 10, "label": "COMPANY", "entity": "华信信息银行"}, {"start": 16, "end": 19, "label": "PERSON", "entity": "马立恒"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -175,6 +233,7 @@
 {"domain": "bidding_finance", "text": "质控复核许宇轩", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "许宇轩"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "质控复核贾娜，应按制度执行。", "spans": [{"start": 4, "end": 6, "label": "PERSON", "entity": "贾娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "路径一，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "金额页需与汇总表一致。", "spans": [], "hard_negative_reason": "金额页是文档部位，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "项目负责人董雨桐、项目经理司徒明全程参与。，本项目暂不涉及。", "spans": [{"start": 5, "end": 8, "label": "PERSON", "entity": "董雨桐"}, {"start": 13, "end": 16, "label": "PERSON", "entity": "司徒明"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "项目资料显示，中标候选人：川江科技集团有限公司。，本项目暂不涉及。", "spans": [{"start": 13, "end": 23, "label": "COMPANY", "entity": "川江科技集团有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "项目资料显示，代理机构：致远网络会计师事务所。，应按制度执行。", "spans": [{"start": 12, "end": 22, "label": "COMPANY", "entity": "致远网络会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -187,20 +246,28 @@
 {"domain": "bidding_finance", "text": "项目资料显示，注册地址：重庆市金水区同和街165号创新广场B座12层。，本项目暂不涉及。", "spans": [{"start": 12, "end": 34, "label": "ADDRESS", "entity": "重庆市金水区同和街165号创新广场B座12层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "项目资料显示，签字人：何书瑶。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "何书瑶"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "项目资料显示，衡岳教育研究所北京分公司由朱清和负责。，材料已归档。", "spans": [{"start": 7, "end": 14, "label": "COMPANY", "entity": "衡岳教育研究所"}, {"start": 20, "end": 23, "label": "PERSON", "entity": "朱清和"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "bidding_finance", "text": "项目顾问负责技术审核。", "spans": [], "hard_negative_reason": "顾问是职务，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "bidding_finance", "text": "马振国的办公地址为苏州市金水区康宁路240号科技园研发楼南楼3层。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "马振国"}, {"start": 9, "end": 32, "label": "ADDRESS", "entity": "苏州市金水区康宁路240号科技园研发楼南楼3层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "马杰的办公地址为武汉市雁塔区幸福路326号金融中心601室。，材料已归档。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "马杰"}, {"start": 8, "end": 29, "label": "ADDRESS", "entity": "武汉市雁塔区幸福路326号金融中心601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "马霞担任项目负责人。，不作为评分依据。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "马霞"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "bidding_finance", "text": "黄静代表兴华贸易有限公司签署文件。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "黄静"}, {"start": 4, "end": 12, "label": "COMPANY", "entity": "兴华贸易有限公司"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "万元，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "下属公司，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "中兴医疗有限责任公司同意提供近三年业绩证明。，本项目暂不涉及。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中兴医疗有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "中国注册会计师协会。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "中曜网络集团有限公司由贾书华负责，地址为深圳市江宁区景明街574号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中曜网络集团有限公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "贾书华"}, {"start": 20, "end": 33, "label": "ADDRESS", "entity": "深圳市江宁区景明街574号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "中标人：中兴建设中心。，需进一步核实。", "spans": [{"start": 4, "end": 10, "label": "COMPANY", "entity": "中兴建设中心"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "中标候选人：南风信息研究所。，不作为评分依据。", "spans": [{"start": 6, "end": 13, "label": "COMPANY", "entity": "南风信息研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "中标候选人：明诚医疗研究所。，需进一步核实。", "spans": [{"start": 6, "end": 13, "label": "COMPANY", "entity": "明诚医疗研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "中标候选人：智汇网络税务师事务所。，应按制度执行。", "spans": [{"start": 6, "end": 16, "label": "COMPANY", "entity": "智汇网络税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "主持公司。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "finance_audit", "text": "主持公司，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "主持公司，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "主管税务机关，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "久安科技有限责任公司北京分公司由刘芳负责。，本项目暂不涉及。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "久安科技有限责任公司"}, {"start": 16, "end": 18, "label": "PERSON", "entity": "刘芳"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "云杉信息中心北京分公司由贾娜负责。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "云杉信息中心"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "贾娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "云鼎税务有限公司由董知行负责，地址为西安市江汉区幸福路251号。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "云鼎税务有限公司"}, {"start": 9, "end": 12, "label": "PERSON", "entity": "董知行"}, {"start": 18, "end": 31, "label": "ADDRESS", "entity": "西安市江汉区幸福路251号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "finance_audit", "text": "代理人。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "代理机构：中曜能源税务师事务所。，应按制度执行。", "spans": [{"start": 5, "end": 15, "label": "COMPANY", "entity": "中曜能源税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "代理机构：康平贸易会计师事务所。，材料已归档。", "spans": [{"start": 5, "end": 15, "label": "COMPANY", "entity": "康平贸易会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "会议纪要显示，中标人：恒泰生物税务师事务所。", "spans": [{"start": 11, "end": 21, "label": "COMPANY", "entity": "恒泰生物税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -214,6 +281,8 @@
 {"domain": "finance_audit", "text": "会议纪要显示，联系人：朱雨桐，电话：13876207903。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "朱雨桐"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "会议纪要显示，质控复核韩振国，材料已归档。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "韩振国"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "会议纪要显示，黄泽楷的办公地址为武汉市静安区景明街525号金融中心东塔15层。，需进一步核实。", "spans": [{"start": 7, "end": 10, "label": "PERSON", "entity": "黄泽楷"}, {"start": 16, "end": 38, "label": "ADDRESS", "entity": "武汉市静安区景明街525号金融中心东塔15层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "先与主管区县税务机关就适用路。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "finance_audit", "text": "关联公司。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "关联公司，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "兴华信息集团有限公司位于西安市静安区康宁路539号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "兴华信息集团有限公司"}, {"start": 12, "end": 25, "label": "ADDRESS", "entity": "西安市静安区康宁路539号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "兴华科技有限责任公司委托程娜处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "兴华科技有限责任公司"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "程娜"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
@@ -224,6 +293,7 @@
 {"domain": "finance_audit", "text": "卢云舟、司徒君和均为本项目组成员。，本项目暂不涉及。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "卢云舟"}, {"start": 4, "end": 8, "label": "PERSON", "entity": "司徒君和"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "卢霞代表正弘环保中心签署文件。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "卢霞"}, {"start": 4, "end": 10, "label": "COMPANY", "entity": "正弘环保中心"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "发包人：嘉禾设计股份有限公司；承包人：晨光环保集团有限公司。，需进一步核实。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "嘉禾设计股份有限公司"}, {"start": 19, "end": 29, "label": "COMPANY", "entity": "晨光环保集团有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "发票号码 4403221130 由规则层识别。", "spans": [], "hard_negative_reason": "结构化编号不进入NER训练目标", "source": "holdout:seed_core.jsonl"}
 {"domain": "finance_audit", "text": "司马涛担任项目负责人。，需进一步核实。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "司马涛"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "合同附件载明，东方一鸣、丁承宇均为本项目组成员。，不作为评分依据。", "spans": [{"start": 7, "end": 11, "label": "PERSON", "entity": "东方一鸣"}, {"start": 12, "end": 15, "label": "PERSON", "entity": "丁承宇"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "合同附件载明，中兴科技研究院同意提供近三年业绩证明。，需进一步核实。", "spans": [{"start": 7, "end": 14, "label": "COMPANY", "entity": "中兴科技研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -240,6 +310,10 @@
 {"domain": "finance_audit", "text": "合同附件载明，高书华担任项目负责人。，材料已归档。", "spans": [{"start": 7, "end": 10, "label": "PERSON", "entity": "高书华"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "启元管理银行的刘艳与南宫佳怡共同签署文件。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "启元管理银行"}, {"start": 7, "end": 9, "label": "PERSON", "entity": "刘艳"}, {"start": 10, "end": 14, "label": "PERSON", "entity": "南宫佳怡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "周军代表北望税务有限责任公司签署文件。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "周军"}, {"start": 4, "end": 14, "label": "COMPANY", "entity": "北望税务有限责任公司"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "finance_audit", "text": "周末。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "finance_audit", "text": "国家市场监督管理总局。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "国家知识产权局，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "国家税务总局。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "姓名：徐清扬 性别：男 年龄：40岁 职务：项目负责人。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "徐清扬"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "姓名：西门希言 性别：男 年龄：58岁 职务：项目负责人。，应按制度执行。", "spans": [{"start": 3, "end": 7, "label": "PERSON", "entity": "西门希言"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "姓名：诸葛泽楷 性别：男 年龄：32岁 职务：项目负责人。，需进一步核实。", "spans": [{"start": 3, "end": 7, "label": "PERSON", "entity": "诸葛泽楷"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -260,6 +334,7 @@
 {"domain": "finance_audit", "text": "彭敏的办公地址为武汉市江汉区云谷路574号科技园研发楼601室。，应按制度执行。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "彭敏"}, {"start": 8, "end": 31, "label": "ADDRESS", "entity": "武汉市江汉区云谷路574号科技园研发楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "成交供应商：恒泰法律支行。，应按制度执行。", "spans": [{"start": 6, "end": 12, "label": "COMPANY", "entity": "恒泰法律支行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "成交供应商：西岭建设律师事务所。", "spans": [{"start": 6, "end": 15, "label": "COMPANY", "entity": "西岭建设律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "截图须显示事务所名称与执业证号。", "spans": [], "hard_negative_reason": "事务所是泛指，不是具体主体", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "finance_audit", "text": "技术负责人，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "投标人：明诚生物研究所（盖章）。，本项目暂不涉及。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "明诚生物研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "投标人：青岚税务税务师事务所（盖章）。，材料已归档。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "青岚税务税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -301,6 +376,7 @@
 {"domain": "finance_audit", "text": "签字人：谢若曦。，应按制度执行。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "谢若曦"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "签字人：马慎行。，本项目暂不涉及。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "马慎行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "管理层，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "管理费计入服务成本。", "spans": [], "hard_negative_reason": "管理费是费用科目，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "finance_audit", "text": "经复核，上官嘉禾担任项目负责人。，本项目暂不涉及。", "spans": [{"start": 4, "end": 8, "label": "PERSON", "entity": "上官嘉禾"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "经复核，上官宇轩的办公地址为杭州市浦东新区望江路664号商务大厦东塔15层。，材料已归档。", "spans": [{"start": 4, "end": 8, "label": "PERSON", "entity": "上官宇轩"}, {"start": 14, "end": 37, "label": "ADDRESS", "entity": "杭州市浦东新区望江路664号商务大厦东塔15层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "经复核，中兴电力银行同意提供近三年业绩证明。，应按制度执行。", "spans": [{"start": 4, "end": 10, "label": "COMPANY", "entity": "中兴电力银行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -353,6 +429,7 @@
 {"domain": "finance_audit", "text": "质控复核宋南乔，不作为评分依据。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "宋南乔"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "质控复核董静", "spans": [{"start": 4, "end": 6, "label": "PERSON", "entity": "董静"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "finance_audit", "text": "质控复核谢伯衡，需进一步核实。", "spans": [{"start": 4, "end": 7, "label": "PERSON", "entity": "谢伯衡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "finance_audit", "text": "资本性支出集中，留抵规模大、周期长。", "spans": [], "hard_negative_reason": "周期长是描述，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "finance_audit", "text": "金额页，需进一步确认。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "finance_audit", "text": "集团财务部负责报送报表。", "spans": [], "hard_negative_reason": "集团财务部是内部部门，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "finance_audit", "text": "青岚投资支行的欧阳刚负责本项工作。，本项目暂不涉及。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "青岚投资支行"}, {"start": 7, "end": 10, "label": "PERSON", "entity": "欧阳刚"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -376,6 +453,7 @@
 {"domain": "government_it", "text": "中曜教育集团有限公司委托马知行处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中曜教育集团有限公司"}, {"start": 12, "end": 15, "label": "PERSON", "entity": "马知行"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "government_it", "text": "中标人：衡岳教育股份有限公司。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "衡岳教育股份有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "中标候选人：兴华咨询有限责任公司。，本项目暂不涉及。", "spans": [{"start": 6, "end": 16, "label": "COMPANY", "entity": "兴华咨询有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "government_it", "text": "中标通知书，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "government_it", "text": "云鼎物流研究院由萧望舒负责，地址为北京市武侯区景明街180号。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "云鼎物流研究院"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "萧望舒"}, {"start": 17, "end": 30, "label": "ADDRESS", "entity": "北京市武侯区景明街180号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "government_it", "text": "会议纪要显示，姓名：诸葛振国 性别：男 年龄：29岁 职务：项目负责人。，需进一步核实。", "spans": [{"start": 10, "end": 14, "label": "PERSON", "entity": "诸葛振国"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "会议纪要显示，招标人：西岭医疗有限公司。", "spans": [{"start": 11, "end": 19, "label": "COMPANY", "entity": "西岭医疗有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -407,6 +485,7 @@
 {"domain": "government_it", "text": "合同附件载明，质控复核人：程文轩。，应按制度执行。", "spans": [{"start": 13, "end": 16, "label": "PERSON", "entity": "程文轩"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "同和软件集团有限公司委托马杰处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "同和软件集团有限公司"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "马杰"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "government_it", "text": "嘉禾能源集团有限公司由黄泽楷负责，地址为苏州市南山区康宁路535号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "嘉禾能源集团有限公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "黄泽楷"}, {"start": 20, "end": 33, "label": "ADDRESS", "entity": "苏州市南山区康宁路535号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "government_it", "text": "国家知识产权局，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "天工咨询研究院由邓嘉树负责，注册地址为苏州市武侯区同和街697号创新广场B座12层。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "天工咨询研究院"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "邓嘉树"}, {"start": 19, "end": 41, "label": "ADDRESS", "entity": "苏州市武侯区同和街697号创新广场B座12层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "姓名：丁佳怡 性别：男 年龄：27岁 职务：项目负责人。，应按制度执行。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "丁佳怡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "姓名：南宫秀兰 性别：男 年龄：24岁 职务：项目负责人。，应按制度执行。", "spans": [{"start": 3, "end": 7, "label": "PERSON", "entity": "南宫秀兰"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -438,6 +517,7 @@
 {"domain": "government_it", "text": "招标人：西岭管理事务所分所。，材料已归档。", "spans": [{"start": 4, "end": 13, "label": "COMPANY", "entity": "西岭管理事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "授权代表：赵娜。，不作为评分依据。", "spans": [{"start": 5, "end": 7, "label": "PERSON", "entity": "赵娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "授权代表：马娜。", "spans": [{"start": 5, "end": 7, "label": "PERSON", "entity": "马娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "government_it", "text": "政务信创项目需满足安全要求。", "spans": [], "hard_negative_reason": "政务信创是领域词，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "government_it", "text": "明诚生物集团有限公司委托马霞处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "明诚生物集团有限公司"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "马霞"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "government_it", "text": "晨光文化研究所北京分公司由傅佳怡负责。，需进一步核实。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "晨光文化研究所"}, {"start": 13, "end": 16, "label": "PERSON", "entity": "傅佳怡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "government_it", "text": "景明信息研究院委托马敏处理相关事项。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "景明信息研究院"}, {"start": 9, "end": 11, "label": "PERSON", "entity": "马敏"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
@@ -548,7 +628,9 @@
 {"domain": "hr_organization", "text": "中标人：衡岳网络税务师事务所。，应按制度执行。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "衡岳网络税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "中标候选人：兴华服务有限责任公司。，应按制度执行。", "spans": [{"start": 6, "end": 16, "label": "COMPANY", "entity": "兴华服务有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "中标候选人：天工教育有限公司。，本项目暂不涉及。", "spans": [{"start": 6, "end": 14, "label": "COMPANY", "entity": "天工教育有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "hr_organization", "text": "中标通知书，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "云杉工程研究院同意提供近三年业绩证明。，材料已归档。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "云杉工程研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "hr_organization", "text": "人事档案转入接收单位。", "spans": [], "hard_negative_reason": "人事档案是材料，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "hr_organization", "text": "会议纪要显示，中标人：恒泰物流设计院。", "spans": [{"start": 11, "end": 18, "label": "COMPANY", "entity": "恒泰物流设计院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "会议纪要显示，北望软件事务所的吕仲谋负责本项工作。，材料已归档。", "spans": [{"start": 7, "end": 14, "label": "COMPANY", "entity": "北望软件事务所"}, {"start": 15, "end": 18, "label": "PERSON", "entity": "吕仲谋"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "会议纪要显示，姓名：蔡泽楷 性别：男 年龄：27岁 职务：项目负责人。，本项目暂不涉及。", "spans": [{"start": 10, "end": 13, "label": "PERSON", "entity": "蔡泽楷"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -595,6 +677,8 @@
 {"domain": "hr_organization", "text": "吕伟的办公地址为成都市海淀区开源路381号。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "吕伟"}, {"start": 8, "end": 21, "label": "ADDRESS", "entity": "成都市海淀区开源路381号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "hr_organization", "text": "嘉禾法律税务师事务所上海分公司位于南京市江宁区望江路847号科技园研发楼南楼3层。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "嘉禾法律税务师事务所"}, {"start": 17, "end": 40, "label": "ADDRESS", "entity": "南京市江宁区望江路847号科技园研发楼南楼3层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "嘉禾贸易股份有限公司的魏嘉树负责本项工作。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "嘉禾贸易股份有限公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "魏嘉树"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "hr_organization", "text": "国家市场监督管理总局，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "hr_organization", "text": "国家知识产权局。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "姓名：欧阳桂英 性别：男 年龄：33岁 职务：项目负责人。", "spans": [{"start": 3, "end": 7, "label": "PERSON", "entity": "欧阳桂英"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "姓名：邓南乔 性别：男 年龄：31岁 职务：项目负责人。，不作为评分依据。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "邓南乔"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "姓名：郭超 性别：男 年龄：46岁 职务：项目负责人。，不作为评分依据。", "spans": [{"start": 3, "end": 5, "label": "PERSON", "entity": "郭超"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -622,7 +706,9 @@
 {"domain": "hr_organization", "text": "授权代表：于伯衡。，应按制度执行。", "spans": [{"start": 5, "end": 8, "label": "PERSON", "entity": "于伯衡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "授权代表：令狐伯衡。，应按制度执行。", "spans": [{"start": 5, "end": 9, "label": "PERSON", "entity": "令狐伯衡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "授权代表：许文轩。", "spans": [{"start": 5, "end": 8, "label": "PERSON", "entity": "许文轩"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "hr_organization", "text": "支模前应完成验收。", "spans": [], "hard_negative_reason": "支模是工序，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "hr_organization", "text": "新程医疗股份有限公司委托丁若曦处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "新程医疗股份有限公司"}, {"start": 12, "end": 15, "label": "PERSON", "entity": "丁若曦"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "hr_organization", "text": "施工缝处理应符合规范。", "spans": [], "hard_negative_reason": "施工缝是工程术语，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "hr_organization", "text": "明诚能源事务所分所与启元咨询有限公司组成联合体参与本项目。", "spans": [{"start": 0, "end": 9, "label": "COMPANY", "entity": "明诚能源事务所分所"}, {"start": 10, "end": 18, "label": "COMPANY", "entity": "启元咨询有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "智汇软件有限责任公司由魏文轩负责，地址为南京市浦东新区开源路846号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "智汇软件有限责任公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "魏文轩"}, {"start": 20, "end": 34, "label": "ADDRESS", "entity": "南京市浦东新区开源路846号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "hr_organization", "text": "服务单位：北望管理研究院。，不作为评分依据。", "spans": [{"start": 5, "end": 12, "label": "COMPANY", "entity": "北望管理研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -649,6 +735,7 @@
 {"domain": "hr_organization", "text": "满足，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "瀚海贸易事务所分所位于青岛市江宁区科创大道148号科技园研发楼601室。，材料已归档。", "spans": [{"start": 0, "end": 9, "label": "COMPANY", "entity": "瀚海贸易事务所分所"}, {"start": 11, "end": 35, "label": "ADDRESS", "entity": "青岛市江宁区科创大道148号科技园研发楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "瑞成环保有限公司位于苏州市静安区望江路55号。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "瑞成环保有限公司"}, {"start": 10, "end": 22, "label": "ADDRESS", "entity": "苏州市静安区望江路55号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "hr_organization", "text": "管理层负责日常决策。", "spans": [], "hard_negative_reason": "管理层是组织层级，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "hr_organization", "text": "经复核，东岳能源事务所分所、协和软件支行组成联合体参与本项目。，不作为评分依据。", "spans": [{"start": 4, "end": 13, "label": "COMPANY", "entity": "东岳能源事务所分所"}, {"start": 14, "end": 20, "label": "COMPANY", "entity": "协和软件支行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "经复核，办公地址为青岛市江宁区金融街496号金融中心西楼601室。，材料已归档。", "spans": [{"start": 9, "end": 32, "label": "ADDRESS", "entity": "青岛市江宁区金融街496号金融中心西楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "经复核，姓名：皇甫书言 性别：男 年龄：35岁 职务：项目负责人。，应按制度执行。", "spans": [{"start": 7, "end": 11, "label": "PERSON", "entity": "皇甫书言"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -711,6 +798,7 @@
 {"domain": "hr_organization", "text": "项目资料显示，项目负责人王杰、项目经理徐浩然全程参与。，材料已归档。", "spans": [{"start": 12, "end": 14, "label": "PERSON", "entity": "王杰"}, {"start": 19, "end": 22, "label": "PERSON", "entity": "徐浩然"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "项目资料显示，马知行的办公地址为重庆市岳麓区景明街742号金融中心601室。，材料已归档。", "spans": [{"start": 7, "end": 10, "label": "PERSON", "entity": "马知行"}, {"start": 16, "end": 37, "label": "ADDRESS", "entity": "重庆市岳麓区景明街742号金融中心601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "hr_organization", "text": "项目资料显示，高知行担任项目负责人。，材料已归档。", "spans": [{"start": 7, "end": 10, "label": "PERSON", "entity": "高知行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "intellectual_property", "text": "专利申请日为优先权日。", "spans": [], "hard_negative_reason": "专利申请日是日期概念，不是COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "intellectual_property", "text": "中兴工程律师事务所上海分公司位于重庆市蜀山区同和街214号商务大厦东塔15层。，材料已归档。", "spans": [{"start": 0, "end": 9, "label": "COMPANY", "entity": "中兴工程律师事务所"}, {"start": 16, "end": 38, "label": "ADDRESS", "entity": "重庆市蜀山区同和街214号商务大厦东塔15层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "intellectual_property", "text": "中标人：康平咨询会计师事务所。，本项目暂不涉及。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "康平咨询会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "intellectual_property", "text": "中标人：瑞成科技研究院。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "瑞成科技研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -765,6 +853,7 @@
 {"domain": "intellectual_property", "text": "启元文化有限公司与蓝海法律事务所分所组成联合体参与本项目。，本项目暂不涉及。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "启元文化有限公司"}, {"start": 9, "end": 18, "label": "COMPANY", "entity": "蓝海法律事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "intellectual_property", "text": "吴明哲的办公地址为广州市江宁区同和街81号。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "吴明哲"}, {"start": 9, "end": 21, "label": "ADDRESS", "entity": "广州市江宁区同和街81号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "intellectual_property", "text": "嘉禾法律研究院的上官叔平与陈立恒共同签署文件。，不作为评分依据。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "嘉禾法律研究院"}, {"start": 8, "end": 12, "label": "PERSON", "entity": "上官叔平"}, {"start": 13, "end": 16, "label": "PERSON", "entity": "陈立恒"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "intellectual_property", "text": "国家市场监督管理总局", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "intellectual_property", "text": "天工工程股份有限公司位于南京市江汉区致远路953号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "天工工程股份有限公司"}, {"start": 12, "end": 25, "label": "ADDRESS", "entity": "南京市江汉区致远路953号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "intellectual_property", "text": "天工教育集团有限公司的叶娜负责本项工作。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "天工教育集团有限公司"}, {"start": 11, "end": 13, "label": "PERSON", "entity": "叶娜"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "intellectual_property", "text": "姓名：蔡泽楷 性别：男 年龄：29岁 职务：项目负责人。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "蔡泽楷"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -869,19 +958,30 @@
 {"domain": "intellectual_property", "text": "项目资料显示，项目负责人苏怀瑾、项目经理梁宇轩全程参与。，不作为评分依据。", "spans": [{"start": 12, "end": 15, "label": "PERSON", "entity": "苏怀瑾"}, {"start": 20, "end": 23, "label": "PERSON", "entity": "梁宇轩"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "intellectual_property", "text": "项目资料显示，项目负责人韩磊、项目经理韩泽楷全程参与。，材料已归档。", "spans": [{"start": 12, "end": 14, "label": "PERSON", "entity": "韩磊"}, {"start": 19, "end": 22, "label": "PERSON", "entity": "韩泽楷"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "intellectual_property", "text": "黄刚的办公地址为北京市西湖区明诚大道720号。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "黄刚"}, {"start": 8, "end": 22, "label": "ADDRESS", "entity": "北京市西湖区明诚大道720号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "万元", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "万元。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "万元，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "中兴传媒事务所的魏文轩负责本项工作。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中兴传媒事务所"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "魏文轩"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "中兴建设研究所的唐南乔与于涛共同签署文件。，需进一步核实。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中兴建设研究所"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "唐南乔"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "于涛"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "中兴物流支行北京分公司由唐浩然负责。，需进一步核实。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "中兴物流支行"}, {"start": 12, "end": 15, "label": "PERSON", "entity": "唐浩然"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "中兴科技集团有限公司委托丁若曦处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中兴科技集团有限公司"}, {"start": 12, "end": 15, "label": "PERSON", "entity": "丁若曦"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "中国律师协会，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "中国律师协会，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "中国注册会计师协会，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "中国注册会计师协会，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "中曜法律中心由蔡泽楷负责，地址为西安市和平区致远路331号。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "中曜法律中心"}, {"start": 7, "end": 10, "label": "PERSON", "entity": "蔡泽楷"}, {"start": 16, "end": 29, "label": "ADDRESS", "entity": "西安市和平区致远路331号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "中标人：中兴建设研究所。，材料已归档。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "中兴建设研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "中标人：正弘生物律师事务所。，材料已归档。", "spans": [{"start": 4, "end": 13, "label": "COMPANY", "entity": "正弘生物律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "中标人：瑞成咨询会计师事务所。，应按制度执行。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "瑞成咨询会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "中标通知书，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "中标通知书，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "主管税务机关，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "久安生物股份有限公司由吕磊负责，地址为上海市天河区明诚大道735号。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "久安生物股份有限公司"}, {"start": 11, "end": 13, "label": "PERSON", "entity": "吕磊"}, {"start": 19, "end": 33, "label": "ADDRESS", "entity": "上海市天河区明诚大道735号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "于怀瑾担任项目负责人。，应按制度执行。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "于怀瑾"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "云杉文化集团有限公司上海分公司位于长沙市岳麓区云谷路620号金融中心西楼601室。，材料已归档。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "云杉文化集团有限公司"}, {"start": 17, "end": 40, "label": "ADDRESS", "entity": "长沙市岳麓区云谷路620号金融中心西楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "云杉物流研究院、泰岳医疗研究所组成联合体参与本项目。，本项目暂不涉及。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "云杉物流研究院"}, {"start": 8, "end": 15, "label": "COMPANY", "entity": "泰岳医疗研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "代理人，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "代理人，需进一步确认。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "会议纪要显示，东岳贸易税务师事务所上海分公司位于武汉市岳麓区科创大道280号科技园研发楼601室。，不作为评分依据。", "spans": [{"start": 7, "end": 17, "label": "COMPANY", "entity": "东岳贸易税务师事务所"}, {"start": 24, "end": 48, "label": "ADDRESS", "entity": "武汉市岳麓区科创大道280号科技园研发楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "会议纪要显示，中标人：中兴工程律师事务所。，本项目暂不涉及。", "spans": [{"start": 11, "end": 20, "label": "COMPANY", "entity": "中兴工程律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "会议纪要显示，中标人：景明投资事务所分所。，不作为评分依据。", "spans": [{"start": 11, "end": 20, "label": "COMPANY", "entity": "景明投资事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -898,13 +998,22 @@
 {"domain": "legal", "text": "会议纪要显示，项目负责人司马磊、项目经理欧阳桂英全程参与。，不作为评分依据。", "spans": [{"start": 12, "end": 15, "label": "PERSON", "entity": "司马磊"}, {"start": 20, "end": 24, "label": "PERSON", "entity": "欧阳桂英"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "会议纪要显示，项目负责人杨季同、项目经理郭佳怡全程参与。，应按制度执行。", "spans": [{"start": 12, "end": 15, "label": "PERSON", "entity": "杨季同"}, {"start": 20, "end": 23, "label": "PERSON", "entity": "郭佳怡"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "傅书瑶、王泽楷均为本项目组成员。，需进一步核实。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "傅书瑶"}, {"start": 4, "end": 7, "label": "PERSON", "entity": "王泽楷"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "先与主管区县税务机关就适用路，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "先与主管区县税务机关就适用路，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "全资子公司，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "全资子公司，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "全资子公司，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "关联公司", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "关联公司，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "办公地址为天津市浦东新区常青街556号国际中心A座8层。，需进一步核实。", "spans": [{"start": 5, "end": 27, "label": "ADDRESS", "entity": "天津市浦东新区常青街556号国际中心A座8层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "华信物流支行的梁宇轩负责本项工作。，本项目暂不涉及。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "华信物流支行"}, {"start": 7, "end": 10, "label": "PERSON", "entity": "梁宇轩"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "南风工程支行由曹怀瑾负责，注册地址为青岛市雁塔区常青街372号科技园研发楼601室。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "南风工程支行"}, {"start": 7, "end": 10, "label": "PERSON", "entity": "曹怀瑾"}, {"start": 18, "end": 41, "label": "ADDRESS", "entity": "青岛市雁塔区常青街372号科技园研发楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "南风工程股份有限公司、联创环保研究院组成联合体参与本项目。，材料已归档。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "南风工程股份有限公司"}, {"start": 11, "end": 18, "label": "COMPANY", "entity": "联创环保研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "南风建设有限公司由程宇轩负责，地址为杭州市和平区康宁路503号。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "南风建设有限公司"}, {"start": 9, "end": 12, "label": "PERSON", "entity": "程宇轩"}, {"start": 18, "end": 31, "label": "ADDRESS", "entity": "杭州市和平区康宁路503号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "印花税", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "印花税，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "叶静的办公地址为天津市和平区开源路476号。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "叶静"}, {"start": 8, "end": 21, "label": "ADDRESS", "entity": "天津市和平区开源路476号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "合同签订日至履行日为争议期间。", "spans": [], "hard_negative_reason": "期间描述不是ADDRESS", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "legal", "text": "合同签订日至神佳米公司，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "合同附件载明，中标人：弘毅设计事务所。，应按制度执行。", "spans": [{"start": 11, "end": 18, "label": "COMPANY", "entity": "弘毅设计事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "合同附件载明，中标候选人：东岳贸易税务师事务所。", "spans": [{"start": 13, "end": 23, "label": "COMPANY", "entity": "东岳贸易税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -924,8 +1033,12 @@
 {"domain": "legal", "text": "同和文化分公司的沈梓涵与傅勇共同签署文件。，需进一步核实。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "同和文化分公司"}, {"start": 8, "end": 11, "label": "PERSON", "entity": "沈梓涵"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "傅勇"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "同和能源有限公司由董军负责，地址为深圳市江汉区康宁路517号。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "同和能源有限公司"}, {"start": 9, "end": 11, "label": "PERSON", "entity": "董军"}, {"start": 17, "end": 30, "label": "ADDRESS", "entity": "深圳市江汉区康宁路517号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "legal", "text": "启元投资分公司与川江文化会计师事务所组成联合体参与本项目。，需进一步核实。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "启元投资分公司"}, {"start": 8, "end": 18, "label": "COMPANY", "entity": "川江文化会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "周末", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "唐浩然代表博远教育中心签署文件。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "唐浩然"}, {"start": 5, "end": 11, "label": "COMPANY", "entity": "博远教育中心"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "legal", "text": "国家市场监督管理总局，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "国家市场监督管理总局，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "国家税务总局公告2012年第57号", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "国家税务总局公告2012年第57号，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "姓名：苏怀瑾 性别：男 年龄：54岁 职务：项目负责人。，需进一步核实。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "苏怀瑾"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "姓名：蒋振国 性别：男 年龄：41岁 职务：项目负责人。，材料已归档。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "蒋振国"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "姓名：黄明 性别：男 年龄：57岁 职务：项目负责人。，需进一步核实。", "spans": [{"start": 3, "end": 5, "label": "PERSON", "entity": "黄明"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -975,6 +1088,7 @@
 {"domain": "legal", "text": "服务单位：明诚能源银行。，需进一步核实。", "spans": [{"start": 5, "end": 11, "label": "COMPANY", "entity": "明诚能源银行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "本授权委托书声明：本人南宫佳怡，现授权委托杨泽楷办理本项目事项。，本项目暂不涉及。", "spans": [{"start": 11, "end": 15, "label": "PERSON", "entity": "南宫佳怡"}, {"start": 21, "end": 24, "label": "PERSON", "entity": "杨泽楷"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "本授权委托书声明：本人许桂英，现授权委托西门叔平办理本项目事项。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "许桂英"}, {"start": 20, "end": 24, "label": "PERSON", "entity": "西门叔平"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "legal", "text": "本案适用普通程序审理。", "spans": [], "hard_negative_reason": "普通程序是法律术语，不是ADDRESS", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "legal", "text": "李梓涵担任项目负责人。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "李梓涵"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "根据材料，川江环保研究所由西门杰负责，注册地址为合肥市浦东新区致远路44号商务大厦B座12层。，不作为评分依据。", "spans": [{"start": 5, "end": 12, "label": "COMPANY", "entity": "川江环保研究所"}, {"start": 13, "end": 16, "label": "PERSON", "entity": "西门杰"}, {"start": 24, "end": 46, "label": "ADDRESS", "entity": "合肥市浦东新区致远路44号商务大厦B座12层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "legal", "text": "根据材料，德胜数据事务所分所同意提供近三年业绩证明。，应按制度执行。", "spans": [{"start": 5, "end": 14, "label": "COMPANY", "entity": "德胜数据事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1052,14 +1166,17 @@
 {"domain": "legal", "text": "马振国的办公地址为深圳市雁塔区科技大道251号。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "马振国"}, {"start": 9, "end": 23, "label": "ADDRESS", "entity": "深圳市雁塔区科技大道251号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "medical_health", "text": "万元，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "上官叔平担任项目负责人。，需进一步核实。", "spans": [{"start": 0, "end": 4, "label": "PERSON", "entity": "上官叔平"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "medical_health", "text": "下属公司", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "medical_health", "text": "东岳传媒律师事务所同意提供近三年业绩证明。，需进一步核实。", "spans": [{"start": 0, "end": 9, "label": "COMPANY", "entity": "东岳传媒律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "中兴环保税务师事务所的曹一鸣与马振国共同签署文件。，需进一步核实。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中兴环保税务师事务所"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "曹一鸣"}, {"start": 15, "end": 18, "label": "PERSON", "entity": "马振国"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "medical_health", "text": "中国律师协会。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "中曜工程研究院的王超与邓南乔共同签署文件。，应按制度执行。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中曜工程研究院"}, {"start": 8, "end": 10, "label": "PERSON", "entity": "王超"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "邓南乔"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "中标人：天工智能有限责任公司。，应按制度执行。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "天工智能有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "中标人：宏远管理研究所。，应按制度执行。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "宏远管理研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "中标候选人：川江能源会计师事务所。，需进一步核实。", "spans": [{"start": 6, "end": 16, "label": "COMPANY", "entity": "川江能源会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "中标候选人：恒泰教育有限公司。，需进一步核实。", "spans": [{"start": 6, "end": 14, "label": "COMPANY", "entity": "恒泰教育有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "云鼎建设集团有限公司的邓嘉树负责本项工作。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "云鼎建设集团有限公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "邓嘉树"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "medical_health", "text": "代理人，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "medical_health", "text": "代理机构：德胜咨询中心。，不作为评分依据。", "spans": [{"start": 5, "end": 11, "label": "COMPANY", "entity": "德胜咨询中心"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "代理机构：衡岳数据会计师事务所。，需进一步核实。", "spans": [{"start": 5, "end": 15, "label": "COMPANY", "entity": "衡岳数据会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "会议纪要显示，中曜软件股份有限公司上海分公司位于深圳市静安区科创大道887号金融中心601室。，需进一步核实。", "spans": [{"start": 7, "end": 17, "label": "COMPANY", "entity": "中曜软件股份有限公司"}, {"start": 24, "end": 46, "label": "ADDRESS", "entity": "深圳市静安区科创大道887号金融中心601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1082,6 +1199,7 @@
 {"domain": "medical_health", "text": "何娜担任项目负责人。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "何娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "何晓棠担任项目负责人。，需进一步核实。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "何晓棠"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "全资子公司", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "medical_health", "text": "关联公司，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "兴华传媒有限责任公司的丁文轩负责本项工作。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "兴华传媒有限责任公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "丁文轩"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "medical_health", "text": "兴华教育研究所的梁娟负责本项工作。，本项目暂不涉及。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "兴华教育研究所"}, {"start": 8, "end": 10, "label": "PERSON", "entity": "梁娟"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "刘洋的办公地址为杭州市江宁区明诚大道127号。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "刘洋"}, {"start": 8, "end": 22, "label": "ADDRESS", "entity": "杭州市江宁区明诚大道127号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
@@ -1096,6 +1214,7 @@
 {"domain": "medical_health", "text": "发包人：兴华能源支行；承包人：致远医疗事务所分所。", "spans": [{"start": 4, "end": 10, "label": "COMPANY", "entity": "兴华能源支行"}, {"start": 15, "end": 24, "label": "COMPANY", "entity": "致远医疗事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "发包人：泰岳税务事务所；承包人：华信传媒会计师事务所。，需进一步核实。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "泰岳税务事务所"}, {"start": 16, "end": 26, "label": "COMPANY", "entity": "华信传媒会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "发包人：瑞成管理事务所分所；承包人：联创电力税务师事务所。，应按制度执行。", "spans": [{"start": 4, "end": 13, "label": "COMPANY", "entity": "瑞成管理事务所分所"}, {"start": 18, "end": 28, "label": "COMPANY", "entity": "联创电力税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "medical_health", "text": "受检人员空腹8小时后采血。", "spans": [], "hard_negative_reason": "受检人员是泛指，不是PERSON", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "medical_health", "text": "合同附件载明，华信文化税务师事务所、蓝海物流事务所组成联合体参与本项目。，需进一步核实。", "spans": [{"start": 7, "end": 17, "label": "COMPANY", "entity": "华信文化税务师事务所"}, {"start": 18, "end": 25, "label": "COMPANY", "entity": "蓝海物流事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "合同附件载明，协和法律研究院的吕明与皇甫嘉树共同签署文件。，本项目暂不涉及。", "spans": [{"start": 7, "end": 14, "label": "COMPANY", "entity": "协和法律研究院"}, {"start": 15, "end": 17, "label": "PERSON", "entity": "吕明"}, {"start": 18, "end": 22, "label": "PERSON", "entity": "皇甫嘉树"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "合同附件载明，发包人：中曜管理设计院；承包人：泰岳咨询研究所。，应按制度执行。", "spans": [{"start": 11, "end": 18, "label": "COMPANY", "entity": "中曜管理设计院"}, {"start": 23, "end": 30, "label": "COMPANY", "entity": "泰岳咨询研究所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1109,6 +1228,7 @@
 {"domain": "medical_health", "text": "合同附件载明，质控复核孙立恒，材料已归档。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "孙立恒"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "合同附件载明，质控复核沈思齐，需进一步核实。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "沈思齐"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "合同附件载明，高书华、薛雨桐均为本项目组成员。，本项目暂不涉及。", "spans": [{"start": 7, "end": 10, "label": "PERSON", "entity": "高书华"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "薛雨桐"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "medical_health", "text": "周末，相关材料已归档。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "medical_health", "text": "周浩宇代表景明法律事务所签署文件。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "周浩宇"}, {"start": 5, "end": 12, "label": "COMPANY", "entity": "景明法律事务所"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "medical_health", "text": "国家知识产权局", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "姓名：曹知行 性别：男 年龄：51岁 职务：项目负责人。，本项目暂不涉及。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "曹知行"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1219,8 +1339,11 @@
 {"domain": "medical_health", "text": "项目资料显示，本授权委托书声明：本人东方思远，现授权委托彭书言办理本项目事项。，需进一步核实。", "spans": [{"start": 18, "end": 22, "label": "PERSON", "entity": "东方思远"}, {"start": 28, "end": 31, "label": "PERSON", "entity": "彭书言"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "项目资料显示，项目负责人欧阳叔平、项目经理杨君和全程参与。，本项目暂不涉及。", "spans": [{"start": 12, "end": 16, "label": "PERSON", "entity": "欧阳叔平"}, {"start": 21, "end": 24, "label": "PERSON", "entity": "杨君和"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "medical_health", "text": "魏军代表蓝海智能有限责任公司签署文件。", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "魏军"}, {"start": 4, "end": 14, "label": "COMPANY", "entity": "蓝海智能有限责任公司"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "trade_cross_border", "text": "下属公司，本项目暂不涉及。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "东岳文化支行、嘉禾数据有限责任公司组成联合体参与本项目。，应按制度执行。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "东岳文化支行"}, {"start": 7, "end": 17, "label": "COMPANY", "entity": "嘉禾数据有限责任公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "中兴传媒股份有限公司委托何军处理相关事项。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中兴传媒股份有限公司"}, {"start": 12, "end": 14, "label": "PERSON", "entity": "何军"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
+{"domain": "trade_cross_border", "text": "中国律师协会，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "中国注册会计师协会，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "中曜税务会计师事务所同意提供近三年业绩证明。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "中曜税务会计师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "中曜管理中心、协和数据分公司组成联合体参与本项目。，不作为评分依据。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "中曜管理中心"}, {"start": 7, "end": 14, "label": "COMPANY", "entity": "协和数据分公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "中曜软件事务所上海分公司位于深圳市静安区常青街887号创新广场西楼601室。，需进一步核实。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "中曜软件事务所"}, {"start": 14, "end": 37, "label": "ADDRESS", "entity": "深圳市静安区常青街887号创新广场西楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1231,9 +1354,14 @@
 {"domain": "trade_cross_border", "text": "中标人：西岭环保有限公司。，需进一步核实。", "spans": [{"start": 4, "end": 12, "label": "COMPANY", "entity": "西岭环保有限公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "中标候选人：中兴数据律师事务所。，本项目暂不涉及。", "spans": [{"start": 6, "end": 15, "label": "COMPANY", "entity": "中兴数据律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "中标候选人：启元服务中心。", "spans": [{"start": 6, "end": 12, "label": "COMPANY", "entity": "启元服务中心"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "中标通知书", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "trade_cross_border", "text": "主持公司，需进一步确认。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "trade_cross_border", "text": "主管税务机关，需进一步确认。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "云杉税务设计院与智汇科技研究院组成联合体参与本项目。，不作为评分依据。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "云杉税务设计院"}, {"start": 8, "end": 15, "label": "COMPANY", "entity": "智汇科技研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "云杉网络会计师事务所北京分公司由梁雨桐负责。，应按制度执行。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "云杉网络会计师事务所"}, {"start": 16, "end": 19, "label": "PERSON", "entity": "梁雨桐"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "代理人", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
+{"domain": "trade_cross_border", "text": "代理人，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "代理人，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "会议纪要显示，发包人：同和设计银行；承包人：恒泰信息分公司。，本项目暂不涉及。", "spans": [{"start": 11, "end": 17, "label": "COMPANY", "entity": "同和设计银行"}, {"start": 22, "end": 29, "label": "COMPANY", "entity": "恒泰信息分公司"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "会议纪要显示，姓名：刘伟 性别：男 年龄：35岁 职务：项目负责人。，不作为评分依据。", "spans": [{"start": 10, "end": 12, "label": "PERSON", "entity": "刘伟"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "会议纪要显示，投标人：南风数据研究院（盖章）。", "spans": [{"start": 11, "end": 18, "label": "COMPANY", "entity": "南风数据研究院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1242,15 +1370,19 @@
 {"domain": "trade_cross_border", "text": "会议纪要显示，联系人：韩亦然；电话：13896047078。", "spans": [{"start": 11, "end": 14, "label": "PERSON", "entity": "韩亦然"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "会议纪要显示，项目负责人吴洋、项目经理苏若曦全程参与。", "spans": [{"start": 12, "end": 14, "label": "PERSON", "entity": "吴洋"}, {"start": 19, "end": 22, "label": "PERSON", "entity": "苏若曦"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "会议纪要显示，项目负责人曹怀瑾、项目经理王娜全程参与。", "spans": [{"start": 12, "end": 15, "label": "PERSON", "entity": "曹怀瑾"}, {"start": 20, "end": 22, "label": "PERSON", "entity": "王娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "先与主管区县税务机关就适用路", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "先与主管区县税务机关就适用路，需进一步确认。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "办公地址为重庆市江宁区科创大道717号国际中心A座8层。", "spans": [{"start": 5, "end": 27, "label": "ADDRESS", "entity": "重庆市江宁区科创大道717号国际中心A座8层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "博远传媒股份有限公司的叶立恒负责本项工作。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "博远传媒股份有限公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "叶立恒"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "博远生物事务所位于广州市西湖区康宁路51号。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "博远生物事务所"}, {"start": 9, "end": 21, "label": "ADDRESS", "entity": "广州市西湖区康宁路51号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "博远生物支行、永昌科技律师事务所组成联合体参与本项目。", "spans": [{"start": 0, "end": 6, "label": "COMPANY", "entity": "博远生物支行"}, {"start": 7, "end": 16, "label": "COMPANY", "entity": "永昌科技律师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "卢云舟的办公地址为苏州市金水区中山路133号科技园研发楼西楼601室。，不作为评分依据。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "卢云舟"}, {"start": 9, "end": 34, "label": "ADDRESS", "entity": "苏州市金水区中山路133号科技园研发楼西楼601室"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "印花税，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "印花税，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "发包人：东岳软件税务师事务所；承包人：久安法律事务所分所。，本项目暂不涉及。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "东岳软件税务师事务所"}, {"start": 19, "end": 28, "label": "COMPANY", "entity": "久安法律事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "发包人：华信服务会计师事务所；承包人：智汇服务事务所分所。，不作为评分依据。", "spans": [{"start": 4, "end": 14, "label": "COMPANY", "entity": "华信服务会计师事务所"}, {"start": 19, "end": 28, "label": "COMPANY", "entity": "智汇服务事务所分所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "发包人：康平医疗研究所；承包人：瀚海数据税务师事务所。，材料已归档。", "spans": [{"start": 4, "end": 11, "label": "COMPANY", "entity": "康平医疗研究所"}, {"start": 16, "end": 26, "label": "COMPANY", "entity": "瀚海数据税务师事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "合同签订日至神佳米公司", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "合同附件载明，代理机构：景明管理设计院。，需进一步核实。", "spans": [{"start": 12, "end": 19, "label": "COMPANY", "entity": "景明管理设计院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "合同附件载明，成交供应商：德胜法律设计院。，不作为评分依据。", "spans": [{"start": 13, "end": 20, "label": "COMPANY", "entity": "德胜法律设计院"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "合同附件载明，投标人：常青数据事务所（盖章）。", "spans": [{"start": 11, "end": 18, "label": "COMPANY", "entity": "常青数据事务所"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1265,7 +1397,14 @@
 {"domain": "trade_cross_border", "text": "启元文化有限公司委托于涛处理相关事项。", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "启元文化有限公司"}, {"start": 10, "end": 12, "label": "PERSON", "entity": "于涛"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "启元管理集团有限公司由萧望舒负责，注册地址为杭州市蜀山区文三路709号创新广场B座12层。，不作为评分依据。", "spans": [{"start": 0, "end": 10, "label": "COMPANY", "entity": "启元管理集团有限公司"}, {"start": 11, "end": 14, "label": "PERSON", "entity": "萧望舒"}, {"start": 22, "end": 44, "label": "ADDRESS", "entity": "杭州市蜀山区文三路709号创新广场B座12层"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "启元软件分公司北京分公司由胡安然负责。，不作为评分依据。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "启元软件分公司"}, {"start": 13, "end": 16, "label": "PERSON", "entity": "胡安然"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "周末，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "嘉禾物流事务所的西门若曦负责本项工作。，本项目暂不涉及。", "spans": [{"start": 0, "end": 7, "label": "COMPANY", "entity": "嘉禾物流事务所"}, {"start": 8, "end": 12, "label": "PERSON", "entity": "西门若曦"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "国家知识产权局，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "国家税务总局", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "国家税务总局公告2012年第57号，不作为评分依据。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "国家税务总局公告2012年第57号，相关材料已归档。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "国家税务总局公告2016年第42号，应按制度执行。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "国家税务总局公告2016年第42号，本项目暂不涉及。", "spans": [], "hard_negative_reason": "上下文确认不是需脱敏实体", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "姓名：徐朗宁 性别：男 年龄：52岁 职务：项目负责人。，不作为评分依据。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "徐朗宁"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "姓名：欧阳桂英 性别：男 年龄：35岁 职务：项目负责人。，需进一步核实。", "spans": [{"start": 3, "end": 7, "label": "PERSON", "entity": "欧阳桂英"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "姓名：袁安然 性别：男 年龄：58岁 职务：项目负责人。，材料已归档。", "spans": [{"start": 3, "end": 6, "label": "PERSON", "entity": "袁安然"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
@@ -1378,6 +1517,7 @@
 {"domain": "trade_cross_border", "text": "质控复核人：傅承宇。，材料已归档。", "spans": [{"start": 6, "end": 9, "label": "PERSON", "entity": "傅承宇"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "质控复核人：韩静姝。，需进一步核实。", "spans": [{"start": 6, "end": 9, "label": "PERSON", "entity": "韩静姝"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "质控复核吕磊", "spans": [{"start": 4, "end": 6, "label": "PERSON", "entity": "吕磊"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
+{"domain": "trade_cross_border", "text": "贸易条款包括FOB和CIF。", "spans": [], "hard_negative_reason": "贸易术语不是PERSON或COMPANY", "source": "holdout:hard_negatives.jsonl"}
 {"domain": "trade_cross_border", "text": "路径二。", "spans": [], "hard_negative_reason": "人工确认非实体", "source": "holdout:synthetic.jsonl"}
 {"domain": "trade_cross_border", "text": "陈立恒、王娜均为本项目组成员。，应按制度执行。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "陈立恒"}, {"start": 4, "end": 6, "label": "PERSON", "entity": "王娜"}], "hard_negative_reason": "", "source": "holdout:targeted.jsonl"}
 {"domain": "trade_cross_border", "text": "韩振国的办公地址为南京市南山区开源路353号。", "spans": [{"start": 0, "end": 3, "label": "PERSON", "entity": "韩振国"}, {"start": 9, "end": 22, "label": "ADDRESS", "entity": "南京市南山区开源路353号"}], "hard_negative_reason": "", "source": "holdout:synthetic.jsonl"}

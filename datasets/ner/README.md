@@ -2,6 +2,14 @@
 
 本目录用于沉淀与 `redactor.CATEGORIES` 一致的 30 类敏感信息训练与评估样本。结构化字段同时保留规则识别，模型训练与规则互为补充。
 
+## 隔离纪律（重要）
+
+- `holdout.jsonl` 是一次性留出评估集，**禁止**用于训练、调参或人工选模；需要更新时重跑 `tools/build_holdout.py` 并提交版本。
+- `regression_cases.jsonl`、`recall_gate.jsonl`、`known_gaps.jsonl` 只做评测/台账，同样禁止回流训练。
+- 训练必须走 `tools/train_ner_from_feedback.py`（内置结构自检与留出集排除），**禁止绕过脚本直接拼数据集**，否则隔离失效。
+- `targeted.jsonl`、`synthetic.jsonl` 中仍有与留出集共享实体的样本，属设计内，由训练脚本运行时剔除。
+- 历史数据集 `release_gate.jsonl`（旧样本内评测集）与 `v4-training.jsonl` 已移到 `datasets/_legacy/`，不要重新引入。
+
 ## 目录约定
 
 ```text

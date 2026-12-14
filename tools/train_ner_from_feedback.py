@@ -302,7 +302,7 @@ def main() -> None:
     random.seed(args.seed)
     source_paths = [
         ROOT / "datasets" / "ner" / name
-        for name in ("seed_core.jsonl", "synthetic.jsonl", "targeted.jsonl")
+        for name in ("seed_core.jsonl", "synthetic.jsonl", "targeted.jsonl", "hard_negatives.jsonl")
     ]
     problems = validate_sources(source_paths)
     if problems:
