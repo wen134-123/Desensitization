@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from email.utils import formatdate
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Iterator, Literal
+from typing import Any, Callable, Iterator, Literal
 from urllib.parse import quote
 
 import httpx
@@ -1325,7 +1325,7 @@ ADMIN_TABLES = {
     "feedback_records": "识别反馈记录",
     "training_samples": "训练样本",
     "feedback_submission_privacy": "识别反馈隐私",
-    "training_jobs": "训练任务",
+    "training_jobs": "模型训练",
     "release_jobs": "发版任务",
     "user_feedback": "用户反馈",
     "site_plans": "价格配置",
@@ -1544,6 +1544,14 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .drop-zone strong { display: block; font-size: 14px; margin-bottom: 4px; color: #1f4f8f; }
     .drop-zone.dragging { background: #e8f1ff; border-color: #1664ff; }
     .drop-zone .link-btn { min-width: 0; }
+    .import-progress { flex: none; margin: 0 0 10px; padding: 12px 14px; border: 1px solid #bcd3ff; border-radius: 12px; background: #f7faff; }
+    .import-progress[hidden] { display: none !important; }
+    .import-progress-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; font-weight: 700; color: #1f4f8f; margin-bottom: 8px; }
+    .import-progress-head span { flex: none; font-variant-numeric: tabular-nums; color: #1664ff; }
+    .import-progress-track { height: 8px; border-radius: 999px; background: #dce8f8; overflow: hidden; }
+    .import-progress-track i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #1664ff, #4f9bff); transition: width .3s ease; }
+    .import-progress-text { margin-top: 8px; font-size: 12px; color: #4b6d8f; overflow-wrap: anywhere; }
+    .import-progress-text.error { color: #b91c1c; }
     input, button { font: inherit; }
     input { min-width: 260px; padding: 7px 12px; border: 1px solid #dbe5f2; border-radius: 8px; background: #fff; }
     button { padding: 7px 12px; border: 0; border-radius: 8px; background: #1664ff; color: #fff; cursor: pointer; font-weight: 700; font-size: 13px; }
@@ -1807,7 +1815,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const wrap = document.getElementById("flywheelSteps");
       const hint = document.getElementById("flywheelHint");
       if (!wrap) return;
-      if (activeGroup !== "model") {
+      // 五个训练步骤只在「模型训练」tab 内展示，其它 tab 不显示
+      if (activeTable !== "training_jobs") {
         wrap.hidden = true;
         if (hint) hint.hidden = true;
         return;
@@ -1934,6 +1943,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <strong>拖拽导入训练样本</strong>
             <span>把 .jsonl 文件拖到这里（可一次拖入多个），或 <button type="button" class="link-btn" onclick="document.getElementById('sampleFile').click()">点击选择文件</button>（单次 ≤ 30MB）</span>
           </div>
+          <div id="importProgress" class="import-progress" hidden>
+            <div class="import-progress-head"><b id="importProgressTitle">正在导入训练样本</b><span id="importProgressPct">0%</span></div>
+            <div class="import-progress-track"><i id="importProgressBar"></i></div>
+            <div id="importProgressText" class="import-progress-text">准备上传…</div>
+          </div>
           <div id="result" class="card"></div>
           <div id="pager" class="pager"></div>
         </main>`;
@@ -1965,6 +1979,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (mergeJobsBtn) mergeJobsBtn.hidden = activeTable !== "training_jobs";
       const cancelAllBtn = document.getElementById("cancelAllJobsBtn");
       if (cancelAllBtn) cancelAllBtn.hidden = activeTable !== "training_jobs";
+      // 训练步骤条只在「模型训练」tab 展示，切走时立即隐藏
+      const flywheelSteps = document.getElementById("flywheelSteps");
+      if (flywheelSteps && activeTable !== "training_jobs") flywheelSteps.hidden = true;
+      const flywheelHint = document.getElementById("flywheelHint");
+      if (flywheelHint && activeTable !== "training_jobs") flywheelHint.hidden = true;
       const search = document.getElementById("search");
       if (search) search.placeholder = "搜索本表全部字段，支持中文状态（如 已支付）";
       const managed = MANAGED_TABLES.includes(activeTable);
@@ -2189,6 +2208,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       selectedMergeJobs.clear();
       document.getElementById("search").value = "";
       setActiveTab();
+      syncFlywheelPoll();
       refresh();
     }
 
@@ -2750,27 +2770,127 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (files.length) await uploadSamplesFiles(files);
     }
 
+    const importUi = {
+      show(title) {
+        const panel = document.getElementById("importProgress");
+        if (!panel) return;
+        panel.hidden = false;
+        const titleEl = document.getElementById("importProgressTitle");
+        if (titleEl) titleEl.textContent = title;
+        this.percent(0);
+        this.text("准备上传…", false);
+      },
+      percent(value) {
+        const pct = Math.max(0, Math.min(100, Math.round(value)));
+        const pctEl = document.getElementById("importProgressPct");
+        const bar = document.getElementById("importProgressBar");
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (bar) bar.style.width = `${pct}%`;
+      },
+      text(message, isError) {
+        const el = document.getElementById("importProgressText");
+        if (!el) return;
+        el.textContent = message;
+        el.classList.toggle("error", Boolean(isError));
+      },
+      hide() {
+        const panel = document.getElementById("importProgress");
+        if (panel) panel.hidden = true;
+      }
+    };
+
+    const IMPORT_STAGE_LABELS = { parsing: "解析样本", validating: "校验样本", writing: "写入样本", done: "导入完成", error: "导入失败" };
+
+    function newImportId() {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+      return `imp-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+    }
+
+    function describeImportProgress(progress) {
+      const stage = progress.stage || "parsing";
+      const parsed = Number(progress.parsed || 0);
+      const done = Number(progress.done || 0);
+      const total = Number(progress.total || 0);
+      if (stage === "parsing") return `上传完成，正在解析（已识别 ${parsed} 条有效样本）`;
+      if (stage === "validating") return `正在校验 ${parsed} 条样本（负例占比、标签冲突、实体边界）`;
+      if (stage === "writing") return `正在写入 ${done}/${total} 条 · 新增 ${progress.inserted || 0} · 恢复 ${progress.restored || 0} · 重复 ${progress.skipped || 0}`;
+      if (stage === "done") return `完成：解析 ${parsed} 条，新增 ${progress.inserted || 0} 条，恢复 ${progress.restored || 0} 条，重复跳过 ${progress.skipped || 0} 条`;
+      if (stage === "error") return progress.message || "导入失败";
+      return IMPORT_STAGE_LABELS[stage] || "处理中";
+    }
+
+    function trackImportProgress(importId, onUpdate) {
+      let stopped = false;
+      const token = sessionStorage.getItem("bidredact_admin_token") || "";
+      const tick = async () => {
+        if (stopped) return;
+        try {
+          const response = await fetch(`/api/v1/admin/training/samples/import/progress?import_id=${encodeURIComponent(importId)}`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (response.ok) onUpdate(await response.json());
+        } catch (err) {
+          /* 轮询失败不影响导入本身，下一次继续 */
+        }
+        if (!stopped) window.setTimeout(tick, 500);
+      };
+      tick();
+      return () => { stopped = true; };
+    }
+
+    function postSampleFile(file, importId, onUpload) {
+      return new Promise((resolve, reject) => {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("import_id", importId);
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/v1/admin/training/samples/import");
+        xhr.setRequestHeader("Authorization", `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`);
+        xhr.upload.onprogress = event => {
+          if (event.lengthComputable && event.total) onUpload(event.loaded / event.total);
+        };
+        xhr.onload = () => {
+          let payload = {};
+          try { payload = JSON.parse(xhr.responseText || "{}"); } catch (err) { payload = {}; }
+          resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, payload });
+        };
+        xhr.onerror = () => reject(new Error("网络异常，导入中断"));
+        xhr.send(form);
+      });
+    }
+
     async function uploadSamplesFiles(files) {
       const list = Array.from(files || []).filter(Boolean);
       if (!list.length) return;
       const totals = { files: 0, parsed: 0, inserted: 0, restored: 0, skipped: 0, errors: [], stats: null };
+      let index = 0;
       for (const file of list) {
+        index += 1;
         if (file.size > 30 * 1024 * 1024) {
           totals.errors.push(`${file.name}：超过 30MB，已跳过`);
           continue;
         }
-        const form = new FormData();
-        form.append("file", file);
+        const importId = newImportId();
+        importUi.show(list.length > 1 ? `正在导入 ${file.name}（${index}/${list.length}）` : `正在导入 ${file.name}`);
+        const stopTrack = trackImportProgress(importId, progress => {
+          const stage = progress.stage || "parsing";
+          const serverPercent = Number(progress.percent || 0);
+          importUi.percent(25 + serverPercent * 0.75);
+          importUi.text(describeImportProgress(progress), stage === "error");
+        });
         try {
-          const response = await fetch("/api/v1/admin/training/samples/import", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` },
-            body: form
+          const result = await postSampleFile(file, importId, ratio => {
+            importUi.percent(ratio * 25);
+            importUi.text(`正在上传 ${Math.round(ratio * 100)}%（${(file.size / 1024 / 1024).toFixed(1)}MB）`, false);
           });
-          if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            totals.errors.push(`${file.name}：${payload.error || payload.detail || "导入失败"}`);
+          stopTrack();
+          if (result.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+          const payload = result.payload;
+          if (!result.ok) {
+            const reason = payload.detail || payload.error || "导入失败";
+            totals.errors.push(`${file.name}：${reason}`);
+            importUi.percent(100);
+            importUi.text(`${file.name} 导入失败：${reason}`, true);
             continue;
           }
           totals.files += 1;
@@ -2783,8 +2903,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
             for (const k of Object.keys(totals.stats)) totals.stats[k] += payload.stats[k] || 0;
           }
           (payload.errors || []).forEach((item) => totals.errors.push(list.length > 1 ? `${file.name}｜${item}` : item));
+          importUi.percent(100);
+          importUi.text(`${file.name} 导入完成：新增 ${payload.inserted || 0} 条，恢复 ${payload.restored || 0} 条`, false);
         } catch (err) {
+          stopTrack();
           totals.errors.push(`${file.name}：${err.message}`);
+          importUi.percent(100);
+          importUi.text(`${file.name} 导入失败：${err.message}`, true);
         }
       }
       let msg = `文件 ${totals.files} 个，解析 ${totals.parsed} 条，成功导入 ${totals.inserted} 条`;
@@ -2806,6 +2931,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         message: msg,
         tone: totals.errors.length ? "warning" : "success"
       });
+      importUi.hide();
       refresh();
     }
 
@@ -4042,17 +4168,26 @@ def make_undo_batch() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f") + f"-{random.randrange(1 << 30):08x}"
 
 
-def parse_imported_training_samples(content: str) -> tuple[list[dict], list[str]]:
+def parse_imported_training_samples(
+    content: str,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> tuple[list[dict], list[str]]:
     """解析后台导入的训练样本 JSONL，返回 (归一化样本, 错误信息)。
 
     支持三种写法（可混合，每行一个 JSON）：
       1) 标记式：{"text":"...⟦实体⟧...","label":"COMPANY","domain":"bidding_finance","decision":"accept"}
       2) 偏移式：{"text":"...","spans":[{"start":0,"end":4,"label":"PERSON"}],"domain":"..."}
       3) 负例：  {"text":"无实体句","spans":[],"hard_negative_reason":"...","domain":"..."}
+
+    on_progress(已消费字符数, 已接受样本数)：用于后台导入进度展示。
     """
     samples: list[dict] = []
     errors: list[str] = []
+    consumed = 0
     for line_no, line in enumerate(content.splitlines(), 1):
+        consumed += len(line) + 1
+        if on_progress is not None and line_no % 200 == 0:
+            on_progress(consumed, len(samples))
         stripped = line.strip()
         if not stripped:
             continue
@@ -4112,6 +4247,8 @@ def parse_imported_training_samples(content: str) -> tuple[list[dict], list[str]
             "hard_negative_reason": reason,
             "note": str(row.get("note") or "").strip() or None,
         })
+    if on_progress is not None:
+        on_progress(consumed, len(samples))
     return samples, errors
 
 
@@ -4574,26 +4711,83 @@ def review_feedback(
     return {"accepted": True, "submission_id": normalized, "review_status": payload.status}
 
 
+# ===== 训练样本导入进度 =====
+# 前端上传时带上 import_id，服务端在解析/校验/写库各阶段更新进度，前端按 id 轮询展示
+IMPORT_PROGRESS: dict[str, dict[str, Any]] = {}
+IMPORT_PROGRESS_TTL_SECONDS = 1800
+
+
+def import_progress_update(import_id: str, **fields: Any) -> None:
+    if not import_id:
+        return
+    entry = IMPORT_PROGRESS.setdefault(import_id, {"import_id": import_id, "created_at": now_iso()})
+    entry.update(fields)
+    entry["updated_at"] = now_iso()
+
+
+def import_progress_prune() -> None:
+    """清理超过 30 分钟的进度记录，避免长期占用内存"""
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=IMPORT_PROGRESS_TTL_SECONDS)
+    for key, entry in list(IMPORT_PROGRESS.items()):
+        raw = entry.get("updated_at") or entry.get("created_at") or ""
+        try:
+            updated = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError:
+            updated = cutoff
+        if updated < cutoff:
+            IMPORT_PROGRESS.pop(key, None)
+
+
+@app.get("/api/v1/admin/training/samples/import/progress")
+def training_sample_import_progress(
+    import_id: str,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """查询某次训练样本导入的实时进度（供后台轮询）"""
+    import_progress_prune()
+    entry = IMPORT_PROGRESS.get(compact(import_id, 80))
+    if entry is None:
+        raise HTTPException(status_code=404, detail="没有找到导入进度记录")
+    return entry
+
+
 @app.post("/api/v1/admin/training/samples/import")
 async def import_training_samples(
     file: UploadFile = File(...),
+    import_id: str = Form(default=""),
     _: None = Depends(require_admin_token),
 ) -> dict[str, Any]:
     """后台手动导入训练样本（JSONL）；导入即视为已确认，直接进入训练池。"""
+    import_id = compact(import_id, 80)
+    total_chars = 0
     raw = await file.read()
     if len(raw) > TRAINING_SAMPLE_IMPORT_MAX:
+        import_progress_update(import_id, stage="error", percent=100, message="文件超过 30MB，已拒绝导入")
         raise HTTPException(status_code=413, detail="文件过大，单次导入不超过 30MB")
+    import_progress_update(import_id, stage="parsing", percent=2, parsed=0)
     try:
         content = raw.decode("utf-8")
     except UnicodeDecodeError:
+        import_progress_update(import_id, stage="error", percent=100, message="文件不是 UTF-8 编码")
         raise HTTPException(status_code=400, detail="文件须为 UTF-8 编码的 JSONL")
-    samples, errors = parse_imported_training_samples(content)
+    total_chars = len(content) or 1
+    samples, errors = parse_imported_training_samples(
+        content,
+        on_progress=lambda consumed, parsed: import_progress_update(
+            import_id, stage="parsing",
+            percent=2 + int(43 * min(consumed, total_chars) / total_chars),
+            parsed=parsed,
+        ),
+    )
     if not samples:
         detail = "；".join(errors[:10]) if errors else "未解析到任何有效样本"
+        import_progress_update(import_id, stage="error", percent=100, message=detail)
         raise HTTPException(status_code=400, detail=detail)
+    import_progress_update(import_id, stage="validating", percent=50, parsed=len(samples))
     # 导入前预校验：数据有问题直接拦截，不写库，避免训练一个多小时后才发现门禁失败
     blocking_errors, stats = validate_training_samples(samples)
     if blocking_errors:
+        import_progress_update(import_id, stage="error", percent=100, message="样本校验未通过，已阻止导入")
         raise HTTPException(
             status_code=400,
             detail="样本校验未通过，已阻止导入（未写入任何数据）：\n" + "\n".join(blocking_errors),
@@ -4602,10 +4796,13 @@ async def import_training_samples(
     inserted = 0
     restored = 0
     skipped = 0
+    total_samples = len(samples)
+    import_progress_update(import_id, stage="writing", percent=55, parsed=total_samples,
+                           done=0, total=total_samples, inserted=0, restored=0, skipped=0)
     connection = connect_db()
     try:
         with connection:
-            for sample in samples:
+            for index, sample in enumerate(samples, 1):
                 key = _training_sample_key(sample["domain"], sample["text"])
                 spans_json = json.dumps(sample["spans"], ensure_ascii=False, separators=(",", ":"))
                 # 若同一样本此前被软删除，重新导入视为恢复
@@ -4619,20 +4816,32 @@ async def import_training_samples(
                 ).rowcount
                 if revived:
                     restored += 1
-                    continue
-                cursor = connection.execute(
-                    """INSERT OR IGNORE INTO training_samples
-                       (sample_key, domain, text, spans, decision, source, hard_negative_reason, note, created_at)
-                       VALUES (?, ?, ?, ?, ?, 'manual_import', ?, ?, ?)""",
-                    (key, sample["domain"], sample["text"], spans_json,
-                     sample["decision"], sample["hard_negative_reason"], sample["note"], timestamp),
-                )
-                if cursor.rowcount > 0:
-                    inserted += 1
                 else:
-                    skipped += 1
+                    cursor = connection.execute(
+                        """INSERT OR IGNORE INTO training_samples
+                           (sample_key, domain, text, spans, decision, source, hard_negative_reason, note, created_at)
+                           VALUES (?, ?, ?, ?, ?, 'manual_import', ?, ?, ?)""",
+                        (key, sample["domain"], sample["text"], spans_json,
+                         sample["decision"], sample["hard_negative_reason"], sample["note"], timestamp),
+                    )
+                    if cursor.rowcount > 0:
+                        inserted += 1
+                    else:
+                        skipped += 1
+                if import_id and (index % 100 == 0 or index == total_samples):
+                    import_progress_update(
+                        import_id, stage="writing",
+                        percent=55 + int(40 * index / total_samples),
+                        done=index, total=total_samples,
+                        inserted=inserted, restored=restored, skipped=skipped,
+                    )
     finally:
         connection.close()
+    import_progress_update(
+        import_id, stage="done", percent=100, parsed=total_samples,
+        done=total_samples, total=total_samples,
+        inserted=inserted, restored=restored, skipped=skipped,
+    )
     return {
         "accepted": True,
         "parsed": len(samples),
