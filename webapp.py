@@ -62,6 +62,11 @@ ALLOWED_MAPS = {".json", ".enc", ".maskmap"}
 app = FastAPI(title="遂新脱敏", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
+# 客户端 → 服务端的外连一律直连，不继承系统代理：
+# 本机代理软件退出后，进程内残留的代理快照会让所有请求被拒绝（Errno 61），
+# 导致检查更新、公告、反馈上报整条链路失效。
+_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
 
 # ---------------------------------------------------------------------
 # 基础工具
@@ -900,7 +905,7 @@ async def upload_ner_feedback(req: NERFeedbackUploadRequest):
 
     try:
         request = urllib.request.Request(upload_url, data=payload_bytes, headers=headers, method="POST")
-        with urllib.request.urlopen(request, timeout=config["timeout_seconds"]) as response:
+        with _DIRECT_OPENER.open(request, timeout=config["timeout_seconds"]) as response:
             body = response.read(4096)
             accepted = bool(response.status < 300)
     except urllib.error.HTTPError as exc:
@@ -955,7 +960,7 @@ async def app_update_check():
     timeout = max(3, min(30, int(raw_config.get("timeout_seconds") or 10)))
     try:
         request = urllib.request.Request(manifest_url, headers={"User-Agent": f"BidRedact/{APP_VERSION}"})
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _DIRECT_OPENER.open(request, timeout=timeout) as response:
             manifest = json.loads(response.read(256 * 1024).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise HTTPException(exc.code, f"更新服务返回错误：{exc.reason}") from exc
@@ -1011,7 +1016,7 @@ async def app_announcements():
     timeout = max(3, min(10, int(config.get("timeout_seconds") or 8)))
     try:
         request = urllib.request.Request(endpoint, headers={"User-Agent": f"BidRedact/{APP_VERSION}"})
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _DIRECT_OPENER.open(request, timeout=timeout) as response:
             payload = json.loads(response.read(256 * 1024).decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
         return {"configured": True, "announcements": [], "error": "unavailable"}
@@ -1139,7 +1144,7 @@ def _resolve_update_package() -> tuple[str, str, str, str, int]:
     timeout = max(3, min(30, int(raw_config.get("timeout_seconds") or 10)))
     try:
         request = urllib.request.Request(manifest_url, headers={"User-Agent": f"BidRedact/{APP_VERSION}"})
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _DIRECT_OPENER.open(request, timeout=timeout) as response:
             manifest = json.loads(response.read(256 * 1024).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise HTTPException(exc.code, f"更新服务返回错误：{exc.reason}") from exc
@@ -1278,7 +1283,7 @@ def _update_download_stream(task_id: str) -> str:
         headers["Range"] = f"bytes={offset}-"
     try:
         request = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with _DIRECT_OPENER.open(request, timeout=30) as response:
             status = int(getattr(response, "status", 0) or 0)
             if offset > 0 and status == 200:
                 # 服务器不支持 Range，清空临时文件从头写

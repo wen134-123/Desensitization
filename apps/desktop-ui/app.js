@@ -340,13 +340,30 @@
     if (status.message) setAlert($("licenseMsg"), status.message, "error");
   }
 
+  var EXPIRY_MUTE_KEY = "bidredact.expiryReminderMuted";
+  var expiryDismissed = false;
+  var expiryKey = "";
+
+  function readExpiryMuted() {
+    try { return window.localStorage.getItem(EXPIRY_MUTE_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  function writeExpiryMuted(value) {
+    try {
+      if (value) window.localStorage.setItem(EXPIRY_MUTE_KEY, value);
+      else window.localStorage.removeItem(EXPIRY_MUTE_KEY);
+    } catch (e) {}
+  }
+
   function applyExpiryReminder(status) {
     var bar = $("licenseExpiryBar");
     var text = $("licenseExpiryText");
     if (!bar || !text) return;
     var days = Number(status.days_left || 0);
     var shouldShow = status.valid && !status.dev && !status.in_grace && days <= 7;
-    if (!shouldShow) { hide(bar); return; }
+    expiryKey = String(status.expires_at || "");
+    // 本次运行已手动关闭，或本订阅周期已选择不再提醒
+    if (!shouldShow || expiryDismissed || (expiryKey && readExpiryMuted() === expiryKey)) { hide(bar); return; }
     var expires = status.expires_at ? String(status.expires_at).slice(0, 10).replace(/-/g, "/") : "";
     if (days <= 0) {
       text.textContent = "授权今天到期，到期后软件将停止使用，请尽快续费。";
@@ -443,6 +460,17 @@
     if (renewBtn) renewBtn.addEventListener("click", function () {
       fetch("/api/app/open-url?url=" + encodeURIComponent("https://sxwork.top/buy"), { headers: { Accept: "application/json" } })
         .catch(function () {});
+    });
+    var muteBtn = $("licenseExpiryMute");
+    if (muteBtn) muteBtn.addEventListener("click", function () {
+      if (expiryKey) writeExpiryMuted(expiryKey);
+      hide($("licenseExpiryBar"));
+      toast("本订阅周期内不再提醒，续费或授权到期后会重新提示");
+    });
+    var expiryCloseBtn = $("licenseExpiryClose");
+    if (expiryCloseBtn) expiryCloseBtn.addEventListener("click", function () {
+      expiryDismissed = true;
+      hide($("licenseExpiryBar"));
     });
     var closeBtn = $("licenseClose");
     if (closeBtn) closeBtn.addEventListener("click", closeLicensePanel);

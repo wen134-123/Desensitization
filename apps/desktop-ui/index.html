@@ -84,7 +84,9 @@
       <div id="licenseExpiryBar" class="license-expiry-bar hidden" role="status" aria-live="polite">
         <span class="license-expiry-tag">到期提醒</span>
         <span id="licenseExpiryText" class="license-expiry-text"></span>
+        <button id="licenseExpiryMute" class="license-expiry-mute" type="button">本期不再提醒</button>
         <button id="licenseExpiryRenew" class="license-expiry-renew" type="button">去续费</button>
+        <button id="licenseExpiryClose" class="license-expiry-close" type="button" aria-label="关闭到期提醒">×</button>
       </div>
 
       <ol class="steps">
@@ -151,7 +153,7 @@
             <div class="strategy-head-controls">
               <label class="strategy-strength" aria-label="遮蔽强度档位">
                 <span>遮蔽强度</span>
-                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>平衡档（默认）</b>：按类别保留少量可对账字符（身份证保前6后4、手机保前3后4、银行卡保前4后4、信用代码保前2），其余打星号。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2、信用代码保前4），适合内部对账/底稿整理。<b>严格合规档</b>：遮蔽规则与平衡档相同，但会把所有设为「不需脱敏」的类别强制改为星号遮盖兜底，适合对外提交/监管报送。注意：严格档不会把手机、身份证变成全星号，仍保留前几位后几位。</span></span>
+                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>平衡档（默认）</b>：按类别保留少量可对账字符（身份证保前6后4、手机保前3后4、银行卡保前4后4、信用代码保前2），其余打星号。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2、信用代码保前4），适合内部对账/底稿整理。<b>严格合规档</b>：其余类别仍按你设置的策略执行，但会把所有设为「不需脱敏」的类别（含日期、开户行/网点、公共地名等低敏类别）强制改为星号遮盖兜底，适合对外提交/监管报送。注意：严格档的星号保留字符数与平衡档一致，不会把手机、身份证变成全星号。</span></span>
                 <select id="maskingStrength">
                   <option value="strict">严格合规档</option>
                   <option value="balanced" selected>平衡档（默认）</option>

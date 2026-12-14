@@ -362,6 +362,9 @@ def _backend_info() -> dict:
 # =====================================================================
 # HTTP
 # =====================================================================
+_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _post_json(url: str, body: dict, timeout: int = 8) -> tuple[int, dict]:
     request = urllib.request.Request(
         url,
@@ -370,7 +373,8 @@ def _post_json(url: str, body: dict, timeout: int = 8) -> tuple[int, dict]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        # 直连授权服务器，不继承系统代理：代理软件退出后残留的代理配置会让激活/心跳全部失败
+        with _DIRECT_OPENER.open(request, timeout=timeout) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
