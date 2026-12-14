@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
 from ner_backend import OnnxNer
 from ner_filters import filter_hits
 from redactor import CATEGORIES as CATEGORY_DEFINITIONS
+from tools.release_gate import group_discrepancies  # noqa: E402  复用门禁侧的分组口径
 
 CATEGORIES = tuple(CATEGORY_DEFINITIONS)
 
@@ -88,7 +89,13 @@ def evaluate(model: OnnxNer, samples: list[dict], mode: str = "filtered") -> dic
         for key, value in gold.items():
             if key not in predicted:
                 false_negatives.append({"text": text, "expected": value, "category": key[2]})
-    return {"metrics": summarize(bucket), "false_positives": false_positives, "false_negatives": false_negatives}
+    return {
+        "metrics": summarize(bucket),
+        "false_positives": false_positives,
+        "false_negatives": false_negatives,
+        "fp_breakdown": group_discrepancies(false_positives),
+        "fn_breakdown": group_discrepancies(false_negatives),
+    }
 
 
 def main() -> None:
@@ -130,6 +137,10 @@ def main() -> None:
     print(json.dumps(report["models"]["candidate"]["metrics"], ensure_ascii=False, indent=2))
     print(f"baseline_false_positives={len(report['models']['baseline']['false_positives'])}")
     print(f"candidate_false_positives={len(report['models']['candidate']['false_positives'])}")
+    for name in ("baseline", "candidate"):
+        fp = report["models"][name]["fp_breakdown"]
+        print(f"{name}_fp_key_ner={fp['key_ner_count']} {name}_fp_rule_layer={fp['rule_layer_count']} "
+              f"by_category={fp['by_category']}")
 
 
 if __name__ == "__main__":

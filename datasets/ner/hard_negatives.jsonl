@@ -49,3 +49,27 @@
 {"domain":"bidding_finance","review_status":"confirmed","source":"boundary_correction","text":"列入招商局公路网络科技控股有限公司名单。","spans":[{"start":2,"end":17,"label":"COMPANY","entity":"招商局公路网络科技控股有限公司"}],"negative_spans":[{"start":0,"end":17,"label":"COMPANY","entity":"列入招商局公路网络科技控股有限公司"}],"hard_negative_reason":"公司边界应剔除引导词"}
 {"domain":"legal","review_status":"confirmed","source":"boundary_correction","text":"原告代理律师欧阳文山出庭。","spans":[{"start":6,"end":10,"label":"PERSON","entity":"欧阳文山"}],"hard_negative_reason":"职务和律所不应并入人名边界"}
 {"domain":"finance_audit","review_status":"confirmed","source":"boundary_correction","text":"税务师事务所负责人王慧敏签署报告。","spans":[{"start":9,"end":12,"label":"PERSON","entity":"王慧敏"}],"hard_negative_reason":"行业名词不应并入人名边界"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "送货车为江铃顺达，卸货后离场，随车单据齐全", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "项目部租赁东风天锦两辆，用于材料转运", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "进场设备包括五菱宏光一辆，驾驶员未登记", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "运输车辆为解放J6，载重按行驶证核定", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "现场使用福田欧曼自卸车，作业时间另行通知", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "混凝土罐车与重汽豪沃泵车同日进场", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "监理用车为依维柯，停放于指定车位", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "bidding_finance", "review_status": "confirmed", "source": "hard_negative", "text": "金杯面包车负责文件递送，进出需登记", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "legal", "review_status": "confirmed", "source": "hard_negative", "text": "涉案车辆为一辆东风天锦货车，已办理查封", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "legal", "review_status": "confirmed", "source": "hard_negative", "text": "扣押物品清单含五菱宏光一辆，停放于指定场地", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "legal", "review_status": "confirmed", "source": "hard_negative", "text": "事故车辆系解放J6牵引车，登记在运输公司名下", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "finance_audit", "review_status": "confirmed", "source": "hard_negative", "text": "固定资产台账含江铃顺达两辆，已计提折旧", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "finance_audit", "review_status": "confirmed", "source": "hard_negative", "text": "车辆费用凭证对应福田欧曼一台，附加油发票", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "finance_audit", "review_status": "confirmed", "source": "hard_negative", "text": "本期新增依维柯一辆，原值按发票金额入账", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "trade_cross_border", "review_status": "confirmed", "source": "hard_negative", "text": "报关单列明运输工具为重汽豪沃牵引车", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "trade_cross_border", "review_status": "confirmed", "source": "hard_negative", "text": "提单项下载具为四十尺集装箱，拖车车型东风天锦", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "trade_cross_border", "review_status": "confirmed", "source": "hard_negative", "text": "查验车辆为五菱宏光，停放于海关监管区", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "medical_health", "review_status": "confirmed", "source": "hard_negative", "text": "配送车辆为江铃顺达冷藏车，温度记录随货同行", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "medical_health", "review_status": "confirmed", "source": "hard_negative", "text": "急救转运使用依维柯救护车，随车配备氧气瓶", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "hr_organization", "review_status": "confirmed", "source": "hard_negative", "text": "公司通勤班车为金杯客车，每日两班", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "hr_organization", "review_status": "confirmed", "source": "hard_negative", "text": "公务用车含解放J6一辆，由后勤统一调度", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "government_it", "review_status": "confirmed", "source": "hard_negative", "text": "运维车辆为福田欧曼工程车，进出机房需审批", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "intellectual_property", "review_status": "confirmed", "source": "hard_negative", "text": "侵权商品由五菱宏光运输，现场已拍照取证", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}
+{"domain": "intellectual_property", "review_status": "confirmed", "source": "hard_negative", "text": "执法车辆系东风天锦，查扣清单已签字", "spans": [], "hard_negative_reason": "车型名称属规则层 BRAND，不是人名或公司名"}

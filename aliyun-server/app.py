@@ -62,10 +62,40 @@ FEEDBACK_RETENTION_DAYS = int(os.environ.get("FEEDBACK_RETENTION_DAYS", "180"))
 
 MAX_FEEDBACK_RECORDS = 2000
 MAX_EXPORT_RECORDS = 50000
-# 过渡期兜底计数：旧版客户端错位标记被跳过的条数（下个客户端覆盖存量后随兜底一起移除）
-MARKER_MISMATCH_SKIPS = 0
+# 过渡期兜底：修复版客户端（标记落在记录指定的出现位置）发版时与 webapp.APP_VERSION 同步抬高
+CLIENT_MARKER_FIX_VERSION = (1, 0, 21)
+# 两类被跳过的云端样本分开计数：truncated=标记切片与实体不同串；misaligned=旧版客户端重复实体错位
+MARKER_TRUNCATED_SKIPS = 0
+MARKER_MISALIGNED_SKIPS = 0
 # 观察期计数：偏移式导入里被自动修正的 span 数（严格口径切换前先观察一个周期）
 AUTO_REPAIRED_SPANS = 0
+
+
+def _version_tuple(value: Any) -> tuple[int, ...]:
+    """把 "1.0.20" 解析成 (1,0,20)；空串或非法值按 (0,) 处理（一律视作旧版）。"""
+    parts = re.findall(r"\d+", str(value or ""))
+    return tuple(int(part) for part in parts[:3]) or (0,)
+
+
+def marker_skip_reason(context: str, entity: str, recorded: str, app_version: Any) -> str | None:
+    """判断云端标记是否可信：truncated=切片与记录实体不同串，misaligned=旧版客户端标错位置。
+
+    同一实体在上下文出现多次时，旧版客户端的 find() 会把标记标到第一次出现处，
+    此时标记切片与记录实体仍同串，内容比较恒为真、兜底失效；只能按「旧版本 + 多次出现」丢弃。
+    出现次数在去掉标记后的 plain 上统计，与客户端 find() 的作用域一致。
+    """
+    if not recorded:
+        return None
+    if entity != recorded:
+        return "truncated"
+    if _version_tuple(app_version) >= CLIENT_MARKER_FIX_VERSION:
+        return None
+    start = context.find("⟦")
+    end = context.find("⟧", start + 1) if start >= 0 else -1
+    if start < 0 or end <= start + 1:
+        return None
+    plain = context[:start] + entity + context[end + 1:]
+    return "misaligned" if plain.count(recorded) > 1 else None
 MAX_BODY_BYTES = 2 * 1024 * 1024
 CODE_TTL_SECONDS = 600
 SESSION_TTL_SECONDS = 14 * 24 * 60 * 60
@@ -576,6 +606,19 @@ def init_db() -> None:
             "ON refund_requests(order_no) WHERE activation_code IS NULL"
         )
         with connection:
+            # 导入批次审计：修正/跳过计数必须落库，否则"观察一个周期"无从谈起
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS training_import_stats (
+                       id INTEGER PRIMARY KEY AUTOINCREMENT,
+                       created_at TEXT NOT NULL,
+                       parsed INTEGER NOT NULL DEFAULT 0,
+                       inserted INTEGER NOT NULL DEFAULT 0,
+                       restored INTEGER NOT NULL DEFAULT 0,
+                       skipped_duplicate INTEGER NOT NULL DEFAULT 0,
+                       auto_repaired INTEGER NOT NULL DEFAULT 0,
+                       error_lines INTEGER NOT NULL DEFAULT 0
+                   )"""
+            )
             migrate_activation_codes(connection)
             migrate_trial_expiries(connection)
             fix_legacy_invoice_amounts(connection)
@@ -4233,6 +4276,7 @@ def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> t
             return [], f"spans[{idx}] 缺少 start/end 或非整数", repaired
         entity = str(span.get("entity") or "")
         in_range = 0 <= start < end <= len(plain)
+        repaired_here = False
         # 第三方数据集常见的偏移不准：entity 与 text[start:end] 对不上时，按实体文本唯一定位修正
         if not in_range or (entity and plain[start:end] != entity):
             if not entity:
@@ -4242,13 +4286,18 @@ def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> t
                 return [], f"spans[{idx}].entity 与 text[start:end] 不一致，且无法在文本中唯一定位", repaired
             start, end = found, found + len(entity)
             repaired += 1
+            repaired_here = True
         span_decision = str(span.get("decision") or default_decision).strip().lower()
         if span_decision not in VALID_DECISIONS:
             return [], f"spans[{idx}].decision 非法", repaired
-        spans.append({
+        parsed_span = {
             "start": start, "end": end, "label": label,
             "entity": entity or plain[start:end], "decision": span_decision,
-        })
+        }
+        if repaired_here:
+            # 留痕：入库后仍能分辨这条 span 的偏移是自动改过的
+            parsed_span["repaired"] = True
+        spans.append(parsed_span)
     return spans, None, repaired
 
 
@@ -4593,7 +4642,8 @@ def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any
         connection.close()
 
     samples: list[dict[str, Any]] = []
-    marker_mismatch = 0
+    truncated = 0
+    misaligned = 0
     for row in rows:
         context = str(row["context"] or "")
         start = context.find("⟦")
@@ -4602,10 +4652,13 @@ def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any
             continue
         entity = context[start + 1:end]
         # 过渡期兜底：旧版客户端用 find 重新定位，重复实体时会把标记标到第一次出现处。
-        # 标记切片必须等于记录里的实体，不一致就跳过并计数，等下个客户端版本覆盖存量后移除。
-        recorded = str(row["entity"] or "").strip()
-        if recorded and entity != recorded:
-            marker_mismatch += 1
+        # 切片与实体不同串 → 截断；旧版本且实体多次出现 → 无法消歧，两者都跳过并分别计数。
+        reason = marker_skip_reason(context, entity, str(row["entity"] or "").strip(), row["app_version"])
+        if reason == "truncated":
+            truncated += 1
+            continue
+        if reason == "misaligned":
+            misaligned += 1
             continue
         plain = context[:start] + entity + context[end + 1:]
         span_end = start + len(entity)
@@ -4636,11 +4689,12 @@ def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any
             "app_version": row["app_version"],
             "created_at": row["submitted_at"],
         })
-    global MARKER_MISMATCH_SKIPS
-    if marker_mismatch:
-        MARKER_MISMATCH_SKIPS += marker_mismatch
-        print(f"警告：跳过 {marker_mismatch} 条标记切片与实体不一致的云端样本"
-              f"（旧版客户端错位标记，累计 {MARKER_MISMATCH_SKIPS} 条）")
+    global MARKER_TRUNCATED_SKIPS, MARKER_MISALIGNED_SKIPS
+    MARKER_TRUNCATED_SKIPS += truncated
+    MARKER_MISALIGNED_SKIPS += misaligned
+    if truncated or misaligned:
+        print(f"警告：跳过云端样本 截断 {truncated} 条 / 错位 {misaligned} 条"
+              f"（累计 截断 {MARKER_TRUNCATED_SKIPS} / 错位 {MARKER_MISALIGNED_SKIPS}）")
     return samples
 
 
@@ -4831,7 +4885,8 @@ def export_feedback_training_jsonl(_: None = Depends(require_export_token)) -> R
         headers={
             "Content-Disposition": attachment_disposition(filename),
             "Cache-Control": "no-store",
-            "X-Skipped-Marker-Mismatch": str(MARKER_MISMATCH_SKIPS),
+            "X-Skipped-Truncated": str(MARKER_TRUNCATED_SKIPS),
+            "X-Skipped-Misaligned": str(MARKER_MISALIGNED_SKIPS),
         },
     )
 
@@ -5012,6 +5067,22 @@ async def import_training_samples(
         done=total_samples, total=total_samples,
         inserted=inserted, restored=restored, skipped=skipped,
     )
+    try:
+        connection = connect_db()
+        try:
+            with connection:
+                connection.execute(
+                    """INSERT INTO training_import_stats
+                       (created_at, parsed, inserted, restored, skipped_duplicate,
+                        auto_repaired, error_lines)
+                       VALUES (?,?,?,?,?,?,?)""",
+                    (timestamp, len(samples), inserted, restored, skipped,
+                     AUTO_REPAIRED_SPANS, len(errors)),
+                )
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        print(f"警告：导入统计落库失败（不影响导入结果）：{exc}")
     return {
         "accepted": True,
         "parsed": len(samples),

@@ -22,6 +22,10 @@ import redactor
 NER_CATEGORIES = set(redactor.CATEGORIES)
 EVAL_NAME_HINTS = ("release_gate", "release-gate", "holdout", "regression", "recall_gate",
                    "golden", "rule_eval")
+# 专项负例池：天然高负例占比，只查结构不查训练配比
+NEGATIVE_POOL_HINTS = ("hard_negatives", "hard-negatives", "confusable")
+# 缺口台账：schema 是 expected_category/current_error/status，不是训练样本
+LEDGER_NAME_HINTS = ("known_gaps", "known-gaps")
 DOMAINS = {
     "bidding_finance",
     "legal",
@@ -48,9 +52,41 @@ def load_rows(path: Path) -> list[dict]:
     return rows
 
 
+def _validate_ledger(path: Path) -> dict:
+    """缺口台账口径：只查 JSON 可用性与台账必填字段，不套训练样本 schema。"""
+    rows = load_rows(path)
+    errors: list[str] = []
+    for row in rows:
+        line = row.get("__line")
+        if "__parse_error" in row:
+            errors.append(f"第 {line} 行 JSON 解析失败：{row['__parse_error']}")
+            continue
+        if not isinstance(row.get("text"), str) or not str(row.get("text") or "").strip():
+            errors.append(f"第 {line} 行缺少 text")
+        for field in ("expected_category", "current_error", "layer", "status"):
+            if not str(row.get(field) or "").strip():
+                errors.append(f"第 {line} 行缺少台账字段 {field}")
+    return {
+        "file": str(path),
+        "rows": len(rows),
+        "positives": 0,
+        "negatives": 0,
+        "negative_ratio": 0.0,
+        "entities": 0,
+        "labels": {},
+        "duplicated": 0,
+        "entity_mismatch": 0,
+        "missing_negative_reason": 0,
+        "errors": errors,
+        "warnings": [],
+    }
+
+
 def validate_file(path: Path, *, max_negative_ratio: float, warn_negative_ratio: float,
                   require_reason: bool, strict_entity: bool, kind: str = "train") -> dict:
-    """kind=train 查训练配比纪律；kind=eval 跳过配比与负例 reason，只查可校验性。"""
+    """kind=train 查训练配比纪律；eval/negpool 跳过配比；ledger 只查台账字段。"""
+    if kind == "ledger":
+        return _validate_ledger(path)
     rows = load_rows(path)
     errors: list[str] = []
     warnings: list[str] = []
@@ -116,8 +152,8 @@ def validate_file(path: Path, *, max_negative_ratio: float, warn_negative_ratio:
 
     total = positives + negatives
     ratio = (negatives / total) if total else 0.0
-    if kind == "eval":
-        # 评测集保留真实分布，不套训练配比纪律
+    if kind in ("eval", "negpool"):
+        # 评测集与专项负例池保留真实分布，不套训练配比纪律
         pass
     elif total and ratio > max_negative_ratio:
         errors.append(
@@ -171,10 +207,14 @@ def _span_errors(text: str, spans: list, line: int | None, *, strict_entity: boo
 
 
 def resolve_kind(path: Path, kind: str) -> str:
-    """auto 口径：评测/门禁/回归文件跳过训练配比检查。"""
-    if kind in ("train", "eval"):
+    """auto 口径：评测集/负例池/台账按各自规则校验，其余按训练配比。"""
+    if kind in ("train", "eval", "negpool", "ledger"):
         return kind
     stem = path.stem.lower()
+    if any(hint in stem for hint in LEDGER_NAME_HINTS):
+        return "ledger"
+    if any(hint in stem for hint in NEGATIVE_POOL_HINTS):
+        return "negpool"
     if stem.startswith("eval") or any(hint in stem for hint in EVAL_NAME_HINTS):
         return "eval"
     return "train"
@@ -183,8 +223,9 @@ def resolve_kind(path: Path, kind: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="训练前数据自检")
     parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--kind", choices=("auto", "train", "eval"), default="auto",
-                        help="train 查训练配比；eval 跳过配比与负例 reason 检查")
+    parser.add_argument("--kind", choices=("auto", "train", "eval", "negpool", "ledger"),
+                        default="auto",
+                        help="train 查训练配比；eval/negpool 跳过配比；ledger 只查缺口台账字段")
     parser.add_argument("--max-negative-ratio", type=float, default=0.30)
     parser.add_argument("--warn-negative-ratio", type=float, default=0.15)
     parser.add_argument("--require-negative-reason", action="store_true",
@@ -202,7 +243,7 @@ def main() -> None:
             max_negative_ratio=args.max_negative_ratio,
             warn_negative_ratio=args.warn_negative_ratio,
             require_reason=args.require_negative_reason,
-            strict_entity=(kind == "eval") and not args.allow_entity_mismatch,
+            strict_entity=(kind in ("eval", "negpool")) and not args.allow_entity_mismatch,
             kind=kind,
         ))
         results[-1]["kind"] = kind

@@ -34,12 +34,13 @@ def check(name: str, condition: bool, detail: str = "") -> None:
     print(("PASS " if condition else "FAIL ") + name + (f" -> {detail}" if detail else ""))
 
 
-def seed_submission(conn, submission_id: str, mode: str, records: list[tuple]) -> None:
+def seed_submission(conn, submission_id: str, mode: str, records: list[tuple],
+                    app_version: str = "1.0.20") -> None:
     now = app.now_iso()
     conn.execute(
         "INSERT INTO feedback_submissions (submission_id, app_version, model_version, filter_version, platform, domain, submitted_at, record_count, review_status) "
         "VALUES (?,?,?,?,?,?,?,?, 'approved')",
-        (submission_id, "1.0.20", "v5", "v2", "darwin", "bidding_finance", now, len(records)),
+        (submission_id, app_version, "v5", "v2", "darwin", "bidding_finance", now, len(records)),
     )
     conn.execute("INSERT INTO feedback_submission_privacy (submission_id, context_mode) VALUES (?, ?)",
                  (submission_id, mode))
@@ -71,6 +72,8 @@ def main() -> int:
             ("COMPANY", "纳入集团", "reject", "本项目⟦纳入集团⟧管理"),
             # 旧版客户端错位/截断标记：切片与实体不一致，服务端过渡兜底应跳过
             ("COMPANY", "电力集团", "accept", "由⟦电力⟧负责"),
+            # 旧版客户端重复实体：find() 把标记标到第一次出现处，切片与实体同串，内容比较无法识别
+            ("COMPANY", "华筑建设", "accept", "甲方北京⟦华筑建设⟧有限公司与乙方华筑建设签署合同"),
         ])
         seed_submission(conn, "sub-hash", "hash", [("PERSON", "hash:abc12345", "accept", "")])
     conn.close()
@@ -87,15 +90,28 @@ def main() -> int:
           client.get("/api/v1/feedback/export.jsonl",
                      headers={"X-BidRedact-Feedback-Token": "export"}).status_code == 200)
 
-    # 过渡期兜底：标记切片与实体不一致的云端样本跳过并计数，正常样本 span 切片必须等于实体
+    # 过渡期兜底：截断与错位分开计数，正常样本 span 切片必须等于实体
     train_rows = app.training_rows(["sub-train"])
-    check("错位标记样本被服务端跳过并计数",
-          len(train_rows) == 2 and app.MARKER_MISMATCH_SKIPS == 1,
-          f"samples={len(train_rows)} skipped={app.MARKER_MISMATCH_SKIPS}")
+    check("截断与错位样本被分别计数并跳过",
+          len(train_rows) == 2
+          and app.MARKER_TRUNCATED_SKIPS == 1 and app.MARKER_MISALIGNED_SKIPS == 1,
+          f"samples={len(train_rows)} truncated={app.MARKER_TRUNCATED_SKIPS} "
+          f"misaligned={app.MARKER_MISALIGNED_SKIPS}")
     check("服务端 span 切片等于实体",
           all(row["text"][span["start"]:span["end"]] == span["entity"]
               for row in train_rows for span in row["spans"]),
           str([row["spans"] for row in train_rows]))
+    # 版本门槛按数值比较：新版本客户端允许重复实体，旧版/空版本一律丢弃
+    dup_fixed = "甲方北京华筑建设有限公司与乙方⟦华筑建设⟧签署合同"
+    dup_old = "甲方北京⟦华筑建设⟧有限公司与乙方华筑建设签署合同"
+    check("新版客户端重复实体样本放行",
+          app.marker_skip_reason(dup_fixed, "华筑建设", "华筑建设", "1.0.21") is None)
+    check("旧版客户端重复实体样本判错位",
+          app.marker_skip_reason(dup_old, "华筑建设", "华筑建设", "1.0.20") == "misaligned")
+    check("版本号按数值比较而非字符串",
+          app.marker_skip_reason("甲⟦电力⟧乙电力", "电力", "电力", "1.0.9") == "misaligned")
+    check("空 app_version 按旧版处理",
+          app.marker_skip_reason("甲⟦电力⟧乙电力", "电力", "电力", "") == "misaligned")
 
     # 偏移错但可唯一定位：观察期先计数（严格口径切换需先拿到历史修正行数，暂不放行拒绝）
     spans_fixed, span_err, repaired_count = app._parse_explicit_spans(

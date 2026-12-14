@@ -31,6 +31,31 @@ DOMAINS = (
     "intellectual_property",
     "government_it",
 )
+# 门禁只对这三类 NER 实体设硬门槛（Macro-F1 也只覆盖有 gold 正例支持的类别）；
+# 其余类别属规则层兜底，holdout 未标注，其预测在本集上全部落成误报但不计入三类门禁。
+KEY_NER_CATEGORIES = ("PERSON", "COMPANY", "ADDRESS")
+
+
+def group_discrepancies(items: list[dict],
+                        key_categories: tuple[str, ...] = KEY_NER_CATEGORIES) -> dict:
+    """把误报/漏报按「关键 NER 三类」与「规则层兜底类」分组。
+
+    holdout 只标注三类 NER 实体，模型却预测 30 类，VEHICLE/CODE/IDENTITY 等规则层
+    类别在 holdout 上 gold 标 O、全部计为误报——它们不计入三类 Macro-F1 门禁，单列
+    出来便于观察跨层输出，避免淹没真正的 NER 误报信号。
+    """
+    key = [it for it in items if it.get("category") in key_categories]
+    rule = [it for it in items if it.get("category") not in key_categories]
+    by_category: dict[str, int] = {}
+    for it in items:
+        by_category[it["category"]] = by_category.get(it["category"], 0) + 1
+    return {
+        "key_ner_count": len(key),
+        "rule_layer_count": len(rule),
+        "key_ner": key,
+        "rule_layer": rule,
+        "by_category": by_category,
+    }
 
 
 def metrics_for(expected: set, predicted: set, category: str) -> dict:
@@ -286,6 +311,8 @@ def evaluate_ner(model_dir: Path, dataset_path: Path) -> dict:
         "domain_metrics": domain_metrics,
         "false_positives": false_positives,
         "false_negatives": false_negatives,
+        "fp_breakdown": group_discrepancies(false_positives),
+        "fn_breakdown": group_discrepancies(false_negatives),
     }
 
 
@@ -351,6 +378,39 @@ def write_markdown(report: dict, output_path: Path) -> None:
             f"| {category} | {item['precision']:.3f} | {item['recall']:.3f} | "
             f"{item['f1']:.3f} | {item['fp']} | {item['fn']} |"
         )
+    fp = ner.get("fp_breakdown") or group_discrepancies(ner.get("false_positives", []))
+    fn = ner.get("fn_breakdown") or group_discrepancies(ner.get("false_negatives", []))
+    lines.extend([
+        "",
+        "## NER 误报/漏报分组",
+        "",
+        "> holdout 仅标注 PERSON/COMPANY/ADDRESS 三类 NER 实体；模型预测的其余类别属规则层兜底，",
+        "> 在本集上 gold 标 O、全部计为误报，但不计入三类 Macro-F1 门禁——单列出来观察跨层输出，不阻断发版。",
+        "",
+        f"- 关键 NER 三类（计入门禁）：误报 {fp['key_ner_count']}，漏报 {fn['key_ner_count']}",
+        f"- 规则层兜底类（跨层输出，仅观察）：误报 {fp['rule_layer_count']}，漏报 {fn['rule_layer_count']}",
+        "",
+    ])
+    if fp["rule_layer_count"]:
+        lines.extend(["规则层误报按类别：", "", "| 类别 | 误报数 |", "|---|---:|"])
+        for cat, cnt in sorted(fp["by_category"].items(), key=lambda kv: (-kv[1], kv[0])):
+            if cat not in KEY_NER_CATEGORIES:
+                lines.append(f"| {cat} | {cnt} |")
+        lines.append("")
+    if fp["key_ner"]:
+        shown = fp["key_ner"][:20]
+        lines.extend([f"关键 NER 误报前 {len(shown)} 条（共 {fp['key_ner_count']} 条）：", "",
+                      "| 类别 | 预测切片 | 原文 |", "|---|---|---|"])
+        for it in shown:
+            lines.append(f"| {it['category']} | {it.get('prediction', '')} | {it['text'][:60]} |")
+        lines.append("")
+    if fn["key_ner"]:
+        shown = fn["key_ner"][:20]
+        lines.extend([f"关键 NER 漏报前 {len(shown)} 条（共 {fn['key_ner_count']} 条）：", "",
+                      "| 类别 | 期望切片 | 原文 |", "|---|---|---|"])
+        for it in shown:
+            lines.append(f"| {it['category']} | {it.get('expected', '')} | {it['text'][:60]} |")
+        lines.append("")
     lines.extend([
         "",
         "## 综合指标与回归",
@@ -542,6 +602,8 @@ def main() -> None:
         "domain_metrics": {},
         "false_positives": [],
         "false_negatives": [],
+        "fp_breakdown": group_discrepancies([]),
+        "fn_breakdown": group_discrepancies([]),
     }
     structured = evaluate_structured()
     regression = run_regression()
