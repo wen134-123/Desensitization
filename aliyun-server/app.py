@@ -2494,7 +2494,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         : `${label} ${refundNo}\n备注（选填）：`;
       const note = window.prompt(prompt_, "");
       if (note === null) return;
-      if (status === "approved" && !window.confirm(`确认批准 ${refundNo}？\n订单将置为已退款、激活码作废，款项需你到支付宝商家后台原路退回。`)) return;
+      if (status === "approved" && !window.confirm(`确认批准 ${refundNo}？\n将通过支付宝原路退款，成功后订单置为已退款、激活码作废。余额不足等原因会导致退款失败，申请会保留待处理。`)) return;
       const response = await fetch(`/api/v1/admin/refunds/${refundNo}`, {
         method: "POST",
         headers: {
@@ -2506,7 +2506,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) { alert(payload.detail || payload.error || "操作失败"); return; }
-      alert(status === "approved" ? "已批准退款，请到支付宝商家后台完成退款" : "已驳回退款申请");
+      alert(status === "approved" ? "已通过支付宝原路退款，激活码已作废" : "已驳回退款申请");
       refresh();
     }
 
@@ -6979,6 +6979,7 @@ def decide_refund(
         raise HTTPException(status_code=401, detail="unauthorized")
     clean_no = compact(refund_no, 40).upper()
     timestamp = now_iso()
+    message = ""
     connection = connect_db()
     try:
         refund = connection.execute("SELECT * FROM refund_requests WHERE refund_no = ?", (clean_no,)).fetchone()
@@ -7003,17 +7004,29 @@ def decide_refund(
                     status_code=409,
                     detail="该激活码已激活设备，不能批准退款；如需拒绝请填写原因后驳回",
                 )
-        with connection:
-            connection.execute(
-                "UPDATE refund_requests SET status = ?, handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
-                (payload.status, timestamp, compact(payload.note, 300) or None, timestamp, refund["id"]),
-            )
-            if payload.status == "approved" and order is not None:
-                apply_refund_success(connection, order, refund, timestamp)
-        updated = connection.execute("SELECT * FROM refund_requests WHERE id = ?", (refund["id"],)).fetchone()
+        if payload.status == "approved":
+            if order is None:
+                raise HTTPException(status_code=404, detail="未找到对应订单，无法退款")
+            auto_refunded, message = auto_refund(connection, order, refund)
+            updated = connection.execute("SELECT * FROM refund_requests WHERE id = ?", (refund["id"],)).fetchone()
+            if not auto_refunded:
+                # 退款未真正完成（如商户余额不足），保持待处理并把原因留给后台排查
+                with connection:
+                    connection.execute(
+                        "UPDATE refund_requests SET handled_note = ?, updated_at = ? WHERE id = ?",
+                        (f"退款未完成：{message}", now_iso(), refund["id"]),
+                    )
+                raise HTTPException(status_code=409, detail=f"支付宝原路退款未完成：{message}")
+        else:
+            with connection:
+                connection.execute(
+                    "UPDATE refund_requests SET status = ?, handled_at = ?, handled_note = ?, updated_at = ? WHERE id = ?",
+                    (payload.status, timestamp, compact(payload.note, 300) or None, timestamp, refund["id"]),
+                )
+            updated = connection.execute("SELECT * FROM refund_requests WHERE id = ?", (refund["id"],)).fetchone()
     finally:
         connection.close()
-    return {"refund": public_refund(updated)}
+    return {"refund": public_refund(updated), "auto_refunded": payload.status == "approved", "message": message if payload.status == "approved" else ""}
 
 
 @app.post("/api/activate")
