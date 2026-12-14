@@ -1749,8 +1749,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
 
     function groupFor(table) {
       // 训练样本、发版任务都并入「模型训练」tab，通过五个步骤块切换，不再单独占 tab
-      const key = MODEL_TRAINING_VIEWS.includes(table) ? "model" : table;
-      const found = GROUPS.find((group) => group.tables.includes(key));
+      // 这里必须映射回 tab 名（training_jobs），否则会去分组表里找不到对应分组
+      const tabKey = MODEL_TRAINING_VIEWS.includes(table) ? "training_jobs" : table;
+      const found = GROUPS.find((group) => group.tables.includes(tabKey));
       return found ? found.key : GROUPS[0].key;
     }
 
