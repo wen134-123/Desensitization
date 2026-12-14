@@ -1509,6 +1509,10 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .tabs { flex: none; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0 12px; height: 38px; align-items: center; background: #fff; border-bottom: 1px solid #edf2f8; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
     .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
     .tab.active { background: #f2f7ff; color: #1664ff; }
+    .model-training-switch { flex: none; display: flex; gap: 8px; padding: 10px 12px 0; }
+    .model-training-switch[hidden] { display: none !important; }
+    .model-training-switch button { border: 1px solid #cfd8e3; background: #fff; color: #45526b; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .model-training-switch button.active { background: #1664ff; border-color: #1664ff; color: #fff; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
     /* 创建时间范围选择：单个控件，先点起始日期再点结束日期 */
     .range-picker { position: relative; flex: none; }
@@ -1703,7 +1707,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     const GROUPS = [
       { key: "site", label: "官网业务", tables: ["site_plans", "site_banners", "announcements", "orders", "subscriptions", "activation_codes", "activations", "device_transfer_requests", "trial_requests", "invoices", "refund_requests"] },
       { key: "users", label: "用户与反馈", tables: ["users", "user_feedback"] },
-      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "training_samples", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
+      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
     ];
     const CUSTOM_TABLES = ["site_plans", "site_banners", "announcements"];
@@ -1746,7 +1750,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
     }
 
     function groupFor(table) {
-      const found = GROUPS.find((group) => group.tables.includes(table));
+      // 训练样本已并入「模型训练」tab，不再单独占一个 tab，但仍归属模型飞轮分组
+      const key = table === "training_samples" ? "model" : table;
+      const found = GROUPS.find((group) => group.tables.includes(key));
       return found ? found.key : GROUPS[0].key;
     }
 
@@ -1758,7 +1764,9 @@ ADMIN_UI_HTML = r"""<!doctype html>
     function selectGroup(groupKey) {
       activeGroup = groupKey;
       const tables = groupTables(groupKey);
-      activeTable = tables.includes(activeTable) ? activeTable : tables[0];
+      // 训练样本视图挂在「模型训练」tab 下，切到模型飞轮分组时保持当前视图
+      const keepSampleView = groupKey === "model" && activeTable === "training_samples";
+      activeTable = tables.includes(activeTable) || keepSampleView ? activeTable : tables[0];
       searchTerm = "";
       clearDateRangeState();
       selectedRecords.clear();
@@ -1838,7 +1846,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const hint = document.getElementById("flywheelHint");
       if (!wrap) return;
       // 五个训练步骤只在「模型训练」tab 内展示，其它 tab 不显示
-      if (activeTable !== "training_jobs") {
+      if (activeTable !== "training_jobs" && activeTable !== "training_samples") {
         wrap.hidden = true;
         if (hint) hint.hidden = true;
         return;
@@ -1924,7 +1932,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <nav class="group-tabs">${GROUPS.map((group) => `<button class="group-tab ${group.key === activeGroup ? "active" : ""}" onclick="selectGroup('${group.key}')">${group.label}</button>`).join("")}</nav>
           <div class="header-actions"><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
         </header>
-        <div class="tabs">${groupTables(activeGroup).map((key) => `<button class="tab ${key === activeTable ? "active" : ""}" data-key="${key}" onclick="selectTable('${key}')">${TABLES[key]}</button>`).join("")}</div>
+        <div class="tabs">${groupTables(activeGroup).map((key) => `<button class="tab ${(key === activeTable || (key === "training_jobs" && activeTable === "training_samples")) ? "active" : ""}" data-key="${key}" onclick="selectTable('${key}')">${TABLES[key]}</button>`).join("")}</div>
+        <div id="modelTrainingSwitch" class="model-training-switch" ${activeTable === "training_jobs" || activeTable === "training_samples" ? "" : "hidden"}>
+          <button type="button" data-sub="training_jobs" class="${activeTable === "training_jobs" ? "active" : ""}" onclick="selectTable('training_jobs')">训练任务</button>
+          <button type="button" data-sub="training_samples" class="${activeTable === "training_samples" ? "active" : ""}" onclick="selectTable('training_samples')">训练样本</button>
+        </div>
         <main>
           <div id="flywheelBanner" class="fw-banner" hidden></div>
           <div id="flywheelSteps" class="fw-steps" hidden></div>
@@ -1952,7 +1964,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
             <button id="searchBtn" onclick="applyRecordFilters()">搜索</button>
             <button id="bulkDeleteRecordsBtn" class="secondary" onclick="deleteSelectedRecords()" hidden disabled>批量删除</button>
             <button id="exportBtn" onclick="exportInvoices()" ${activeTable === "invoices" ? "" : "hidden"}>导出待开票 CSV</button>
-            <button id="trainingBtn" onclick="startTraining()" ${activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs" ? "" : "hidden"}>开始训练（已审核样本）</button>
+            <button id="trainingBtn" onclick="startTraining()" ${activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "training_samples" || activeTable === "release_jobs" ? "" : "hidden"}>开始训练（已审核样本）</button>
             <button id="bulkDeleteSamplesBtn" class="secondary" onclick="deleteSelectedSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>批量删除选中</button>
             <button id="deleteAllSamplesBtn" class="secondary" onclick="deleteAllSamples()" ${activeTable === "training_samples" ? "" : "hidden"}>全部删除</button>
             <button id="bulkCancelJobsBtn" class="secondary" onclick="cancelSelectedJobs()" ${activeTable === "training_jobs" ? "" : "hidden"}>批量取消选中</button>
@@ -1979,7 +1991,18 @@ ADMIN_UI_HTML = r"""<!doctype html>
     }
 
     function setActiveTab() {
-      document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", item.dataset.key === activeTable));
+      document.querySelectorAll(".tab").forEach(item => item.classList.toggle(
+        "active",
+        item.dataset.key === activeTable || (item.dataset.key === "training_jobs" && activeTable === "training_samples")
+      ));
+      const modelSwitch = document.getElementById("modelTrainingSwitch");
+      if (modelSwitch) {
+        const inModelTraining = activeTable === "training_jobs" || activeTable === "training_samples";
+        modelSwitch.hidden = !inModelTraining;
+        modelSwitch.querySelectorAll("button").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.sub === activeTable);
+        });
+      }
       const custom = isCustomTable(activeTable);
       const searchInput = document.getElementById("search");
       if (searchInput) searchInput.hidden = custom;
@@ -2001,11 +2024,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (mergeJobsBtn) mergeJobsBtn.hidden = activeTable !== "training_jobs";
       const cancelAllBtn = document.getElementById("cancelAllJobsBtn");
       if (cancelAllBtn) cancelAllBtn.hidden = activeTable !== "training_jobs";
-      // 训练步骤条只在「模型训练」tab 展示，切走时立即隐藏
+      // 训练步骤条只在「模型训练」tab（含其训练样本子视图）展示，切走时立即隐藏
       const flywheelSteps = document.getElementById("flywheelSteps");
-      if (flywheelSteps && activeTable !== "training_jobs") flywheelSteps.hidden = true;
+      if (flywheelSteps && activeTable !== "training_jobs" && activeTable !== "training_samples") flywheelSteps.hidden = true;
       const flywheelHint = document.getElementById("flywheelHint");
-      if (flywheelHint && activeTable !== "training_jobs") flywheelHint.hidden = true;
+      if (flywheelHint && activeTable !== "training_jobs" && activeTable !== "training_samples") flywheelHint.hidden = true;
       const search = document.getElementById("search");
       if (search) search.placeholder = "搜索本表全部字段，支持中文状态（如 已支付）";
       const managed = MANAGED_TABLES.includes(activeTable);
