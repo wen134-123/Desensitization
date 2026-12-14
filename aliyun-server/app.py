@@ -73,7 +73,14 @@ VALID_DOMAINS = {
     "bidding_finance", "legal", "finance_audit", "trade_cross_border",
     "medical_health", "hr_organization", "intellectual_property", "government_it",
 }
-VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+# 与 redactor.CATEGORIES 的 30 个类别 key 保持一致；后台独立部署，不依赖客户端代码
+VALID_CATEGORIES = {
+    "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK", "EMAIL", "ADDRESS",
+    "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC",
+    "REG_CAPITAL", "AMOUNT_DEPOSIT", "MATERIAL_SPEC", "GOV_UNIT", "PUBLIC_PLACE",
+    "CODE", "CREDITCODE", "IDENTITY", "CONTACT", "ORGCODE", "DOCNO",
+    "PROJECTNAME", "FINANCE", "CERT", "VEHICLE", "DATE", "BRAND", "BANK_BRANCH",
+}
 VALID_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
 # 高风险领域禁止上传原文与上下文，服务端强制降级为 hash 模式
@@ -4202,7 +4209,7 @@ def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> t
             return [], f"spans[{idx}] 不是对象"
         label = str(span.get("label") or "").strip().upper()
         if label not in VALID_CATEGORIES:
-            return [], f"spans[{idx}].label 非法（{label or '空'}），须为 PERSON/COMPANY/ADDRESS"
+            return [], f"spans[{idx}].label 非法（{label or '空'}），须为官网 30 类敏感信息类别 key"
         try:
             start = int(span["start"])
             end = int(span["end"])
@@ -4288,7 +4295,7 @@ def parse_imported_training_samples(
             plain, marked = parsed
             label = str(row.get("label") or "").strip().upper()
             if label not in VALID_CATEGORIES:
-                errors.append(f"第 {line_no} 行：label 非法（{label or '空'}），须为 PERSON/COMPANY/ADDRESS")
+                errors.append(f"第 {line_no} 行：label 非法（{label or '空'}），须为官网 30 类敏感信息类别 key")
                 continue
             spans = [{
                 "start": m["start"], "end": m["end"], "label": label,
@@ -4300,17 +4307,7 @@ def parse_imported_training_samples(
             explicit = row.get("spans")
             if explicit is None:
                 explicit = row.get("entities")
-            if isinstance(explicit, list) and explicit:
-                # 模型只识别 PERSON/COMPANY/ADDRESS，其它类别（如 GOV_UNIT、BANK）直接丢弃；
-                # 整行都是不支持类别时跳过该行，避免被当成"无实体"负例而教坏模型
-                kept = [
-                    item for item in explicit
-                    if isinstance(item, dict) and str(item.get("label") or "").strip().upper() in VALID_CATEGORIES
-                ]
-                if not kept:
-                    errors.append(f"第 {line_no} 行：实体标签均不在 PERSON/COMPANY/ADDRESS 范围内，已跳过")
-                    continue
-                explicit = kept
+            # 30 类标签全部保留并参与训练；字段与偏移由 _parse_explicit_spans 校验
             spans, span_err = _parse_explicit_spans(explicit, plain, decision)
             if span_err:
                 errors.append(f"第 {line_no} 行：{span_err}")
@@ -5151,6 +5148,10 @@ def download_training_sample_template(_: None = Depends(require_admin_token)) ->
                     "label": "COMPANY", "decision": "accept"}, ensure_ascii=False),
         json.dumps({"domain": "legal", "text": "原告⟦示例人员甲⟧向法院提起诉讼",
                     "label": "PERSON", "decision": "accept"}, ensure_ascii=False),
+        json.dumps({"domain": "bidding_finance", "text": "联系电话：⟦13812345678⟧。",
+                    "label": "PHONE", "decision": "accept"}, ensure_ascii=False),
+        json.dumps({"domain": "government_it", "text": "统一社会信用代码：⟦91330100MA2ABCDEF1⟧。",
+                    "label": "CREDITCODE", "decision": "accept"}, ensure_ascii=False),
         json.dumps({"domain": "bidding_finance", "text": "方案中给出合规的处理路，并说明关键难点。",
                     "spans": [], "hard_negative_reason": "处理路不是 ADDRESS", "decision": "reject"},
                    ensure_ascii=False),

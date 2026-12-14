@@ -45,7 +45,14 @@ VALID_DOMAINS = {
     "bidding_finance", "legal", "finance_audit", "trade_cross_border",
     "medical_health", "hr_organization", "intellectual_property", "government_it",
 }
-VALID_CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+# 与 redactor.CATEGORIES 的 30 个类别 key 保持一致；接收服务独立部署，不依赖客户端代码
+VALID_CATEGORIES = {
+    "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK", "EMAIL", "ADDRESS",
+    "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC",
+    "REG_CAPITAL", "AMOUNT_DEPOSIT", "MATERIAL_SPEC", "GOV_UNIT", "PUBLIC_PLACE",
+    "CODE", "CREDITCODE", "IDENTITY", "CONTACT", "ORGCODE", "DOCNO",
+    "PROJECTNAME", "FINANCE", "CERT", "VEHICLE", "DATE", "BRAND", "BANK_BRANCH",
+}
 VALID_DECISIONS = {"accept", "reject"}
 
 

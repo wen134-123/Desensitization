@@ -8,6 +8,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from redactor import CATEGORIES
 from tools.ner_training_data import build_training_samples, normalize_feedback_sample
 
 
@@ -74,9 +75,39 @@ def test_plain_hard_negative_sentences_survive() -> None:
     assert records[0]["spans"] == []
 
 
+def test_all_sensitive_categories_are_preserved() -> None:
+    """官网 30 类实体必须全部进入训练归一化，不能在数据加载阶段被过滤。"""
+    text = "；".join(f"实体{index}" for index in range(len(CATEGORIES)))
+    spans = []
+    cursor = 0
+    labels = []
+    for index, label in enumerate(CATEGORIES):
+        entity = f"实体{index}"
+        spans.append({
+            "start": cursor,
+            "end": cursor + len(entity),
+            "label": label,
+            "entity": entity,
+            "decision": "accept",
+        })
+        labels.append(label)
+        cursor += len(entity) + 1
+    sample = {
+        "domain": "bidding_finance",
+        "review_status": "confirmed",
+        "text": text,
+        "spans": spans,
+    }
+    records = build_training_samples([sample], [])
+    assert len(records) == 1
+    assert [span["label"] for span in records[0]["spans"]] == labels
+    assert len(labels) == 30
+
+
 if __name__ == "__main__":
     test_rejected_feedback_becomes_narrow_negative()
     test_positive_feedback_is_preserved()
     test_boundary_correction_keeps_positive_and_ignores_overreach()
     test_plain_hard_negative_sentences_survive()
+    test_all_sensitive_categories_are_preserved()
     print("NER training data checks passed")

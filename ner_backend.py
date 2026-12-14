@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Optional
 
 import ner_filters  # 误报过滤层：模型输出后做规则校验，挡"周末→人名"类误报
+from redactor import CATEGORIES
 
 MODEL_SUBDIR = Path("models") / "ner"
 MODEL_META_FILE = "model_meta.json"
@@ -45,6 +46,8 @@ LABEL_MAP = {
     "LOC": "ADDRESS", "ADDRESS": "ADDRESS", "NS": "ADDRESS",
     "LOCATION": "ADDRESS",
 }
+# 30 类新标签使用原类别 key；同时保留上面的旧模型别名，实现新旧模型兼容
+LABEL_MAP.update({category: category for category in CATEGORIES})
 
 
 # =====================================================================

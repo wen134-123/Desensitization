@@ -12,13 +12,19 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from redactor import CATEGORIES as CATEGORY_DEFINITIONS
+
 DEFAULT_OUTPUT_DIR = ROOT / "datasets" / "ner" / "raw_feedback" / "imported"
-CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+CATEGORIES = set(CATEGORY_DEFINITIONS)
 
 
 def _read_csv(path: Path) -> list[dict]:

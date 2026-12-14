@@ -16,10 +16,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import redactor
-from ner_backend import OnnxNer
+from ner_backend import LABEL_MAP, OnnxNer
 from ner_filters import filter_hits
 
-NER_CATEGORIES = ("PERSON", "COMPANY", "ADDRESS")
+NER_CATEGORIES = tuple(redactor.CATEGORIES)
+EXPECTED_LABEL_COUNT = len(NER_CATEGORIES) * 4 + 1
 DOMAINS = (
     "bidding_finance",
     "legal",
@@ -75,6 +76,27 @@ def build_structured_cases() -> list[dict]:
             raise RuntimeError(f"structured case value missing: {value}")
         expected.append({"start": start, "end": start + len(value), "label": category, "entity": value})
     return [{"domain": "structured_fields", "text": text, "spans": expected}]
+
+
+def check_model_labels(model_dir: Path) -> tuple[bool, str]:
+    """校验模型确实训练了 30 类：labels.json 必须覆盖全部类别且共 30×4+1 个 BMESO 标签。"""
+    labels_path = model_dir / "labels.json"
+    if not labels_path.exists():
+        return False, "缺少 labels.json"
+    try:
+        labels = json.loads(labels_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False, "labels.json 无法解析"
+    covered = set()
+    for label in labels:
+        _, _, kind = str(label).partition("-")
+        category = LABEL_MAP.get(kind.upper())
+        if category:
+            covered.add(category)
+    missing = sorted(set(NER_CATEGORIES) - covered)
+    if missing:
+        return False, f"缺少 {len(missing)} 类（如 {missing[0]}），标签数 {len(labels)}"
+    return len(labels) == EXPECTED_LABEL_COUNT, f"{len(labels)} 个标签，覆盖 {len(covered)} 类"
 
 
 def evaluate_ner(model_dir: Path, dataset_path: Path) -> dict:
@@ -343,6 +365,7 @@ def main() -> None:
     structured = evaluate_structured()
     regression = run_regression()
     recall_gate = evaluate_recall_gate()
+    labels_ok, labels_detail = check_model_labels(args.model)
     consistency = {"enabled": bool(args.check_consistency), "passed": True, "checked_formulae": 0, "failures": [], "warnings": []}
     if args.check_consistency:
         if not args.mapping:
@@ -353,6 +376,11 @@ def main() -> None:
             consistency["enabled"] = True
 
     checks = [
+        {
+            "name": "模型覆盖 30 类敏感信息",
+            "passed": labels_ok,
+            "detail": labels_detail,
+        },
         {
             "name": "NER 总样本量",
             "passed": ner["sample_count"] >= args.min_total_samples,

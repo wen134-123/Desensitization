@@ -15,8 +15,9 @@ if str(ROOT) not in sys.path:
 
 from ner_backend import OnnxNer
 from ner_filters import filter_hits
+from redactor import CATEGORIES as CATEGORY_DEFINITIONS
 
-CATEGORIES = ("PERSON", "COMPANY", "ADDRESS")
+CATEGORIES = tuple(CATEGORY_DEFINITIONS)
 
 
 def load_feedback() -> list[dict]:

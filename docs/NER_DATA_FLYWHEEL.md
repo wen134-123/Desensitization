@@ -1,7 +1,7 @@
 # NER 数据飞轮与小模型领域微调实现方案
 
 > 目标：在不依赖大量真实材料的前提下，建立“识别 → 人工确认 → 样本沉淀 → 规则/测试/模型更新 → 回归评估”的闭环，持续降低误报率和漏报率。  
-> 适用范围：当前 `ner_backend.py` 中的 `PERSON`、`COMPANY`、`ADDRESS` 三类上下文敏感实体。`IDCARD / PHONE / EMAIL / DOCNO / AMOUNT / DATE / BANK / VEHICLE` 等结构化字段继续优先用规则和正则，不建议全部转成 NER 模型。  
+> 适用范围：与 `redactor.CATEGORIES` 一致的 30 类敏感信息，全部支持反馈样本沉淀与 NER 微调。`PERSON`、`COMPANY`、`ADDRESS` 保留既有模型标签兼容；`IDCARD / PHONE / EMAIL / DOCNO / AMOUNT / DATE / BANK / VEHICLE` 等结构化字段在参与训练的同时继续保留规则识别，形成双保险。
 > 隐私边界：所有飞轮数据默认只写入本机项目或用户数据目录；云端上传默认关闭。用户显式勾选并逐条确认后，只上传其选择的复核片段，不上传完整文档、映射文件或口令。高风险领域默认只上传判定与实体哈希。如使用大模型辅助造数，只使用虚构模板或已人工脱敏后的片段。
 
 ## 1. 为什么这套方案适合当前模型
@@ -348,7 +348,7 @@ Worker 会把清单里的 `download_key` 转成可下载的 HTTPS 地址，客�
 
 ```text
 1. 是否属于结构化字段？
-   是 → 修正 redactor.py 正则/词库，不进入 NER 微调。
+   是 → 修正 redactor.py 正则/词库，同时保留确认后的实体样本参与 NER 微调，形成双保险。
 
 2. 是否是稳定泛指、模板词、抽象词？
    是 → ner_filters.py 增加通用校验或裁边。
@@ -407,16 +407,18 @@ run_case("R5-OK-1", "COMPANY", "电力集团负责实施本项目", True)
 
 ### 7.1 训练目标
 
-只训练上下文敏感的 token 分类：
+训练全部 30 类敏感信息的 token 分类，共 `30 × 4 + 1 = 121` 个 BMESO 标签。为兼容既有模型，`COMPANY` 和 `ADDRESS` 分别沿用 `ORGANIZATION` 和 `LOCATION` 标签名，其余类别直接使用官网类别 key：
 
 ```text
 O
 B-PERSON M-PERSON E-PERSON S-PERSON
-B-COMPANY M-COMPANY E-COMPANY S-COMPANY
-B-ADDRESS M-ADDRESS E-ADDRESS S-ADDRESS
+B-ORGANIZATION M-ORGANIZATION E-ORGANIZATION S-ORGANIZATION
+B-LOCATION M-LOCATION E-LOCATION S-LOCATION
+B-PHONE M-PHONE E-PHONE S-PHONE
+……其余类别均使用相同的 B/M/E/S 结构
 ```
 
-如果继续兼容当前 `models/ner/labels.json` 的 BMESO 格式，转换器必须保持现有标签顺序或导出新的 `labels.json`。
+训练前必须显式补齐全部 121 个标签，不能依赖 HanLP 从当前训练批次自动推断，否则缺少单字实体的类别会漏掉 S 标签。导出时生成与分类层一致的 `labels.json`，并保留旧客户端对 `ORGANIZATION / LOCATION / PERSON` 的解码兼容。
 
 ### 7.2 推荐脚本
 

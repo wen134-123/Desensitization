@@ -22,9 +22,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from redactor import CATEGORIES
 from tools.ner_training_data import build_training_samples, load_jsonl, load_local_feedback
 
-LABEL_TO_TAG = {"PERSON": "PERSON", "COMPANY": "ORGANIZATION", "ADDRESS": "LOCATION"}
+# 保留原三类的模型标签名，确保旧客户端仍能解码；其余 27 类使用官网类别 key 直接训练
+LABEL_TO_TAG = {category: category for category in CATEGORIES}
+LABEL_TO_TAG.update({"PERSON": "PERSON", "COMPANY": "ORGANIZATION", "ADDRESS": "LOCATION"})
+MERGE_TYPES = list(dict.fromkeys(LABEL_TO_TAG.values()))
+MODEL_LABELS = ["O"] + [f"{prefix}-{category}" for category in MERGE_TYPES for prefix in "BMES"]
 MODEL_META_FILE = "model_meta.json"
 
 
@@ -45,6 +50,43 @@ class OnnxNerWrapper(torch.nn.Module):
         hidden = self.secondary_encoder(hidden, mask=attention_mask)
         logits = self.classifier(hidden)
         return logits[:, 1:-1]
+
+
+def prepare_model_labels(model) -> None:
+    """在 HanLP 扫描训练集前补齐标签，避免缺少单字样本时漏掉 S 标签。"""
+    model.vocabs.tag.unlock()
+    model.vocabs.tag.update(MODEL_LABELS)
+
+
+def prune_model_labels(model) -> None:
+    """移除预训练模型的无关标签，并按标签名保留已微调的分类层权重。"""
+    trained_labels = list(model.vocabs.tag.idx_to_token)
+    label_indices = {label: index for index, label in enumerate(trained_labels)}
+    missing = [label for label in MODEL_LABELS if label not in label_indices]
+    if missing:
+        raise RuntimeError(f"训练后的模型缺少标签: {missing}")
+
+    classifier = model.model.classifier
+    indices = torch.tensor([label_indices[label] for label in MODEL_LABELS], device=classifier.weight.device)
+    weight = classifier.weight.detach().index_select(0, indices).clone()
+    bias = classifier.bias.detach().index_select(0, indices).clone() if classifier.bias is not None else None
+    replacement = torch.nn.Linear(
+        classifier.in_features,
+        len(MODEL_LABELS),
+        bias=bias is not None,
+        device=weight.device,
+        dtype=weight.dtype,
+    )
+    with torch.no_grad():
+        replacement.weight.copy_(weight)
+        if bias is not None:
+            replacement.bias.copy_(bias)
+    model.model.classifier = replacement
+
+    vocab = type(model.vocabs.tag)(pad_token=None, unk_token=None)
+    vocab.update(MODEL_LABELS)
+    vocab.lock()
+    model.vocabs.tag = vocab
 
 
 def load_samples(user_feedback: bool, feedback_dir: Path | None = None) -> list[dict]:
@@ -202,6 +244,7 @@ def main() -> None:
     model = hanlp.load(hanlp_ner.MSRA_NER_ELECTRA_SMALL_ZH)
     best_dev_f1 = None
     if not args.export_only:
+        prepare_model_labels(model)
         summary = model.fit(
             train_records,
             dev_records,
@@ -218,12 +261,13 @@ def main() -> None:
             hard_constraint=False,
             max_seq_len=510,
             delimiter_in_entity="",
-            merge_types=["PERSON", "ORGANIZATION", "LOCATION"],
+            merge_types=MERGE_TYPES,
             secondary_encoder=model.config.secondary_encoder,
             finetune=True,
             devices=None,
             seed=args.seed,
         )
+        prune_model_labels(model)
         if isinstance(summary, dict):
             for key in ("best_dev_f1", "dev_f1", "f1"):
                 if key in summary:
@@ -248,6 +292,7 @@ def main() -> None:
             "model_version": args.model_version or args.output.name,
             "feedback_dir": str(args.feedback_dir) if args.feedback_dir else "",
             "notes": "由云端反馈训练流程自动生成",
+            "trained_categories": list(CATEGORIES),
         },
     )
     if args.model_version:

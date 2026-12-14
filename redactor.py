@@ -740,7 +740,7 @@ def ner_hits(text: str, tok=None, ner=None, raw_hits: list[dict] | None = None) 
         category = str(item.get("category") or item.get("label") or "")
         start = int(item.get("start", -1))
         end = int(item.get("end", -1))
-        if category not in {"PERSON", "COMPANY", "ADDRESS"} or not 0 <= start < end <= len(text):
+        if category not in CATEGORIES or not 0 <= start < end <= len(text):
             continue
         value = text[start:end]
         if category == "PERSON" and not _person_ok(value, require_surname=True):

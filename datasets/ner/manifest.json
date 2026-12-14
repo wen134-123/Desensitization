@@ -1,9 +1,15 @@
 {
   "schema_version": 1,
-  "dataset_version": "v4-person-company",
-  "created_at": "2026-11-26",
+  "dataset_version": "v5-sensitive-30",
+  "created_at": "2026-12-14",
   "purpose": "bidredact-domain-ner",
-  "labels": ["PERSON", "COMPANY", "ADDRESS"],
+  "labels": [
+    "COMPANY", "PERSON", "PHONE", "IDCARD", "BANK", "EMAIL", "ADDRESS",
+    "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC",
+    "REG_CAPITAL", "AMOUNT_DEPOSIT", "MATERIAL_SPEC", "GOV_UNIT", "PUBLIC_PLACE",
+    "CODE", "CREDITCODE", "IDENTITY", "CONTACT", "ORGCODE", "DOCNO",
+    "PROJECTNAME", "FINANCE", "CERT", "VEHICLE", "DATE", "BRAND", "BANK_BRANCH"
+  ],
   "training_files": [
     "seed_core.jsonl",
     "synthetic.jsonl",

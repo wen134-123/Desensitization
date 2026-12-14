@@ -7,8 +7,10 @@ import json
 from pathlib import Path
 from typing import Iterable
 
+from redactor import CATEGORIES as CATEGORY_DEFINITIONS
+
 ROOT = Path(__file__).resolve().parents[1]
-CATEGORIES = {"PERSON", "COMPANY", "ADDRESS"}
+CATEGORIES = set(CATEGORY_DEFINITIONS)
 FEEDBACK_STATUSES = {"confirmed", "removed", "edited"}
 NEGATIVE_DECISIONS = {"reject", "removed", "rejected"}
 
