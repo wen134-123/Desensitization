@@ -1509,10 +1509,6 @@ ADMIN_UI_HTML = r"""<!doctype html>
     .tabs { flex: none; display: flex; flex-wrap: nowrap; gap: 2px; padding: 0 12px; height: 38px; align-items: center; background: #fff; border-bottom: 1px solid #edf2f8; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
     .tab { flex: none; border: 1px solid transparent; background: transparent; color: #24435c; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 13px; }
     .tab.active { background: #f2f7ff; color: #1664ff; }
-    .model-training-switch { flex: none; display: flex; gap: 8px; padding: 10px 12px 0; }
-    .model-training-switch[hidden] { display: none !important; }
-    .model-training-switch button { border: 1px solid #cfd8e3; background: #fff; color: #45526b; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .model-training-switch button.active { background: #1664ff; border-color: #1664ff; color: #fff; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; flex: none; }
     /* 创建时间范围选择：单个控件，先点起始日期再点结束日期 */
     .range-picker { position: relative; flex: none; }
@@ -1707,10 +1703,12 @@ ADMIN_UI_HTML = r"""<!doctype html>
     const GROUPS = [
       { key: "site", label: "官网业务", tables: ["site_plans", "site_banners", "announcements", "orders", "subscriptions", "activation_codes", "activations", "device_transfer_requests", "trial_requests", "invoices", "refund_requests"] },
       { key: "users", label: "用户与反馈", tables: ["users", "user_feedback"] },
-      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
+      { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "feedback_submission_privacy", "training_jobs"] },
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
     ];
     const CUSTOM_TABLES = ["site_plans", "site_banners", "announcements"];
+    // 「模型训练」tab 聚合的视图：训练任务、训练样本、发版任务统一由五个步骤块切换
+    const MODEL_TRAINING_VIEWS = ["training_jobs", "training_samples", "release_jobs"];
     const MANAGED_TABLES = ["orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests", "order_events", "auth_codes", "users", "user_feedback"];
     // 试用激活码不单独删除，随用户删除级联清理；时间筛选仍按 MANAGED_TABLES 开放
     const DELETABLE_TABLES = MANAGED_TABLES.filter((table) => table !== "trial_requests");
@@ -1750,8 +1748,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     }
 
     function groupFor(table) {
-      // 训练样本已并入「模型训练」tab，不再单独占一个 tab，但仍归属模型飞轮分组
-      const key = table === "training_samples" ? "model" : table;
+      // 训练样本、发版任务都并入「模型训练」tab，通过五个步骤块切换，不再单独占 tab
+      const key = MODEL_TRAINING_VIEWS.includes(table) ? "model" : table;
       const found = GROUPS.find((group) => group.tables.includes(key));
       return found ? found.key : GROUPS[0].key;
     }
@@ -1764,8 +1762,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     function selectGroup(groupKey) {
       activeGroup = groupKey;
       const tables = groupTables(groupKey);
-      // 训练样本视图挂在「模型训练」tab 下，切到模型飞轮分组时保持当前视图
-      const keepSampleView = groupKey === "model" && activeTable === "training_samples";
+      // 训练样本 / 发版任务视图挂在「模型训练」tab 下，切到模型飞轮分组时保持当前视图
+      const keepSampleView = groupKey === "model" && MODEL_TRAINING_VIEWS.includes(activeTable);
       activeTable = tables.includes(activeTable) || keepSampleView ? activeTable : tables[0];
       searchTerm = "";
       clearDateRangeState();
@@ -1846,7 +1844,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const hint = document.getElementById("flywheelHint");
       if (!wrap) return;
       // 五个训练步骤只在「模型训练」tab 内展示，其它 tab 不显示
-      if (activeTable !== "training_jobs" && activeTable !== "training_samples") {
+      if (!MODEL_TRAINING_VIEWS.includes(activeTable)) {
         wrap.hidden = true;
         if (hint) hint.hidden = true;
         return;
@@ -1932,11 +1930,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           <nav class="group-tabs">${GROUPS.map((group) => `<button class="group-tab ${group.key === activeGroup ? "active" : ""}" onclick="selectGroup('${group.key}')">${group.label}</button>`).join("")}</nav>
           <div class="header-actions"><button class="secondary" onclick="refresh()">刷新</button> <button class="secondary" onclick="exitAdmin()">退出</button></div>
         </header>
-        <div class="tabs">${groupTables(activeGroup).map((key) => `<button class="tab ${(key === activeTable || (key === "training_jobs" && activeTable === "training_samples")) ? "active" : ""}" data-key="${key}" onclick="selectTable('${key}')">${TABLES[key]}</button>`).join("")}</div>
-        <div id="modelTrainingSwitch" class="model-training-switch" ${activeTable === "training_jobs" || activeTable === "training_samples" ? "" : "hidden"}>
-          <button type="button" data-sub="training_jobs" class="${activeTable === "training_jobs" ? "active" : ""}" onclick="selectTable('training_jobs')">训练任务</button>
-          <button type="button" data-sub="training_samples" class="${activeTable === "training_samples" ? "active" : ""}" onclick="selectTable('training_samples')">训练样本</button>
-        </div>
+        <div class="tabs">${groupTables(activeGroup).map((key) => `<button class="tab ${(key === activeTable || (key === "training_jobs" && MODEL_TRAINING_VIEWS.includes(activeTable))) ? "active" : ""}" data-key="${key}" onclick="selectTable('${key}')">${TABLES[key]}</button>`).join("")}</div>
         <main>
           <div id="flywheelBanner" class="fw-banner" hidden></div>
           <div id="flywheelSteps" class="fw-steps" hidden></div>
@@ -1993,16 +1987,8 @@ ADMIN_UI_HTML = r"""<!doctype html>
     function setActiveTab() {
       document.querySelectorAll(".tab").forEach(item => item.classList.toggle(
         "active",
-        item.dataset.key === activeTable || (item.dataset.key === "training_jobs" && activeTable === "training_samples")
+        item.dataset.key === activeTable || (item.dataset.key === "training_jobs" && MODEL_TRAINING_VIEWS.includes(activeTable))
       ));
-      const modelSwitch = document.getElementById("modelTrainingSwitch");
-      if (modelSwitch) {
-        const inModelTraining = activeTable === "training_jobs" || activeTable === "training_samples";
-        modelSwitch.hidden = !inModelTraining;
-        modelSwitch.querySelectorAll("button").forEach(btn => {
-          btn.classList.toggle("active", btn.dataset.sub === activeTable);
-        });
-      }
       const custom = isCustomTable(activeTable);
       const searchInput = document.getElementById("search");
       if (searchInput) searchInput.hidden = custom;
@@ -2011,7 +1997,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const exportBtn = document.getElementById("exportBtn");
       if (exportBtn) exportBtn.hidden = activeTable !== "invoices";
       const trainingBtn = document.getElementById("trainingBtn");
-      if (trainingBtn) trainingBtn.hidden = !(activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "release_jobs");
+      if (trainingBtn) trainingBtn.hidden = !(activeTable === "feedback_submissions" || activeTable === "training_jobs" || activeTable === "training_samples" || activeTable === "release_jobs");
       const bulkBtn = document.getElementById("bulkDeleteSamplesBtn");
       if (bulkBtn) bulkBtn.hidden = activeTable !== "training_samples";
       const allBtn = document.getElementById("deleteAllSamplesBtn");
@@ -2024,11 +2010,11 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (mergeJobsBtn) mergeJobsBtn.hidden = activeTable !== "training_jobs";
       const cancelAllBtn = document.getElementById("cancelAllJobsBtn");
       if (cancelAllBtn) cancelAllBtn.hidden = activeTable !== "training_jobs";
-      // 训练步骤条只在「模型训练」tab（含其训练样本子视图）展示，切走时立即隐藏
+      // 训练步骤条只在「模型训练」tab（含训练样本、发版任务视图）展示，切走时立即隐藏
       const flywheelSteps = document.getElementById("flywheelSteps");
-      if (flywheelSteps && activeTable !== "training_jobs" && activeTable !== "training_samples") flywheelSteps.hidden = true;
+      if (flywheelSteps && !MODEL_TRAINING_VIEWS.includes(activeTable)) flywheelSteps.hidden = true;
       const flywheelHint = document.getElementById("flywheelHint");
-      if (flywheelHint && activeTable !== "training_jobs" && activeTable !== "training_samples") flywheelHint.hidden = true;
+      if (flywheelHint && !MODEL_TRAINING_VIEWS.includes(activeTable)) flywheelHint.hidden = true;
       const search = document.getElementById("search");
       if (search) search.placeholder = "搜索本表全部字段，支持中文状态（如 已支付）";
       const managed = MANAGED_TABLES.includes(activeTable);
