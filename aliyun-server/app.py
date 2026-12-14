@@ -62,8 +62,10 @@ FEEDBACK_RETENTION_DAYS = int(os.environ.get("FEEDBACK_RETENTION_DAYS", "180"))
 
 MAX_FEEDBACK_RECORDS = 2000
 MAX_EXPORT_RECORDS = 50000
-# 过渡期兜底：修复版客户端（标记落在记录指定的出现位置）发版时与 webapp.APP_VERSION 同步抬高
-CLIENT_MARKER_FIX_VERSION = (1, 0, 21)
+# 过渡期兜底：修复版客户端（标记落在记录指定的出现位置，webapp.py 用 span_start 而非 find 重定位）
+# 已在 b9c0cb9 合入源码但尚未打包发版；线上 ≤1.0.30 的安装包都不含该修复，故门槛必须 > 1.0.30。
+# 下个发版版本号（预期 1.0.31）发布时，与此处同步：修复版客户端发版时与 webapp.APP_VERSION 对齐。
+CLIENT_MARKER_FIX_VERSION = (1, 0, 31)
 # 两类被跳过的云端样本分开计数：truncated=标记切片与实体不同串；misaligned=旧版客户端重复实体错位
 MARKER_TRUNCATED_SKIPS = 0
 MARKER_MISALIGNED_SKIPS = 0

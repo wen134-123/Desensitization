@@ -101,11 +101,16 @@ def main() -> int:
           all(row["text"][span["start"]:span["end"]] == span["entity"]
               for row in train_rows for span in row["spans"]),
           str([row["spans"] for row in train_rows]))
-    # 版本门槛按数值比较：新版本客户端允许重复实体，旧版/空版本一律丢弃
+    # 版本门槛按数值比较：≥修复版客户端允许重复实体，旧版/空版本一律丢弃。
+    # 门槛为 1.0.31（线上 ≤1.0.30 不含标记修复），故 1.0.21/1.0.30 仍判错位。
     dup_fixed = "甲方北京华筑建设有限公司与乙方⟦华筑建设⟧签署合同"
     dup_old = "甲方北京⟦华筑建设⟧有限公司与乙方华筑建设签署合同"
-    check("新版客户端重复实体样本放行",
-          app.marker_skip_reason(dup_fixed, "华筑建设", "华筑建设", "1.0.21") is None)
+    check("新版客户端(>=门槛)重复实体样本放行",
+          app.marker_skip_reason(dup_fixed, "华筑建设", "华筑建设", "1.0.31") is None)
+    check("线上1.0.30不含标记修复，重复实体仍判错位",
+          app.marker_skip_reason(dup_old, "华筑建设", "华筑建设", "1.0.30") == "misaligned")
+    check("1.0.21低于门槛也判错位",
+          app.marker_skip_reason(dup_old, "华筑建设", "华筑建设", "1.0.21") == "misaligned")
     check("旧版客户端重复实体样本判错位",
           app.marker_skip_reason(dup_old, "华筑建设", "华筑建设", "1.0.20") == "misaligned")
     check("版本号按数值比较而非字符串",
