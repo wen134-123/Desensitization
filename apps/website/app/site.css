@@ -1689,6 +1689,45 @@ img.scenario-tab-icon { width: 42px; height: 42px; object-fit: contain; }
 }
 .account-license p { margin: 0; }
 .account-license span { color: #64748b; }
+.license-expiry-tip {
+  margin-top: 4px !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff8e8;
+  border: 1px solid #f5dfae;
+  color: #8a5a00 !important;
+  font-weight: 700;
+  line-height: 1.7;
+}
+.license-renew-btn { margin-left: 10px; padding: 6px 14px; font-size: 13px; }
+.invoice-issued-tip {
+  margin-top: 8px !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eaf7ef;
+  border: 1px solid #c9e9d6;
+  color: #15803d;
+  font-weight: 700;
+}
+.transfer-item {
+  padding: 14px 18px;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  background: #fff;
+}
+.transfer-item p { margin: 0 0 6px; }
+.transfer-item p:last-child { margin-bottom: 0; }
+.status-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.status-chip.status-done { background: #e9f8ef; color: #15803d; }
+.status-chip.status-pending { background: #fef4e6; color: #b45309; }
+.status-chip.status-alert { background: #fdecec; color: #b91c1c; }
 .trial-code {
   margin-left: 2px;
   padding: 1px 8px;

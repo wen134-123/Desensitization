@@ -325,9 +325,11 @@
         badge.title = (status.customer ? planName + " · 授权给：" + status.customer : planName) + (status.message ? "\n" + status.message : "");
         show(badge);
       }
+      applyExpiryReminder(status);
       return;
     }
     show(overlay);
+    hide($("licenseExpiryBar"));
     hide($("licenseClose"));
     document.body.classList.add("locked");
     if (badge) {
@@ -336,6 +338,22 @@
       show(badge);
     }
     if (status.message) setAlert($("licenseMsg"), status.message, "error");
+  }
+
+  function applyExpiryReminder(status) {
+    var bar = $("licenseExpiryBar");
+    var text = $("licenseExpiryText");
+    if (!bar || !text) return;
+    var days = Number(status.days_left || 0);
+    var shouldShow = status.valid && !status.dev && !status.in_grace && days <= 7;
+    if (!shouldShow) { hide(bar); return; }
+    var expires = status.expires_at ? String(status.expires_at).slice(0, 10).replace(/-/g, "/") : "";
+    if (days <= 0) {
+      text.textContent = "授权今天到期，到期后软件将停止使用，请尽快续费。";
+    } else {
+      text.textContent = "授权将在 " + days + " 天后到期" + (expires ? "（" + expires + "）" : "") + "，到期后软件将停止使用，请及时续费。";
+    }
+    show(bar);
   }
 
   function checkLicense() {
@@ -421,6 +439,11 @@
     $("licenseCode").addEventListener("keydown", function (e) { if (e.key === "Enter") confirmActivate(); });
     var openBtn = $("licenseOpenBtn");
     if (openBtn) openBtn.addEventListener("click", openLicensePanel);
+    var renewBtn = $("licenseExpiryRenew");
+    if (renewBtn) renewBtn.addEventListener("click", function () {
+      fetch("/api/app/open-url?url=" + encodeURIComponent("https://sxwork.top/buy"), { headers: { Accept: "application/json" } })
+        .catch(function () {});
+    });
     var closeBtn = $("licenseClose");
     if (closeBtn) closeBtn.addEventListener("click", closeLicensePanel);
     document.addEventListener("keydown", function (e) {

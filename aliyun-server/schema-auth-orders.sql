@@ -202,3 +202,34 @@ CREATE INDEX IF NOT EXISTS idx_user_feedback_created
   ON user_feedback(created_at);
 CREATE INDEX IF NOT EXISTS idx_user_feedback_status
   ON user_feedback(status, created_at);
+
+CREATE TABLE IF NOT EXISTS device_transfer_requests (
+  id TEXT PRIMARY KEY,
+  transfer_no TEXT NOT NULL UNIQUE,
+  order_no TEXT NOT NULL,
+  activation_code TEXT NOT NULL,
+  email TEXT NOT NULL COLLATE NOCASE,
+  old_machines TEXT,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  admin_note TEXT,
+  handled_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_device_transfer_status
+  ON device_transfer_requests(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_device_transfer_order
+  ON device_transfer_requests(order_no, created_at);
+-- 同一激活码同时只允许一条待审核的换机申请
+CREATE UNIQUE INDEX IF NOT EXISTS idx_device_transfer_pending_code
+  ON device_transfer_requests(order_no, activation_code) WHERE status = 'pending';
+
+-- 换机审核通过后解绑的旧设备，禁止再次用同一激活码绑定
+CREATE TABLE IF NOT EXISTS activation_device_blocks (
+  activation_code TEXT NOT NULL,
+  machine_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (activation_code, machine_id)
+);

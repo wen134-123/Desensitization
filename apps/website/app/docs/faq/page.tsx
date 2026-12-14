@@ -23,7 +23,7 @@ export default function FaqPage() {
           <details><summary>Windows 提示「Windows 已保护你的电脑」</summary><p>安装包暂未做代码签名。点击「更多信息」→「仍要运行」即可。若被安全软件拦截，请把安装包加入信任或排除项。</p></details>
           <details><summary>Windows 安装后打开是白屏或直接退出</summary><p>多数是缺少 Microsoft Edge WebView2 运行时。安装微软官方的 WebView2 Runtime 后重新打开即可，详见 <Link href="/docs/install#windows">安装与故障排查</Link>。</p></details>
           <details><summary>试用怎么领取，多久开始计时？</summary><p>用邮箱注册后自动发放 3 天试用激活码，从该激活码首次激活时开始计算，而不是从注册时开始。</p></details>
-          <details><summary>提示激活码已绑定其他设备</summary><p>一个激活码只能绑定一台设备。换机请通过支持邮箱提供订单号与激活码，由支持人员协助处理。</p></details>
+          <details><summary>提示激活码已绑定其他设备</summary><p>一个激活码只能绑定一台设备。换机请在 <Link href="/account#device-transfer">订单查询 → 换机申请</Link> 提交订单号与激活码，管理员审核通过后原设备自动失效，在新设备输入同一激活码即可继续使用剩余天数。</p></details>
         </div>
       </section>
 

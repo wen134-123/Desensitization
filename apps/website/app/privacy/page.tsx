@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import { DocsPager, DocsSidebar } from "@/components/docs-nav";
 import { legalGroups, legalPages } from "@/lib/legal";
+
+export const metadata: Metadata = {
+  title: "隐私政策",
+  description: "遂新脱敏隐私政策：文档识别与脱敏全程在本机完成，不上传文档；官网账号、订单、支付与开票数据的处理方式与用户权利说明。",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (

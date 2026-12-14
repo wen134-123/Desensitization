@@ -129,6 +129,18 @@ export type UserFeedback = {
   handled_at?: string | null;
 };
 
+export type DeviceTransfer = {
+  transfer_no: string;
+  order_no: string;
+  activation_code: string;
+  email: string;
+  reason?: string | null;
+  status: "pending" | "approved" | "rejected";
+  admin_note?: string | null;
+  handled_at?: string | null;
+  created_at: string;
+};
+
 function authHeaders(): Record<string, string> {
   if (typeof window === "undefined") return {};
   const token = localStorage.getItem(TOKEN_KEY);
@@ -303,4 +315,21 @@ export function requestRefund(input: { order_no: string; activation_code?: strin
     "/api/v1/orders/refund-request",
     { method: "POST", body: JSON.stringify(input) },
   );
+}
+
+export function requestDeviceTransfer(input: {
+  order_no: string;
+  activation_code: string;
+  email: string;
+  reason?: string;
+}) {
+  return request<{ ok: boolean; already_pending?: boolean; transfer: DeviceTransfer }>(
+    "/api/v1/device-transfers",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
+export function fetchDeviceTransfers(orderNo: string, email: string) {
+  const params = new URLSearchParams({ order_no: orderNo, email });
+  return request<{ transfers: DeviceTransfer[] }>(`/api/v1/device-transfers?${params.toString()}`);
 }

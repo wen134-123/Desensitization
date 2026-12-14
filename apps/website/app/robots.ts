@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/account", "/checkout", "/admin", "/api/"],
+      disallow: ["/account", "/checkout", "/activate", "/help", "/admin", "/api/"],
     },
     sitemap: "https://sxwork.top/sitemap.xml",
   };

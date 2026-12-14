@@ -33,7 +33,7 @@ export default function SupportPage() {
       <section className="docs-section" id="activation-issues">
         <h2>激活与换机排查</h2>
         <div className="faq-grid docs-faq-grid">
-          <details><summary>提示激活码已绑定其他设备</summary><p>一个激活码只能绑定一台设备。需要换机时，请通过支持邮箱提供订单号和激活码，由支持人员协助处理；不要在官网或邮件中附带文档内容。</p></details>
+          <details><summary>提示激活码已绑定其他设备</summary><p>一个激活码只能绑定一台设备。需要换机时，在 <Link href="/account#device-transfer">订单查询 → 换机申请</Link> 提交订单号与激活码，管理员审核通过后原设备会自动失效，在新设备输入同一激活码即可继续使用剩余天数；不要在官网或邮件中附带文档内容。</p></details>
           <details><summary>提示授权已过期</summary><p>前往购买页续费，或在个人中心核对当前邮箱下的订阅与激活码状态。续费后在客户端重新激活或同步授权。</p></details>
           <details><summary>激活请求无法完成</summary><p>检查网络、激活码是否完整，以及系统时间是否正确。激活码不区分大小写，首尾空格会自动忽略。</p></details>
           <details><summary>重装系统后还能使用吗？</summary><p>使用原激活码重新激活即可。若系统更换导致设备标识变化、无法通过校验，请联系支持处理。</p></details>

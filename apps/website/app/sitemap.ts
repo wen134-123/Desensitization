@@ -6,6 +6,7 @@ const routes = [
   "",
   "/download",
   "/buy",
+  "/feedback",
   "/docs",
   "/docs/product",
   "/docs/industries",

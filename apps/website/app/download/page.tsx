@@ -43,6 +43,29 @@ export default function DownloadPage() {
       <section className="section-v2" style={{ paddingTop: 0 }}>
         <div className="container">
           <div className="section-head-v2">
+            <span>能力边界</span>
+            <h2>能做什么，不能做什么</h2>
+          </div>
+          <div className="steps-3">
+            <article className="step-card">
+              <h3>支持的文件</h3>
+              <p>Word 文档（.docx）以及纯文本 .txt / .md / .markdown，单个文件最大 800MB；脱敏导出为 .docx。</p>
+            </article>
+            <article className="step-card">
+              <h3>暂不支持</h3>
+              <p>PDF、Excel、扫描件、图片（含 OCR）、印章与手写签名。这类内容请在导出后人工检查，或提前转换为 .docx。</p>
+            </article>
+            <article className="step-card">
+              <h3>识别边界</h3>
+              <p>识别结果必须人工复核后再导出；表格、页眉页脚、批注等复杂版式请重点核对，避免漏改。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="section-v2" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="section-head-v2">
             <span>试用与授权</span>
             <h2>先验证，再决定买不买</h2>
           </div>

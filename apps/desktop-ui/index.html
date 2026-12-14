@@ -81,6 +81,12 @@
         <button id="announcementClose" class="announce-close" type="button" aria-label="关闭公告">×</button>
       </div>
 
+      <div id="licenseExpiryBar" class="license-expiry-bar hidden" role="status" aria-live="polite">
+        <span class="license-expiry-tag">到期提醒</span>
+        <span id="licenseExpiryText" class="license-expiry-text"></span>
+        <button id="licenseExpiryRenew" class="license-expiry-renew" type="button">去续费</button>
+      </div>
+
       <ol class="steps">
         <li><button id="stepBtn1" class="step-btn active" type="button"><b>1</b><span>上传标书</span></button></li>
         <li><button id="stepBtn2" class="step-btn" type="button" disabled><b>2</b><span>复核识别结果</span></button></li>

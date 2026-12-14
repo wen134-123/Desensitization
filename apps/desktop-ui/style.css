@@ -335,6 +335,45 @@ code {
 .announcement-full-body p:last-child { margin-bottom: 0; }
 .announcement-full-body strong, .announcement-full-body b { font-weight: 700; }
 
+/* 授权到期前 7 天提醒条 */
+.license-expiry-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 14px;
+  border: 1px solid #f5dfae;
+  border-radius: 10px;
+  background: #fff8e8;
+  color: #8a5a00;
+  font-size: 13px;
+  font-weight: 700;
+}
+.license-expiry-bar.hidden { display: none; }
+.license-expiry-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #b45309;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.license-expiry-text { flex: 1; min-width: 0; line-height: 1.6; }
+.license-expiry-renew {
+  flex: none;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #2b6fff;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.license-expiry-renew:hover { background: #1d5ce0; }
+
 .steps {
   display: none;
   align-items: center;

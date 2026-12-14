@@ -133,3 +133,25 @@ curl -I https://你的域名/
 ```
 
 再验证：首页静态资源、注册验证码、登录订单、创建订单、标记支付、下载安装包、客户端检查更新、复核反馈上传。
+
+## 8. 运维：数据库备份与巡检告警
+
+备份脚本 `deploy/backup-db.sh` 使用 SQLite 在线备份 API，服务运行中也能安全备份，默认保留 14 天：
+
+```bash
+sudo /opt/bidredact/deploy/backup-db.sh
+# 写入 crontab：每天 03:17 备份
+17 3 * * * /opt/bidredact/deploy/backup-db.sh >> /var/log/bidredact-backup.log 2>&1
+```
+
+巡检脚本 `deploy/watchdog.py` 每 5 分钟检查站点存活、HTTPS 证书剩余天数、磁盘使用率和备份新鲜度，
+异常时通过 Resend 邮件告警（收件人取 `.env` 的 `ALERT_EMAIL_TO`，同一异常 6 小时内不重复提醒），恢复后发送恢复通知：
+
+```bash
+python3 /opt/bidredact/deploy/watchdog.py
+# 写入 crontab
+*/5 * * * * /usr/bin/python3 /opt/bidredact/deploy/watchdog.py >> /var/log/bidredact-watchdog.log 2>&1
+```
+
+建议同时开启阿里云「云监控 → 站点监控」，对 `https://你的域名/healthz` 做 1 分钟探测，作为脚本之外的兜底。
+备份文件位于 `/var/lib/bidredact/backups`，建议定期用 `scp` 拉回本地或同步到对象存储做异地副本。

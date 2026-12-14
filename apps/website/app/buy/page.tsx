@@ -48,7 +48,7 @@ export default function BuyPage() {
             </article>
             <article className="step-card">
               <h3>在本机激活</h3>
-              <p>打开客户端输入激活码，完成本机绑定即可。需要换机时请联系支持渠道处理。详见 <Link href="/docs/quickstart#activation">激活指引</Link>。</p>
+              <p>打开客户端输入激活码，完成本机绑定即可。需要换机时可在 <Link href="/account#device-transfer">订单查询 → 换机申请</Link> 提交，审核通过后原设备自动失效。详见 <Link href="/docs/quickstart#activation">激活指引</Link>。</p>
             </article>
           </div>
         </div>
@@ -71,7 +71,7 @@ export default function BuyPage() {
             </details>
             <details>
               <summary>换电脑怎么办？</summary>
-              <p>激活码绑定当前设备。需要换机时，请通过支持邮箱提供订单号和激活码，由支持人员协助处理。</p>
+              <p>激活码绑定当前设备。需要换机时，在 <Link href="/account#device-transfer">换机申请</Link> 提交订单号与激活码，审核通过后可在新设备继续激活，剩余天数不变。</p>
             </details>
             <details>
               <summary>一台设备算几个授权？</summary>

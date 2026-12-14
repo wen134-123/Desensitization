@@ -1235,6 +1235,18 @@ class RefundDecision(BaseModel):
     note: str = Field(default="", max_length=300)
 
 
+class DeviceTransferRequest(BaseModel):
+    order_no: str = Field(default="", max_length=40)
+    activation_code: str = Field(default="", max_length=80)
+    email: str = Field(default="", max_length=254)
+    reason: str = Field(default="", max_length=300)
+
+
+class DeviceTransferDecision(BaseModel):
+    status: Literal["approved", "rejected"]
+    note: str = Field(default="", max_length=300)
+
+
 class InvoiceRequest(BaseModel):
     order_no: str = Field(max_length=40)
     activation_code: str = Field(default="", max_length=80)
@@ -1320,6 +1332,7 @@ ADMIN_TABLES = {
     "subscriptions": "订阅授权",
     "activation_codes": "激活码",
     "activations": "激活记录",
+    "device_transfer_requests": "换机申请",
     "trial_requests": "试用资格",
     "feedback_submissions": "识别反馈提交",
     "feedback_records": "识别反馈记录",
@@ -1378,6 +1391,12 @@ ADMIN_COLUMN_LABELS = {
         "id": "记录 ID", "order_no": "订单号", "code": "激活码",
         "slot": "设备序号", "device_limit": "可绑定设备数", "created_at": "创建时间",
         "revoked_at": "退款作废时间", "refund_no": "退款编号",
+    },
+    "device_transfer_requests": {
+        "id": "记录 ID", "transfer_no": "申请编号", "order_no": "订单号",
+        "activation_code": "激活码", "email": "下单邮箱", "old_machines": "原设备机器码",
+        "reason": "申请说明", "status": "状态", "admin_note": "处理说明",
+        "created_at": "申请时间", "handled_at": "处理时间", "updated_at": "更新时间",
     },
     "subscriptions": {
         "id": "订阅 ID", "order_id": "订单 ID", "order_no": "订单号", "user_id": "用户 ID",
@@ -1452,6 +1471,9 @@ ADMIN_FILTER_ALIASES = {
     },
     "refund_requests": {
         "status": {"待审核": "pending", "已退款": "approved", "已驳回": "rejected"},
+    },
+    "device_transfer_requests": {
+        "status": {"待审核": "pending", "已通过": "approved", "已驳回": "rejected"},
     },
     "user_feedback": {
         "status": {"待处理": "new", "已处理": "handled"},
@@ -1679,7 +1701,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
     const TABLES = __TABLES_JSON__;
     const COLUMN_LABELS = __COLUMN_LABELS_JSON__;
     const GROUPS = [
-      { key: "site", label: "官网业务", tables: ["site_plans", "site_banners", "announcements", "orders", "subscriptions", "activation_codes", "activations", "trial_requests", "invoices", "refund_requests"] },
+      { key: "site", label: "官网业务", tables: ["site_plans", "site_banners", "announcements", "orders", "subscriptions", "activation_codes", "activations", "device_transfer_requests", "trial_requests", "invoices", "refund_requests"] },
       { key: "users", label: "用户与反馈", tables: ["users", "user_feedback"] },
       { key: "model", label: "模型飞轮", tables: ["feedback_submissions", "feedback_records", "training_samples", "feedback_submission_privacy", "training_jobs", "release_jobs"] },
       { key: "system", label: "系统审计", tables: ["order_events", "auth_codes"] },
@@ -2258,6 +2280,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const labels = COLUMN_LABELS[data.table] || {};
       const isInvoice = data.table === "invoices";
       const isRefund = data.table === "refund_requests";
+      const isDeviceTransfer = data.table === "device_transfer_requests";
       const isOrders = data.table === "orders";
       const isUsers = data.table === "users";
       const isFeedbackSubmission = data.table === "feedback_submissions";
@@ -2270,6 +2293,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         orders: { pending: "待支付", paid: "已支付", refunded: "已退款", cancelled: "已取消" },
         invoices: { pending: "待开具", issued: "已开具", rejected: "已驳回", cancelled: "已撤销" },
         refund_requests: { pending: "待审核", approved: "已退款", rejected: "已驳回" },
+        device_transfer_requests: { pending: "待审核", approved: "已通过", rejected: "已驳回" },
         user_feedback: { new: "待处理", handled: "已处理" },
         trial_requests: { pending: "待发放", issued: "已发放", activated: "已激活" },
         training_jobs: { pending: "待领取", running: "训练中", completed: "已完成", failed: "失败" },
@@ -2287,6 +2311,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           order_created: "创建订单", paid: "支付成功", activated: "激活",
           refund_requested: "申请退款", refunded: "整单退款", code_refunded: "激活码退款",
           refund_manual: "管理员手动退款",
+          device_transfer_requested: "申请换机", device_transfer_approved: "换机通过",
         },
         decision: { accept: "采纳", reject: "不采纳" },
         requested_by: { admin: "后台", admin_merge: "合并重训" },
@@ -2334,11 +2359,13 @@ ADMIN_UI_HTML = r"""<!doctype html>
         return value;
       };
       const isFeedback = data.table === "user_feedback";
-      const actionHead = isDeletable || isInvoice || isRefund || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
+      const actionHead = isDeletable || isInvoice || isRefund || isDeviceTransfer || isFeedback || isOrders || isFeedbackSubmission || isTrainingJob || isReleaseJob || isTrainingSample ? '<th class="actions">操作</th>' : "";
       const baseActionCell = (row) => isInvoice
         ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="issueInvoice('${row.invoice_no}')">开具</button><button class="link-btn" onclick="rejectInvoice('${row.invoice_no}')">驳回</button>` : ""}</td>`
         : isRefund
           ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="decideRefund('${row.refund_no}','approved')">批准</button><button class="link-btn danger" onclick="decideRefund('${row.refund_no}','rejected')">驳回</button>` : ""}</td>`
+          : isDeviceTransfer
+            ? `<td class="actions">${row.status === "pending" ? `<button class="link-btn" onclick="decideDeviceTransfer('${row.transfer_no}','approved')">通过换机</button><button class="link-btn danger" onclick="decideDeviceTransfer('${row.transfer_no}','rejected')">驳回</button>` : ""}</td>`
           : isFeedback
             ? `<td class="actions">${row.status === "new" ? `<button class="link-btn" onclick="handleFeedback('${row.feedback_no}')">标记已处理</button>` : ""}</td>`
             : isFeedbackSubmission
@@ -2527,6 +2554,29 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) { alert(payload.detail || payload.error || "操作失败"); return; }
       alert(status === "approved" ? "已通过支付宝原路退款，激活码已作废" : "已驳回退款申请");
+      refresh();
+    }
+
+    async function decideDeviceTransfer(transferNo, status) {
+      const label = status === "approved" ? "通过换机" : "驳回换机";
+      const hint = status === "approved"
+        ? `${label} ${transferNo}\n备注（选填）：`
+        : `${label} ${transferNo}\n请填写驳回原因（会展示给用户）：`;
+      const note = window.prompt(hint, "");
+      if (note === null) return;
+      if (status === "approved" && !window.confirm(`确认通过 ${transferNo}？\n将解除该激活码在原设备上的绑定并加入黑名单，原设备联网后立即失效；用户在新设备输入同一激活码即可继续使用剩余天数。`)) return;
+      const response = await fetch(`/api/v1/admin/device-transfers/${encodeURIComponent(transferNo)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}`
+        },
+        body: JSON.stringify({ status, note })
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(payload.detail || payload.error || "操作失败"); return; }
+      alert(status === "approved" ? "已解除旧设备绑定，用户可在新设备重新激活" : "已驳回换机申请");
       refresh();
     }
 
@@ -6771,6 +6821,212 @@ def lookup_order(payload: LookupRequest) -> dict[str, Any]:
 MOBILE_AGENT = re.compile(r"Android|iPhone|iPad|iPod|Mobile|HarmonyOS", re.I)
 
 
+def public_device_transfer(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "transfer_no": row["transfer_no"],
+        "order_no": row["order_no"],
+        "activation_code": row["activation_code"],
+        "email": row["email"],
+        "reason": row["reason"],
+        "status": row["status"],
+        "admin_note": row["admin_note"],
+        "handled_at": row["handled_at"],
+        "created_at": row["created_at"],
+    }
+
+
+@app.post("/api/v1/device-transfers")
+def request_device_transfer(payload: DeviceTransferRequest, authorization: str = Header(default="")) -> dict[str, Any]:
+    """换机申请：审核通过后解绑旧设备，用户可在新设备用同一激活码继续使用剩余天数"""
+    session = read_session(authorization)
+    email = normalize_email(session["email"] if session else payload.email)
+    order_no = compact(payload.order_no, 40).upper()
+    code = compact(payload.activation_code, 80).upper()
+    if not is_valid_email(email) or not order_no or not code:
+        raise HTTPException(status_code=400, detail="请填写订单号、下单邮箱与激活码")
+    connection = connect_db()
+    try:
+        order = connection.execute(
+            "SELECT * FROM orders WHERE order_no = ? AND email = ?", (order_no, email)
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="未找到匹配订单")
+        if order["status"] != "paid":
+            raise HTTPException(status_code=400, detail="仅已支付订单可申请换机")
+        codes = {item["code"]: item for item in order_activation_codes(connection, order)}
+        item = codes.get(code)
+        if item is None:
+            raise HTTPException(status_code=404, detail="该订单下未找到此激活码")
+        if item["refunded"]:
+            raise HTTPException(status_code=400, detail="该激活码已退款作废，无法换机")
+        pending_refund = connection.execute(
+            "SELECT 1 FROM refund_requests WHERE order_no = ? AND status = 'pending' "
+            "AND (activation_code = ? OR activation_code IS NULL)",
+            (order_no, code),
+        ).fetchone()
+        if pending_refund:
+            raise HTTPException(status_code=400, detail="该激活码正在退款审核中，无法申请换机")
+        if int(item["activated_devices"]) <= 0:
+            raise HTTPException(status_code=400, detail="该激活码尚未在任何设备激活，直接在新设备激活即可，无需换机")
+        existing = connection.execute(
+            "SELECT * FROM device_transfer_requests WHERE order_no = ? AND activation_code = ? "
+            "AND status = 'pending' ORDER BY created_at DESC LIMIT 1",
+            (order_no, code),
+        ).fetchone()
+        if existing is not None:
+            return {"ok": True, "already_pending": True, "transfer": public_device_transfer(existing)}
+        machines = [
+            row["machine_id"]
+            for row in connection.execute(
+                "SELECT machine_id FROM activations WHERE order_no = ? AND activation_code = ?",
+                (order_no, code),
+            ).fetchall()
+        ]
+        timestamp = now_iso()
+        transfer_no = f"DT-{datetime.now(timezone.utc).date().strftime('%Y%m%d')}-{random.randrange(100000):06d}"
+        with connection:
+            connection.execute(
+                """INSERT INTO device_transfer_requests
+                   (id, transfer_no, order_no, activation_code, email, old_machines, reason, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (str(uuid.uuid4()), transfer_no, order_no, code, email,
+                 json.dumps(machines, ensure_ascii=False), compact(payload.reason, 300) or None,
+                 timestamp, timestamp),
+            )
+            connection.execute(
+                "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'device_transfer_requested', ?, ?)",
+                (str(uuid.uuid4()), order["id"], transfer_no, timestamp),
+            )
+        row = connection.execute(
+            "SELECT * FROM device_transfer_requests WHERE transfer_no = ?", (transfer_no,)
+        ).fetchone()
+    finally:
+        connection.close()
+    return {"ok": True, "transfer": public_device_transfer(row)}
+
+
+@app.get("/api/v1/device-transfers")
+def list_device_transfers(
+    order_no: str = "", email: str = "", authorization: str = Header(default="")
+) -> dict[str, Any]:
+    """查询某个订单下的换机申请；游客需提供下单邮箱"""
+    session = read_session(authorization)
+    target_email = normalize_email(session["email"] if session else email)
+    target_order = compact(order_no, 40).upper()
+    if not target_order:
+        raise HTTPException(status_code=400, detail="请提供订单号")
+    if not is_valid_email(target_email):
+        raise HTTPException(status_code=400, detail="请提供下单邮箱")
+    connection = connect_db()
+    try:
+        order = connection.execute(
+            "SELECT id FROM orders WHERE order_no = ? AND email = ?", (target_order, target_email)
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="未找到匹配订单")
+        rows = connection.execute(
+            "SELECT * FROM device_transfer_requests WHERE order_no = ? ORDER BY created_at DESC LIMIT 20",
+            (target_order,),
+        ).fetchall()
+    finally:
+        connection.close()
+    return {"transfers": [public_device_transfer(row) for row in rows]}
+
+
+@app.post("/api/v1/admin/device-transfers/{transfer_no}")
+async def decide_device_transfer(
+    transfer_no: str,
+    payload: DeviceTransferDecision,
+    _: None = Depends(require_admin_token),
+) -> dict[str, Any]:
+    """审核换机申请：通过后解绑旧设备并拉黑，旧设备心跳立即失效"""
+    target = compact(transfer_no, 40).upper()
+    connection = connect_db()
+    try:
+        request_row = connection.execute(
+            "SELECT * FROM device_transfer_requests WHERE transfer_no = ?", (target,)
+        ).fetchone()
+        if request_row is None:
+            raise HTTPException(status_code=404, detail="未找到换机申请")
+        if request_row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="该申请已处理，请刷新后查看")
+        timestamp = now_iso()
+        note = compact(payload.note, 300) or None
+        order = connection.execute(
+            "SELECT * FROM orders WHERE order_no = ?", (request_row["order_no"],)
+        ).fetchone()
+        if payload.status == "approved":
+            if order is None or order["status"] != "paid":
+                raise HTTPException(status_code=400, detail="订单状态异常，无法通过换机申请")
+            code_row = connection.execute(
+                "SELECT * FROM activation_codes WHERE code = ?", (request_row["activation_code"],)
+            ).fetchone()
+            if code_row is not None and code_row["revoked_at"]:
+                raise HTTPException(status_code=400, detail="该激活码已作废，无法换机")
+            pending_refund = connection.execute(
+                "SELECT 1 FROM refund_requests WHERE order_no = ? AND status = 'pending' "
+                "AND (activation_code = ? OR activation_code IS NULL)",
+                (request_row["order_no"], request_row["activation_code"]),
+            ).fetchone()
+            if pending_refund:
+                raise HTTPException(status_code=400, detail="该激活码正在退款审核中，请先处理退款")
+            machines = [
+                row["machine_id"]
+                for row in connection.execute(
+                    "SELECT machine_id FROM activations WHERE order_no = ? AND activation_code = ?",
+                    (request_row["order_no"], request_row["activation_code"]),
+                ).fetchall()
+            ]
+            with connection:
+                for machine in machines:
+                    connection.execute(
+                        "INSERT OR IGNORE INTO activation_device_blocks (activation_code, machine_id, created_at) "
+                        "VALUES (?, ?, ?)",
+                        (request_row["activation_code"], machine, timestamp),
+                    )
+                connection.execute(
+                    "DELETE FROM activations WHERE order_no = ? AND activation_code = ?",
+                    (request_row["order_no"], request_row["activation_code"]),
+                )
+                connection.execute(
+                    "UPDATE device_transfer_requests SET status = 'approved', admin_note = ?, handled_at = ?, "
+                    "updated_at = ?, old_machines = ? WHERE id = ? AND status = 'pending'",
+                    (note, timestamp, timestamp, json.dumps(machines, ensure_ascii=False), request_row["id"]),
+                )
+                if order is not None:
+                    connection.execute(
+                        "INSERT INTO order_events (id, order_id, event, detail, created_at) VALUES (?, ?, 'device_transfer_approved', ?, ?)",
+                        (str(uuid.uuid4()), order["id"], request_row["activation_code"], timestamp),
+                    )
+        else:
+            with connection:
+                connection.execute(
+                    "UPDATE device_transfer_requests SET status = 'rejected', admin_note = ?, handled_at = ?, "
+                    "updated_at = ? WHERE id = ? AND status = 'pending'",
+                    (note, timestamp, timestamp, request_row["id"]),
+                )
+        row = connection.execute(
+            "SELECT * FROM device_transfer_requests WHERE id = ?", (request_row["id"],)
+        ).fetchone()
+    finally:
+        connection.close()
+    if payload.status == "approved":
+        try:
+            await send_email(
+                row["email"],
+                f"遂新脱敏 换机申请已通过 {row['transfer_no']}",
+                (
+                    f"<p>您的换机申请 {row['transfer_no']} 已审核通过。</p>"
+                    f"<p>激活码 {row['activation_code']} 已解除原设备绑定，请在新设备上重新输入该激活码完成激活，"
+                    f"授权剩余天数与到期时间保持不变。</p>"
+                    f"<p>原设备将在下次联网时自动失效，如非本人操作请立即联系我们。</p>"
+                ),
+            )
+        except Exception as exc:
+            LOGGER.error("%s", exc)
+    return {"ok": True, "transfer": public_device_transfer(row)}
+
+
 def site_base_url(request: Request) -> str:
     configured = os.environ.get("SITE_BASE_URL", "").strip().rstrip("/")
     if configured:
@@ -6964,8 +7220,15 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
         if machine in machines:
             return {"ok": True, "order_no": order["order_no"], "devices_used": len(machines),
                     "devices_limit": limit, "already_active": True}
+        blocked = connection.execute(
+            "SELECT 1 FROM activation_device_blocks WHERE activation_code = ? AND machine_id = ?",
+            (code, machine),
+        ).fetchone()
+        if blocked is not None:
+            return {"ok": False, "error": "该设备已申请换机并解除绑定，请在新设备上激活，如需恢复请联系支持邮箱"}
         if len(machines) >= limit:
-            return {"ok": False, "error": f"该激活码已绑定 {limit} 台设备，如需换机请先解绑",
+            return {"ok": False,
+                    "error": f"该激活码已绑定 {limit} 台设备，可在官网「订单查询 → 换机申请」提交解绑后重试",
                     "devices_used": len(machines), "devices_limit": limit}
         timestamp = now_iso()
         try:
@@ -6987,7 +7250,8 @@ def activate_license(payload: ActivationRequest) -> dict[str, Any]:
                     (str(uuid.uuid4()), order["id"], machine, timestamp),
                 )
         except DeviceLimitExceeded:
-            return {"ok": False, "error": f"该激活码已绑定 {limit} 台设备，如需换机请先解绑",
+            return {"ok": False,
+                    "error": f"该激活码已绑定 {limit} 台设备，可在官网「订单查询 → 换机申请」提交解绑后重试",
                     "devices_limit": limit}
         except sqlite3.IntegrityError:
             return {"ok": True, "order_no": order["order_no"], "devices_used": len(machines),
@@ -7292,8 +7556,15 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
             )
         }
         already_activated = machine in machines
+        if not already_activated:
+            blocked = connection.execute(
+                "SELECT 1 FROM activation_device_blocks WHERE activation_code = ? AND machine_id = ?",
+                (code, machine),
+            ).fetchone()
+            if blocked is not None:
+                raise HTTPException(status_code=409, detail="该设备已申请换机并解除绑定，请在新设备上激活，如需恢复请联系支持邮箱")
         if not already_activated and len(machines) >= limit:
-            raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
+            raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，可在官网「订单查询 → 换机申请」提交解绑后重试")
         # 先签发再落库：签发失败（如私钥未配置）不应留下「已激活」记录
         license_data = issue_license(order, machine, connection)
         if not already_activated:
@@ -7317,7 +7588,7 @@ def client_activate(payload: ClientActivateRequest) -> dict[str, Any]:
                         (str(uuid.uuid4()), order["id"], machine, timestamp),
                     )
             except DeviceLimitExceeded:
-                raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，如需换机请先解绑")
+                raise HTTPException(status_code=409, detail=f"该激活码已绑定 {limit} 台设备，可在官网「订单查询 → 换机申请」提交解绑后重试")
             except sqlite3.IntegrityError:
                 pass  # 并发下同一机器已写入，视为已激活
         return {"license": license_data, "already_activated": already_activated}

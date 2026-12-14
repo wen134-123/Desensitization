@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DownloadButton } from "@/components/download-button";
 import { HeroBanner } from "@/components/hero-banner";
@@ -49,9 +50,78 @@ const faqs = [
   ["识别错了怎么办？", "复核页可取消误标、补充漏标，导出前还会自动进行残差扫描。"],
 ];
 
+export const metadata: Metadata = {
+  title: "遂新脱敏 · 本地标书脱敏工具｜30 类敏感信息识别",
+  description:
+    "遂新脱敏是运行在本机的标书脱敏工具：30 类敏感信息识别、4 种脱敏策略、三档遮蔽强度，文档不上传。支持 .docx / .txt / .md，识别结果人工复核后导出。",
+  alternates: { canonical: "/" },
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://sxwork.top/#organization",
+      name: "遂新脱敏",
+      url: "https://sxwork.top",
+      logo: "https://sxwork.top/icon-512.png",
+      email: "15340997323@189.cn",
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://sxwork.top/#website",
+      url: "https://sxwork.top",
+      name: "遂新脱敏",
+      inLanguage: "zh-CN",
+      publisher: { "@id": "https://sxwork.top/#organization" },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "遂新脱敏",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "macOS, Windows",
+      description:
+        "本地标书脱敏工作台，支持 30 类敏感信息识别、4 种脱敏策略与三档遮蔽强度，文档全程不上传。",
+      url: "https://sxwork.top/download",
+      offers: {
+        "@type": "Offer",
+        price: "199.00",
+        priceCurrency: "CNY",
+        availability: "https://schema.org/InStock",
+        url: "https://sxwork.top/buy",
+      },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "试用版有什么限制？",
+          acceptedAnswer: { "@type": "Answer", text: "注册邮箱账号后获得 3 天试用激活码，首次激活时开始计算有效期；试用期内核心功能完整可用。" },
+        },
+        {
+          "@type": "Question",
+          name: "我的标书会被上传吗？",
+          acceptedAnswer: { "@type": "Answer", text: "不会。识别与遮蔽全程在本机完成；反馈上传默认关闭，开启也需要逐条授权。" },
+        },
+        {
+          "@type": "Question",
+          name: "支持 PDF / 扫描件吗？",
+          acceptedAnswer: { "@type": "Answer", text: "暂不支持。当前支持 .docx / .txt / .md / .markdown；PDF、扫描件、图片、印章与手写签名需要人工处理。" },
+        },
+      ],
+    },
+  ],
+};
+
 export default function Home() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <section className="hero-v2" id="top">
         <HeroBanner />
         <div className="container hero-grid-v2">

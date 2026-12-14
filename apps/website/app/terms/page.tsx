@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import { DocsPager, DocsSidebar } from "@/components/docs-nav";
 import { legalGroups, legalPages } from "@/lib/legal";
+
+export const metadata: Metadata = {
+  title: "用户协议",
+  description: "遂新脱敏用户协议：软件授权范围、激活与换机规则、订阅与续费、退款与发票、使用限制与责任说明。",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (

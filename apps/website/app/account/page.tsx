@@ -6,6 +6,7 @@ import {
   cancelInvoice,
   clearSessionToken,
   fetchCurrentUser,
+  fetchDeviceTransfers,
   fetchMyInvoices,
   fetchMyTrial,
   fetchMyOrders,
@@ -15,9 +16,11 @@ import {
   lookupOrder,
   markNotificationsRead,
   requestCode,
+  requestDeviceTransfer,
   setSessionToken,
   verifyCode,
   type CurrentUser,
+  type DeviceTransfer,
   type Invoice,
   type Order,
   type Refund,
@@ -66,6 +69,11 @@ function InvoiceDetails({ invoice, onCancel, unread = false }: { invoice: Invoic
   return (
     <details className="invoice-details">
       <summary>{unread && <span className="notify-dot" aria-label="有状态更新" />}开票信息 · {invoiceStatusLabel(invoice.status)} · ¥{(invoice.amount_cents / 100).toFixed(2)}</summary>
+      {invoice.status === "issued" && (
+        <p className="invoice-issued-tip" role="status">
+          发票已开具，请前往 <b>{invoice.receive_email}</b> 邮箱查收。税务系统会把数电票下载链接发送到该邮箱，若未收到请先检查垃圾邮件。
+        </p>
+      )}
       <p>申请编号：{invoice.invoice_no}</p>
       <p>开票金额：¥{(invoice.amount_cents / 100).toFixed(2)}</p>
       <p>抬头：{invoice.title}（{invoice.title_type === "company" ? "单位" : "个人"}）</p>
@@ -349,6 +357,14 @@ export default function AccountPage() {
   const [refundReason, setRefundReason] = useState("");
   const [refundMsg, setRefundMsg] = useState("");
   const [refundErr, setRefundErr] = useState(false);
+  const [transferOrderNo, setTransferOrderNo] = useState("");
+  const [transferEmail, setTransferEmail] = useState("");
+  const [transferCode, setTransferCode] = useState("");
+  const [transferReason, setTransferReason] = useState("");
+  const [transferMsg, setTransferMsg] = useState("");
+  const [transferErr, setTransferErr] = useState(false);
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transfers, setTransfers] = useState<DeviceTransfer[]>([]);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | null>(null);
 
@@ -378,6 +394,11 @@ export default function AccountPage() {
     && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((receiveEmail.trim() || user?.email || "").trim())
     && invoiceAgree;
   const lookupReady = lookupOrderNo.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(lookupEmail.trim());
+  const transferEmailValue = (transferEmail || user?.email || "").trim();
+  const transferReady =
+    transferOrderNo.trim().length > 0
+    && transferCode.trim().length > 0
+    && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(transferEmailValue);
   const invoiceDisabledReason = !invoiceTarget
     ? "请先选择需要开票的订单"
     : !invoiceTitle.trim()
@@ -497,6 +518,9 @@ export default function AccountPage() {
         return;
       }
       setLookupResult({ order: result.order });
+      setTransferOrderNo(result.order.order_no);
+      setTransferEmail(result.order.email);
+      await loadTransfers(result.order.order_no, result.order.email);
     } catch (error) {
       setLookupResult({ message: error instanceof Error ? error.message : "查询失败" });
     }
@@ -610,6 +634,42 @@ export default function AccountPage() {
     }
   };
 
+  const submitTransfer = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!transferReady) return;
+    setTransferBusy(true);
+    setTransferErr(false);
+    setTransferMsg("提交中…");
+    try {
+      const result = await requestDeviceTransfer({
+        order_no: transferOrderNo.trim().toUpperCase(),
+        activation_code: transferCode.trim().toUpperCase(),
+        email: transferEmailValue,
+        reason: transferReason.trim(),
+      });
+      setTransferMsg(
+        result.already_pending
+          ? `该激活码已有待审核的换机申请（申请编号 ${result.transfer.transfer_no}），请耐心等待审核结果。`
+          : `换机申请已提交，申请编号 ${result.transfer.transfer_no}。审核通过后原设备会自动失效，你在新设备输入同一激活码即可继续使用剩余天数。`,
+      );
+      await loadTransfers(transferOrderNo, transferEmailValue);
+    } catch (error) {
+      setTransferErr(true);
+      setTransferMsg(error instanceof Error ? error.message : "换机申请提交失败");
+    } finally {
+      setTransferBusy(false);
+    }
+  };
+
+  const loadTransfers = async (orderNo: string, mail: string) => {
+    try {
+      const result = await fetchDeviceTransfers(orderNo.trim().toUpperCase(), mail.trim());
+      setTransfers(result.transfers);
+    } catch {
+      setTransfers([]);
+    }
+  };
+
   const license = user?.license;
   const invoiceByOrder = new Map<string, Invoice[]>();
   for (const invoice of invoices) {
@@ -627,7 +687,7 @@ export default function AccountPage() {
             <h2>我的账号</h2>
             <p>{user.email}</p>
             <p className="legal-updated">最近登录：{fmtTime(user.last_login_at) || "-"}</p>
-            {license?.activated ? (
+            {license?.activated && (
               <div className="account-license">
                 <p>
                   <span>授权状态：</span>
@@ -640,10 +700,17 @@ export default function AccountPage() {
                   </b>
                 </p>
                 {license.expires_at && <p><span>到期时间：</span><b>{fmtDate(license.expires_at)}</b></p>}
+                {!license.permanent && !license.expired && (license.days_left ?? 0) <= 7 && (
+                  <p className="license-expiry-tip" role="status">
+                    {license.days_left === 0
+                      ? "授权即将在今天到期，到期后客户端将停止使用，请尽快续费。"
+                      : `授权将在 ${license.days_left} 天后到期，到期后客户端将停止使用，请及时续费。`}
+                    <a className="btn btn-primary license-renew-btn" href="/buy">立即续费</a>
+                  </p>
+                )}
               </div>
-            ) : (
-              <p className="legal-updated">授权状态：未激活</p>
             )}
+            {!license?.activated && <p className="legal-updated">授权状态：未激活</p>}
             {trial && (
               <p className="legal-updated">
                 试用期：
@@ -717,6 +784,69 @@ export default function AccountPage() {
             </div>
           </section>
         )}
+        <section className="account-section" id="device-transfer">
+          <h2>换机申请</h2>
+          <p className="legal-updated">
+            一个激活码只能绑定一台设备。更换电脑时提交申请，管理员审核通过后原设备会自动失效，
+            在新设备输入同一激活码即可继续使用剩余天数，到期时间保持不变。
+          </p>
+          <form onSubmit={submitTransfer}>
+            <label className="field">
+              <span>订单号</span>
+              <input placeholder="BR-YYYYMMDD-000000" value={transferOrderNo} onChange={(event) => setTransferOrderNo(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>下单邮箱</span>
+              <input
+                type="email"
+                autoComplete="email"
+                value={transferEmailValue}
+                readOnly={Boolean(user)}
+                onChange={(event) => setTransferEmail(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>激活码</span>
+              <input placeholder="SX-XXXX-XXXX-XXXX" value={transferCode} onChange={(event) => setTransferCode(event.target.value.toUpperCase())} />
+            </label>
+            <label className="field">
+              <span>申请说明（可选）</span>
+              <textarea rows={2} maxLength={300} value={transferReason} onChange={(event) => setTransferReason(event.target.value)} />
+            </label>
+            {transferMsg && (
+              <p className="legal-updated" style={{ color: transferErr ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{transferMsg}</p>
+            )}
+            <DisabledButton
+              className="btn btn-primary"
+              type="submit"
+              disabled={!transferReady || transferBusy}
+              disabledReason={transferBusy ? "正在提交，请稍候" : "请填写订单号、下单邮箱与激活码"}
+            >
+              提交换机申请
+            </DisabledButton>
+          </form>
+          {transfers.length > 0 && (
+            <div className="order-list">
+              {transfers.map((item) => {
+                const label = item.status === "approved" ? "已通过" : item.status === "rejected" ? "已驳回" : "待审核";
+                return (
+                  <div key={item.transfer_no} className="transfer-item">
+                    <p>
+                      <b>{item.transfer_no}</b>
+                      <span className={`status-chip ${item.status === "approved" ? "status-done" : item.status === "rejected" ? "status-alert" : "status-pending"}`}>{label}</span>
+                    </p>
+                    <p className="legal-updated">激活码：{item.activation_code} · 提交时间：{fmtTime(item.created_at)}</p>
+                    {item.handled_at && <p className="legal-updated">处理时间：{fmtTime(item.handled_at)}</p>}
+                    {item.admin_note && <p className="legal-updated">处理说明：{item.admin_note}</p>}
+                    {item.status === "approved" && (
+                      <p className="legal-updated">原设备已解绑，请在新设备输入该激活码完成激活。</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
         {invoiceTarget && (
           <div
             className="modal-mask"

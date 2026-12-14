@@ -35,7 +35,6 @@ export function SiteFooter() {
           <b>合规</b>
           <Link href="/privacy">隐私政策</Link>
           <Link href="/terms">用户协议</Link>
-          <Link href="/release-checklist">发布清单</Link>
           <a href="mailto:15340997323@189.cn">联系邮箱</a>
         </nav>
         {pathname === "/" && (
@@ -80,7 +79,6 @@ export function SiteFooter() {
           <nav aria-label="手机端合规链接">
             <Link href="/privacy">隐私政策</Link>
             <Link href="/terms">用户协议</Link>
-            <Link href="/release-checklist">发布清单</Link>
             <a href="mailto:15340997323@189.cn">联系邮箱</a>
           </nav>
         </details>

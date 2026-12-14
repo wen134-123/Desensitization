@@ -920,6 +920,16 @@ async def upload_ner_feedback(req: NERFeedbackUploadRequest):
     }
 
 
+@app.get("/api/app/open-url")
+async def app_open_url(url: str = ""):
+    """在系统默认浏览器打开官网页面（仅允许正式站点，避免被当作任意链接跳板）"""
+    target = (url or "").strip()
+    if not target.lower().startswith(("https://sxwork.top", "http://sxwork.top")):
+        raise HTTPException(400, "仅支持打开官网地址")
+    threading.Timer(0.3, lambda: webbrowser.open(target)).start()
+    return {"ok": True}
+
+
 @app.get("/api/app/update/config")
 async def app_update_config():
     config, config_path = _update_config()
