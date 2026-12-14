@@ -4209,10 +4209,15 @@ def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> t
         except (KeyError, TypeError, ValueError):
             return [], f"spans[{idx}] 缺少 start/end 或非整数"
         entity = str(span.get("entity") or "")
-        if not (0 <= start < end <= len(plain)):
-            return [], f"spans[{idx}] 偏移越界（{start},{end}，text 长度 {len(plain)}）"
-        if entity and plain[start:end] != entity:
-            return [], f"spans[{idx}].entity 与 text[start:end] 不一致"
+        in_range = 0 <= start < end <= len(plain)
+        # 第三方数据集常见的偏移不准：entity 与 text[start:end] 对不上时，按实体文本唯一定位修正
+        if not in_range or (entity and plain[start:end] != entity):
+            if not entity:
+                return [], f"spans[{idx}] 偏移越界（{start},{end}，text 长度 {len(plain)}）"
+            found = plain.find(entity)
+            if found < 0 or plain.find(entity, found + 1) >= 0:
+                return [], f"spans[{idx}].entity 与 text[start:end] 不一致，且无法在文本中唯一定位"
+            start, end = found, found + len(entity)
         span_decision = str(span.get("decision") or default_decision).strip().lower()
         if span_decision not in VALID_DECISIONS:
             return [], f"spans[{idx}].decision 非法"
@@ -4237,6 +4242,7 @@ def parse_imported_training_samples(
     支持三种写法（可混合，每行一个 JSON）：
       1) 标记式：{"text":"...⟦实体⟧...","label":"COMPANY","domain":"bidding_finance","decision":"accept"}
       2) 偏移式：{"text":"...","spans":[{"start":0,"end":4,"label":"PERSON"}],"domain":"..."}
+         （也支持写成 entities；偏移与实体文本不一致时按实体文本定位修正）
       3) 负例：  {"text":"无实体句","spans":[],"hard_negative_reason":"...","domain":"..."}
 
     on_progress(已消费字符数, 已接受样本数)：用于后台导入进度展示。
@@ -4290,7 +4296,22 @@ def parse_imported_training_samples(
             } for m in marked]
         else:
             plain = raw_text
-            spans, span_err = _parse_explicit_spans(row.get("spans"), plain, decision)
+            # 兼容 spans 与 entities 两种字段名（第三方标注集常用 entities）
+            explicit = row.get("spans")
+            if explicit is None:
+                explicit = row.get("entities")
+            if isinstance(explicit, list) and explicit:
+                # 模型只识别 PERSON/COMPANY/ADDRESS，其它类别（如 GOV_UNIT、BANK）直接丢弃；
+                # 整行都是不支持类别时跳过该行，避免被当成"无实体"负例而教坏模型
+                kept = [
+                    item for item in explicit
+                    if isinstance(item, dict) and str(item.get("label") or "").strip().upper() in VALID_CATEGORIES
+                ]
+                if not kept:
+                    errors.append(f"第 {line_no} 行：实体标签均不在 PERSON/COMPANY/ADDRESS 范围内，已跳过")
+                    continue
+                explicit = kept
+            spans, span_err = _parse_explicit_spans(explicit, plain, decision)
             if span_err:
                 errors.append(f"第 {line_no} 行：{span_err}")
                 continue
@@ -4340,6 +4361,9 @@ def _negative_contains_company(text: str) -> str | None:
     """若负例文本里含有非泛指的完整公司名，返回该公司名；否则返回 None。"""
     for match in _TRAINING_COMPANY_SUFFIX_RE.finditer(text):
         entity = match.group(0)
+        # "某研究院""某某公司"这类带「某」的泛指占位不是真实主体，不算漏标
+        if "某" in entity:
+            continue
         prefix = text[max(0, match.start() - 4):match.start()]
         if _TRAINING_GENERIC_PREFIX_RE.search(prefix):
             continue
