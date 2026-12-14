@@ -5,8 +5,9 @@
 ## 隔离纪律（重要）
 
 - `holdout.jsonl` 是一次性留出评估集，**禁止**用于训练、调参或人工选模；需要更新时重跑 `tools/build_holdout.py` 并提交版本。
-- `regression_cases.jsonl`、`recall_gate.jsonl`、`known_gaps.jsonl` 只做评测/台账，同样禁止回流训练。
-- 训练必须走 `tools/train_ner_from_feedback.py`（内置结构自检与留出集排除），**禁止绕过脚本直接拼数据集**，否则隔离失效。
+- `confusable_negatives.jsonl` 是「只进留出集」的难负例源（法条编号、车牌车型、规格整串、编号表号、泛指主体、角色空白称谓），**禁止**加入训练源列表；它由 `build_holdout.py --exclusive-sources` 整体并入留出集。
+- `regression_cases.jsonl`、`recall_gate.jsonl`、`known_gaps.jsonl`、`eval/golden_real.jsonl` 只做评测/台账，同样禁止回流训练；训练脚本的黑名单会按文本与实体键剔除，`raw_feedback/` 下的同名副本也会被跳过。
+- 训练必须走 `tools/train_ner_from_feedback.py`（内置结构自检与评测集黑名单），**禁止绕过脚本直接拼数据集**，否则隔离失效。
 - `targeted.jsonl`、`synthetic.jsonl` 中仍有与留出集共享实体的样本，属设计内，由训练脚本运行时剔除。
 - 历史数据集 `release_gate.jsonl`（旧样本内评测集）与 `v4-training.jsonl` 已移到 `datasets/_legacy/`，不要重新引入。
 

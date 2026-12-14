@@ -255,15 +255,30 @@ def build_training_samples(
     return _dedupe(training)
 
 
+EVAL_FILE_HINTS = ("golden", "eval", "regression", "release_gate", "release-gate",
+                   "holdout", "known_gaps", "rule_eval", "recall_gate")
+
+
+def is_eval_file(path: Path) -> bool:
+    """评测/门禁/回归文件不得当反馈训练样本；文件名命中即跳过。"""
+    stem = path.stem.lower()
+    return stem.startswith("eval") or any(hint in stem for hint in EVAL_FILE_HINTS)
+
+
 def load_local_feedback() -> list[dict]:
     roots = [ROOT / "datasets" / "ner" / "raw_feedback"]
     user_root = Path.home() / "Library" / "Application Support" / "BidRedact" / "datasets" / "ner" / "raw_feedback"
     samples: list[dict] = []
     for root in roots:
         for path in sorted(root.rglob("*.jsonl")):
+            if is_eval_file(path):
+                print(f"警告：跳过评测集副本，不作为反馈训练：{path}")
+                continue
             samples.extend(load_jsonl(path))
     if user_root.exists():
         for path in sorted(user_root.rglob("*.jsonl")):
+            if is_eval_file(path):
+                print(f"警告：跳过评测集副本，不作为反馈训练：{path}")
+                continue
             samples.extend(load_jsonl(path))
     return samples
-

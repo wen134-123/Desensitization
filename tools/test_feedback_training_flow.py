@@ -69,6 +69,8 @@ def main() -> int:
         seed_submission(conn, "sub-train", "short", [
             ("COMPANY", "电力集团", "accept", "由⟦电力集团⟧负责"),
             ("COMPANY", "纳入集团", "reject", "本项目⟦纳入集团⟧管理"),
+            # 旧版客户端错位/截断标记：切片与实体不一致，服务端过渡兜底应跳过
+            ("COMPANY", "电力集团", "accept", "由⟦电力⟧负责"),
         ])
         seed_submission(conn, "sub-hash", "hash", [("PERSON", "hash:abc12345", "accept", "")])
     conn.close()
@@ -84,6 +86,25 @@ def main() -> int:
     check("导出令牌可导出",
           client.get("/api/v1/feedback/export.jsonl",
                      headers={"X-BidRedact-Feedback-Token": "export"}).status_code == 200)
+
+    # 过渡期兜底：标记切片与实体不一致的云端样本跳过并计数，正常样本 span 切片必须等于实体
+    train_rows = app.training_rows(["sub-train"])
+    check("错位标记样本被服务端跳过并计数",
+          len(train_rows) == 2 and app.MARKER_MISMATCH_SKIPS == 1,
+          f"samples={len(train_rows)} skipped={app.MARKER_MISMATCH_SKIPS}")
+    check("服务端 span 切片等于实体",
+          all(row["text"][span["start"]:span["end"]] == span["entity"]
+              for row in train_rows for span in row["spans"]),
+          str([row["spans"] for row in train_rows]))
+
+    # 偏移错但可唯一定位：观察期先计数（严格口径切换需先拿到历史修正行数，暂不放行拒绝）
+    spans_fixed, span_err, repaired_count = app._parse_explicit_spans(
+        [{"start": 0, "end": 1, "label": "PERSON", "entity": "张三"}],
+        "原告张三诉被告某公司", "accept")
+    check("偏移错但可唯一定位的行被自动修正并计数",
+          span_err is None and repaired_count == 1
+          and spans_fixed[0]["start"] == 2 and spans_fixed[0]["end"] == 4,
+          str(spans_fixed))
 
     # 只能训练有上下文的样本
     job = app.create_training_job(True)
@@ -188,11 +209,20 @@ def main() -> int:
     detail = client.get("/api/v1/admin/feedback/sub-hash", headers=admin).json()
     check("仅哈希提交标注不可训练", detail["trainable"] is False and detail["context_mode"] == "hash")
 
-    # 手动导入训练样本：标记式 + 偏移式/负例 + 错误行混合
+    # 手动导入训练样本：标记式 + 负例 + 错误行混合。
+    # 导入侧的 30% 负例占比闸按「单批」计算（validate_training_samples），训练侧另有
+    # check_pool_ratio 按「合并后的训练池」计算；夹具必须让单批占比落在 30% 以内，
+    # 否则批内的正常负例会被自己的闸拦下（7 正 2 负 = 22.2%）。
     jsonl = (
         '{"domain":"bidding_finance","text":"合同由⟦测试公司⟧签署","label":"COMPANY","decision":"accept"}\n'
         '{"domain":"legal","text":"原告⟦王五⟧诉被告","label":"PERSON","decision":"accept"}\n'
+        '{"domain":"bidding_finance","text":"项目由⟦宏远建设有限公司⟧中标","label":"COMPANY","decision":"accept"}\n'
+        '{"domain":"legal","text":"委托代理人⟦李静⟧到庭参加诉讼","label":"PERSON","decision":"accept"}\n'
+        '{"domain":"bidding_finance","text":"供货地点为⟦北京市海淀区中关村大街27号⟧","label":"ADDRESS","decision":"accept"}\n'
+        '{"domain":"legal","text":"被告住所地为⟦上海市浦东新区世纪大道100号⟧","label":"ADDRESS","decision":"accept"}\n'
+        '{"domain":"bidding_finance","text":"联系人为⟦赵敏⟧，负责商务对接","label":"PERSON","decision":"accept"}\n'
         '{"domain":"bidding_finance","text":"无实体的普通句子","spans":[],"hard_negative_reason":"无实体","decision":"reject"}\n'
+        '{"domain":"legal","text":"该条款不涉及任何主体信息","spans":[],"hard_negative_reason":"无实体","decision":"reject"}\n'
         '{"domain":"bidding_finance","text":"偏移⟦坏样本","label":"COMPANY"}\n'
     )
     check("导入训练样本需管理员令牌",
@@ -201,19 +231,19 @@ def main() -> int:
     imp = client.post("/api/v1/admin/training/samples/import", headers=admin,
                       files={"file": ("s.jsonl", jsonl)}).json()
     check("导入训练样本",
-          imp.get("inserted") == 3 and imp.get("parsed") == 3 and len(imp.get("errors", [])) == 1,
+          imp.get("inserted") == 9 and imp.get("parsed") == 9 and len(imp.get("errors", [])) == 1,
           str(imp))
     imp2 = client.post("/api/v1/admin/training/samples/import", headers=admin,
                        files={"file": ("s.jsonl", jsonl)}).json()
     check("重复导入训练样本被去重",
-          imp2.get("inserted") == 0 and imp2.get("skipped_duplicate") == 3, str(imp2))
+          imp2.get("inserted") == 0 and imp2.get("skipped_duplicate") == 9, str(imp2))
     # 云端样本已被前面任务锁定，此时仅手动样本也能创建训练任务
     job2 = app.create_training_job(True)
     check("手动样本可独立创建训练任务",
-          job2["sample_count"] == 3 and job2.get("manual_count") == 3, str(job2))
+          job2["sample_count"] == 9 and job2.get("manual_count") == 9, str(job2))
     claimed2 = client.get("/api/v1/training/jobs/next", headers=worker).json()
     check("worker 领取到手动导入样本",
-          claimed2["job"]["job_no"] == job2["job_no"] and len(claimed2["samples"]) == 3,
+          claimed2["job"]["job_no"] == job2["job_no"] and len(claimed2["samples"]) == 9,
           f"job={claimed2['job']['job_no']} samples={len(claimed2['samples'])}")
 
     # 两个历史任务的样本可合并重训：原样本保持软删除，新任务通过引用读取
@@ -242,12 +272,12 @@ def main() -> int:
                     json={"job_nos": [job2["job_no"], job3["job_no"]]})
     merged = r.json()
     check("创建合并重训任务",
-          r.status_code == 200 and merged.get("sample_count") == 5 and merged.get("manual_count") == 5,
+          r.status_code == 200 and merged.get("sample_count") == 11 and merged.get("manual_count") == 11,
           str(merged))
     claimed_merged = client.get("/api/v1/training/jobs/next", headers=worker).json()
     merged_samples = claimed_merged.get("samples", [])
     check("合并任务领取两个历史任务的样本",
-          claimed_merged["job"]["job_no"] == merged["job_no"] and len(merged_samples) == 5,
+          claimed_merged["job"]["job_no"] == merged["job_no"] and len(merged_samples) == 11,
           f"job={claimed_merged.get('job')} samples={len(merged_samples)}")
     conn = app.connect_db()
     original_deleted = conn.execute(
@@ -257,7 +287,7 @@ def main() -> int:
     ref_count = conn.execute("SELECT COUNT(*) AS c FROM training_job_sample_refs WHERE job_no = ?",
                              (merged["job_no"],)).fetchone()["c"]
     conn.close()
-    check("合并不恢复原样本且保留引用", original_deleted == 5 and ref_count == 5,
+    check("合并不恢复原样本且保留引用", original_deleted == 11 and ref_count == 11,
           f"deleted={original_deleted} refs={ref_count}")
     r = client.post("/api/v1/admin/training/jobs/merge", headers=admin,
                     json={"job_nos": [job2["job_no"], job3["job_no"]]})

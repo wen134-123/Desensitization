@@ -1,0 +1,22 @@
+{"domain": "bidding_finance", "text": "进场车辆车牌号京A12345，驾驶员登记在册", "spans": [{"start": 7, "end": 14, "label": "VEHICLE", "entity": "京A12345"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "规格型号 DN100-PN16 碳钢法兰 12 片", "spans": [{"start": 5, "end": 25, "label": "MATERIAL_SPEC", "entity": "DN100-PN16 碳钢法兰 12 片"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "杭州云杉企业管理咨询合伙企业（有限合伙）", "spans": [{"start": 0, "end": 20, "label": "COMPANY", "entity": "杭州云杉企业管理咨询合伙企业（有限合伙）"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "甲方中州建工集团有限公司乙方临海置业有限公司", "spans": [{"start": 2, "end": 12, "label": "COMPANY", "entity": "中州建工集团有限公司"}, {"start": 14, "end": 22, "label": "COMPANY", "entity": "临海置业有限公司"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "法定代表人：李明远，临海置业有限公司负责本项目实施", "spans": [{"start": 6, "end": 9, "label": "PERSON", "entity": "李明远"}, {"start": 10, "end": 18, "label": "COMPANY", "entity": "临海置业有限公司"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "联系人：张伟，电话13812345678，地址北京市海淀区中关村大街27号", "spans": [{"start": 4, "end": 6, "label": "PERSON", "entity": "张伟"}, {"start": 9, "end": 20, "label": "PHONE", "entity": "13812345678"}, {"start": 23, "end": 37, "label": "ADDRESS", "entity": "北京市海淀区中关村大街27号"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "投标报价8,600,000元，工期180日历天", "spans": [{"start": 4, "end": 14, "label": "AMOUNT", "entity": "8,600,000元"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "项目编号YDJT-2026-TX-006，合同编号 HT-2026-001", "spans": [{"start": 4, "end": 20, "label": "CODE", "entity": "YDJT-2026-TX-006"}, {"start": 26, "end": 37, "label": "CODE", "entity": "HT-2026-001"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "杭州市余杭区文一西路969号海创园5幢3层", "spans": [{"start": 0, "end": 21, "label": "ADDRESS", "entity": "杭州市余杭区文一西路969号海创园5幢3层"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "临海置业有限公司负责本项目实施", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "临海置业有限公司"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "法定代表人：李明远", "spans": [{"start": 6, "end": 9, "label": "PERSON", "entity": "李明远"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "张伟同意，李明远反对", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "张伟", "layer": "ner"}, {"start": 5, "end": 8, "label": "PERSON", "entity": "李明远", "layer": "ner"}], "hard_negative_reason": ""}
+{"domain": "legal", "text": "依据《中华人民共和国招标投标法》第四十六条之规定处理", "spans": [], "hard_negative_reason": "法条名称与条款号不得识别为公司或编号"}
+{"domain": "legal", "text": "根据《中华人民共和国民法典》第五百七十七条，当事人应承担违约责任", "spans": [], "hard_negative_reason": "法条编号碎片不是实体"}
+{"domain": "bidding_finance", "text": "投标文件表 3-2 及附件编号 HT-2026-0012 已提交", "spans": [{"start": 16, "end": 28, "label": "CODE", "entity": "HT-2026-0012"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "送货车沪B88888（江铃顺达）于上午九时进场，单据齐全", "spans": [{"start": 3, "end": 10, "label": "VEHICLE", "entity": "沪B88888"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "如目标公司未按期履约，担保公司应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体（目标公司/担保公司）不是具体公司"}
+{"domain": "bidding_finance", "text": "热轧钢板 δ=6mm，材质 Q235B，共 12 吨", "spans": [], "hard_negative_reason": "规格参数串不得切成 CODE 碎片"}
+{"domain": "bidding_finance", "text": "本项目分为三个标段，投标人可对任一标段投标", "spans": [], "hard_negative_reason": "泛指主体不是具体公司"}
+{"domain": "bidding_finance", "text": "中标人应在收到中标通知书后三十日内与招标人签订合同", "spans": [], "hard_negative_reason": "泛指主体不是具体公司"}
+{"domain": "bidding_finance", "text": "项目经理：详见项目管理机构人员表", "spans": [], "hard_negative_reason": "角色加空白称谓，没有具体姓名"}
+{"domain": "bidding_finance", "text": "法定代表人（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓，没有具体姓名"}

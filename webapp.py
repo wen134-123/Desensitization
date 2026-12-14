@@ -746,16 +746,17 @@ def _feedback_upload_item(record: NERFeedbackSpan, context_mode: str) -> dict | 
         window_start = max(0, span_start - FEEDBACK_SHORT_CONTEXT_RADIUS)
         window_end = min(len(plain_context), span_end + FEEDBACK_SHORT_CONTEXT_RADIUS)
         plain_context = plain_context[window_start:window_end]
+    else:
+        window_start = 0
 
-    marked_context = plain_context
-    marked_start = marked_context.find(entity)
-    if marked_start >= 0:
-        marked_end = marked_start + len(entity)
-        marked_context = (
-            marked_context[:marked_start]
-            + "⟦" + entity + "⟧"
-            + marked_context[marked_end:]
-        )
+    # 标记位置必须直接用已算好的 span_start（short 模式减去窗口起点）：
+    # 用 find 重新定位会把重复实体标到第一次出现处，服务端就会学到错位置的碎片。
+    marked_start = span_start - window_start
+    marked_end = marked_start + len(entity)
+    if marked_start < 0 or plain_context[marked_start:marked_end] != entity:
+        print(f"警告：反馈标记位置与实体不一致，已跳过：{entity!r}", file=sys.stderr)
+        return None
+    marked_context = plain_context[:marked_start] + "⟦" + entity + "⟧" + plain_context[marked_end:]
     return {
         "category": category,
         "entity": entity,

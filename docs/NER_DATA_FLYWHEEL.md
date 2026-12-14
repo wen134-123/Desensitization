@@ -224,12 +224,12 @@ POST /api/ner/feedback/upload
 GET  /api/ner/feedback/config
 ```
 
-服务端接收器已提供两套实现：
+服务端接收器以 `aliyun-server/app.py` 为准（生产链路：`https://sxwork.top/api/v1/feedback`，手工导入、训练样本预校验、30% 负例占比闸都在这里）。仓库里另外两份历史实现仅作参考，不再作为生产入口：
 
-1. `feedback_server/app.py`：自建 FastAPI 服务，适合部署到自己的服务器。
+1. `feedback_server/app.py`：早期自建 FastAPI 服务（8100 端口），已标注停用，不要同步校验规则。
 2. `cloudflare/src/index.js`：Cloudflare Worker 版本，配合 D1 存反馈、R2 发布 `.app.zip` 和 `manifest.json`。
 
-当前 Cloudflare Worker 接口为：
+当前生产接口为：
 
 ```http
 POST /api/v1/feedback

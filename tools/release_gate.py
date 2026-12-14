@@ -107,18 +107,42 @@ def compare_with_baseline(current: dict, baseline: dict, key_categories: tuple[s
 
 
 def evaluate_rule_layer(path: Path) -> dict:
-    """规则层逐类 P/R/F1（关闭 NER 只跑规则）：只报告，暂不纳入门禁。"""
+    """规则层逐类 P/R/F1（关闭 NER 只跑规则）：只报告，暂不纳入门禁。
+
+    gold span 支持可选 layer 字段：layer=ner 表示该实体只有 NER 能抓，
+    既不计入期望，也从预测里剔除同位置项，避免规则层被自己抓不到的实体拖低分数。
+    逐行收集误报与漏报：精确匹配下边界差一个字会同时记一条误报和一条漏报，
+    必须落到清单里才能分辨是不是同一个问题。
+    """
     if not path.exists():
-        return {"enabled": False, "categories": {}, "macro_f1": 0.0, "sample_count": 0}
+        return {"enabled": False, "categories": {}, "macro_f1": 0.0, "sample_count": 0,
+                "false_positives": [], "false_negatives": []}
     rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
     expected: set = set()
     predicted: set = set()
+    false_positives: list[dict] = []
+    false_negatives: list[dict] = []
     for row in rows:
         text = row["text"]
+        row_expected: set = set()
+        ner_only: set[tuple[int, int]] = set()
         for span in row.get("spans") or []:
-            expected.add((int(span["start"]), int(span["end"]), span["label"]))
-        for hit in redactor.detect(text, use_smart=False):
-            predicted.add((hit.start, hit.end, hit.category))
+            key = (int(span["start"]), int(span["end"]), str(span["label"]))
+            if str(span.get("layer") or "rule").lower() == "ner":
+                ner_only.add((key[0], key[1]))
+                continue
+            row_expected.add(key)
+        row_predicted = {(hit.start, hit.end, hit.category)
+                         for hit in redactor.detect(text, use_smart=False)}
+        row_predicted = {key for key in row_predicted if (key[0], key[1]) not in ner_only}
+        expected |= row_expected
+        predicted |= row_predicted
+        for key in sorted(row_predicted - row_expected):
+            false_positives.append({"text": text, "category": key[2],
+                                    "prediction": text[key[0]:key[1]]})
+        for key in sorted(row_expected - row_predicted):
+            false_negatives.append({"text": text, "category": key[2],
+                                    "expected": text[key[0]:key[1]]})
     categories = sorted({item[2] for item in expected} | {item[2] for item in predicted})
     metrics = {category: metrics_for(expected, predicted, category) for category in categories}
     scored = [item["f1"] for item in metrics.values() if (item["tp"] + item["fn"]) > 0]
@@ -127,6 +151,8 @@ def evaluate_rule_layer(path: Path) -> dict:
         "sample_count": len(rows),
         "categories": metrics,
         "macro_f1": (sum(scored) / len(scored)) if scored else 0.0,
+        "false_positives": false_positives,
+        "false_negatives": false_negatives,
     }
 
 
@@ -370,6 +396,18 @@ def write_markdown(report: dict, output_path: Path) -> None:
                 f"| {category} | {item['precision']:.3f} | {item['recall']:.3f} | "
                 f"{item['f1']:.3f} | {item['fp']} | {item['fn']} |"
             )
+        fps = rule_layer.get("false_positives") or []
+        if fps:
+            lines.extend(["", f"误报前 {min(len(fps), 20)} 条（共 {len(fps)} 条）：", "",
+                          "| 类别 | 预测切片 | 原文 |", "|---|---|---|"])
+            for item in sorted(fps, key=lambda it: (it["category"], it["prediction"]))[:20]:
+                lines.append(f"| {item['category']} | {item['prediction']} | {item['text'][:60]} |")
+        fns = rule_layer.get("false_negatives") or []
+        if fns:
+            lines.extend(["", f"漏报前 {min(len(fns), 20)} 条（共 {len(fns)} 条）：", "",
+                          "| 类别 | 期望切片 | 原文 |", "|---|---|---|"])
+            for item in sorted(fns, key=lambda it: (it["category"], it["expected"]))[:20]:
+                lines.append(f"| {item['category']} | {item['expected']} | {item['text'][:60]} |")
     lines.extend([
         "",
         "## 领域覆盖",

@@ -1,0 +1,208 @@
+{"domain": "bidding_finance", "text": "依据《中华人民共和国招标投标法》第十一条之规定，标段相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "根据《中华人民共和国招标投标法》第二十三条、第五十二条，招标人应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "按《中华人民共和国招标投标法》第三十七条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "本条援引《中华人民共和国招标投标法》第四十六条，投标文件中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "投标文件第五十二条对应《中华人民共和国招标投标法》第八十五条，招标人须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "沪A11367（江铃顺达）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "送货车粤A12734（东风天锦），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "车牌号苏A14101的解放J6在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "热轧钢板 δ=2mm，材质 Q235B，共 5 吨，投标文件清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "电力电缆 YJV-4×10 规格 100 米，需附出厂检验报告，投标文件清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "不锈钢管 φ20×2mm，共 10 根，投标文件清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "保温板 厚 30mm、容重 20kg/m³，共 100 平方米，投标文件清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "详见投标文件表 1-1 及附件编号 HT-2026-1000", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "投标文件第 2 章第 2 节数据以清单编号 YD-1017 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "按招标文件编号 1034 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "参见附表 D-4，台账编号 1051", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "本标段涉及招标文件编号 HT-2026-1068，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "如目标公司未按期履约，担保公司应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "招标人应在收到通知后 3 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "目标公司与招标人之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "本条适用于招标人、担保公司及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "项目经理（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "项目经理：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "bidding_finance", "text": "项目经理签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "legal", "text": "依据《中华人民共和国民法典》第二十三条之规定，案卷相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "根据《中华人民共和国民法典》第三十七条、第六十八条，原告应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "按《中华人民共和国民法典》第四十六条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "本条援引《中华人民共和国民法典》第五十二条，起诉状中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "起诉状第六十八条对应《中华人民共和国民法典》第九十三条，原告须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "进场车辆车牌号沪A10977，车型江铃顺达，委托代理人登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "legal", "text": "粤A12344（东风天锦）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "legal", "text": "送货车苏A13711（解放J6），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "legal", "text": "车牌号鲁A15078的福田欧曼在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "legal", "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "legal", "text": "热轧钢板 δ=3mm，材质 Q235B，共 6 吨，起诉状清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "legal", "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "legal", "text": "不锈钢管 φ21×3mm，共 11 根，起诉状清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "legal", "text": "保温板 厚 31mm、容重 21kg/m³，共 101 平方米，起诉状清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "legal", "text": "详见起诉状表 1-1 及附件编号 HT-2026-1131", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "起诉状第 2 章第 2 节数据以清单编号 YD-1148 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "按证据目录编号 1165 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "参见附表 E-4，台账编号 1182", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "本案卷涉及证据目录编号 HT-2026-1199，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "legal", "text": "如被告公司未按期履约，保证人应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "legal", "text": "原告应在收到通知后 4 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "legal", "text": "被告公司与原告之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "legal", "text": "本条适用于原告、保证人及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "legal", "text": "委托代理人（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "legal", "text": "委托代理人：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "legal", "text": "委托代理人签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "依据《中华人民共和国会计法》第三十七条之规定，科目相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "根据《中华人民共和国会计法》第四十六条、第七十九条，被审计单位应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "按《中华人民共和国会计法》第五十二条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "本条援引《中华人民共和国会计法》第六十八条，审计工作底稿中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "审计工作底稿第七十九条对应《中华人民共和国会计法》第一百零六条，被审计单位须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "苏A13321（解放J6）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "车牌号浙A16055的重汽豪沃在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "热轧钢板 δ=4mm，材质 Q235B，共 7 吨，审计工作底稿清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "电力电缆 YJV-4×12 规格 102 米，需附出厂检验报告，审计工作底稿清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "不锈钢管 φ22×4mm，共 12 根，审计工作底稿清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "保温板 厚 32mm、容重 22kg/m³，共 102 平方米，审计工作底稿清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "详见审计工作底稿表 1-1 及附件编号 HT-2026-1262", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "审计工作底稿第 2 章第 2 节数据以清单编号 YD-1279 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "按记账凭证编号 1296 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "参见附表 F-4，台账编号 1313", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "本科目涉及记账凭证编号 HT-2026-1330，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "如关联公司未按期履约，担保方应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "被审计单位应在收到通知后 5 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "关联公司与被审计单位之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "本条适用于被审计单位、担保方及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "财务负责人（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "财务负责人：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "finance_audit", "text": "财务负责人签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "依据《中华人民共和国海关法》第四十六条之规定，批次相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "根据《中华人民共和国海关法》第五十二条、第八十五条，收货人应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "按《中华人民共和国海关法》第六十八条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "本条援引《中华人民共和国海关法》第七十九条，报关单中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "报关单第八十五条对应《中华人民共和国海关法》第十一条，收货人须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "进场车辆车牌号苏A12931，车型解放J6，报关员登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "鲁A14298（福田欧曼）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "送货车浙A15665（重汽豪沃），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "热轧钢板 δ=5mm，材质 Q235B，共 8 吨，报关单清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "电力电缆 YJV-4×13 规格 103 米，需附出厂检验报告，报关单清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "不锈钢管 φ23×5mm，共 13 根，报关单清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "保温板 厚 33mm、容重 23kg/m³，共 103 平方米，报关单清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "详见报关单表 1-1 及附件编号 HT-2026-1393", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "报关单第 2 章第 2 节数据以清单编号 YD-1410 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "按提单编号 1427 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "参见附表 A-4，台账编号 1444", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "本批次涉及提单编号 HT-2026-1461，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "如境外公司未按期履约，开证行应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "收货人应在收到通知后 6 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "境外公司与收货人之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "本条适用于收货人、开证行及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "报关员（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "报关员：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "trade_cross_border", "text": "报关员签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "依据《中华人民共和国药品管理法》第五十二条之规定，科室相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "根据《中华人民共和国药品管理法》第六十八条、第九十三条，医疗机构应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "按《中华人民共和国药品管理法》第七十九条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "本条援引《中华人民共和国药品管理法》第八十五条，病历记录中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "病历记录第九十三条对应《中华人民共和国药品管理法》第二十三条，医疗机构须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "进场车辆车牌号鲁A13908，车型福田欧曼，主诊医师登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "浙A15275（重汽豪沃）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "送货车川A16642（依维柯），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "车牌号鄂A18009的金杯在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "热轧钢板 δ=6mm，材质 Q235B，共 9 吨，病历记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "不锈钢管 φ24×2mm，共 14 根，病历记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "保温板 厚 34mm、容重 24kg/m³，共 104 平方米，病历记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "详见病历记录表 1-1 及附件编号 HT-2026-1524", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "病历记录第 2 章第 2 节数据以清单编号 YD-1541 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "按检验报告编号 1558 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "参见附表 B-4，台账编号 1575", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "本科室涉及检验报告编号 HT-2026-1592，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "如配送企业未按期履约，配送方应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "医疗机构应在收到通知后 7 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "配送企业与医疗机构之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "本条适用于医疗机构、配送方及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "主诊医师（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "主诊医师：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "medical_health", "text": "主诊医师签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "依据《中华人民共和国劳动合同法》第六十八条之规定，部门相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "根据《中华人民共和国劳动合同法》第七十九条、第一百零六条，用人单位应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "按《中华人民共和国劳动合同法》第八十五条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "本条援引《中华人民共和国劳动合同法》第九十三条，考勤记录中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "考勤记录第一百零六条对应《中华人民共和国劳动合同法》第三十七条，用人单位须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "进场车辆车牌号浙A14885，车型重汽豪沃，部门负责人登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "川A16252（依维柯）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "送货车鄂A17619（金杯），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "车牌号京A18986的五菱宏光在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "热轧钢板 δ=7mm，材质 Q235B，共 10 吨，考勤记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "不锈钢管 φ25×3mm，共 15 根，考勤记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "保温板 厚 35mm、容重 20kg/m³，共 105 平方米，考勤记录清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "详见考勤记录表 1-1 及附件编号 HT-2026-1655", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "考勤记录第 2 章第 2 节数据以清单编号 YD-1672 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "按岗位说明书编号 1689 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "参见附表 C-4，台账编号 1706", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "本部门涉及岗位说明书编号 HT-2026-1723，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "如派遣公司未按期履约，用工单位应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "用人单位应在收到通知后 3 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "派遣公司与用人单位之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "本条适用于用人单位、用工单位及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "部门负责人（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "部门负责人：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "hr_organization", "text": "部门负责人签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "依据《中华人民共和国网络安全法》第七十九条之规定，模块相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "根据《中华人民共和国网络安全法》第八十五条、第十一条，建设单位应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "按《中华人民共和国网络安全法》第九十三条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "本条援引《中华人民共和国网络安全法》第一百零六条，运维手册中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "运维手册第十一条对应《中华人民共和国网络安全法》第四十六条，建设单位须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "鄂A17229（金杯）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "送货车京A18596（五菱宏光），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "车牌号沪A19963的江铃顺达在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "热轧钢板 δ=2mm，材质 Q235B，共 11 吨，运维手册清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "电力电缆 YJV-4×10 规格 106 米，需附出厂检验报告，运维手册清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "不锈钢管 φ26×4mm，共 10 根，运维手册清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "保温板 厚 36mm、容重 21kg/m³，共 106 平方米，运维手册清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "详见运维手册表 1-1 及附件编号 HT-2026-1786", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "运维手册第 2 章第 2 节数据以清单编号 YD-1803 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "按接口清单编号 1820 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "参见附表 D-4，台账编号 1837", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "本模块涉及接口清单编号 HT-2026-1854，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "如集成商未按期履约，运维方应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "建设单位应在收到通知后 4 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "集成商与建设单位之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "本条适用于建设单位、运维方及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "系统管理员（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "系统管理员：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "government_it", "text": "系统管理员签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "依据《中华人民共和国专利法》第八十五条之规定，类别相关事项按本款执行", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "根据《中华人民共和国专利法》第九十三条、第二十三条，申请人应履行告知义务", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "按《中华人民共和国专利法》第一百零六条关于违约责任的规定处理，不再另行约定", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "本条援引《中华人民共和国专利法》第十一条，权利要求书中不再重复", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "权利要求书第二十三条对应《中华人民共和国专利法》第五十二条，申请人须核对后签署", "spans": [], "hard_negative_reason": "法条编号碎片：条文序号与汉字易被误判为主体或编号实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "进场车辆车牌号鄂A16839，车型金杯，专利代理人登记后放行", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "京A18206（五菱宏光）于9时进场，随车单据齐全", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记", "spans": [], "hard_negative_reason": "车牌加车型：车牌由规则层覆盖，NER 不应产出公司名、人名或地址", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "热轧钢板 δ=3mm，材质 Q235B，共 12 吨，权利要求书清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "不锈钢管 φ27×5mm，共 11 根，权利要求书清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "保温板 厚 37mm、容重 22kg/m³，共 107 平方米，权利要求书清单已列明", "spans": [], "hard_negative_reason": "规格整串：型号尺寸串应整体识别，不应切出 CODE 碎片", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "详见权利要求书表 1-1 及附件编号 HT-2026-1917", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "权利要求书第 2 章第 2 节数据以清单编号 YD-1934 为准", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "按商标注册证编号 1951 归档，表 3 已核对", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "参见附表 E-4，台账编号 1968", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "本类别涉及商标注册证编号 HT-2026-1985，请按表 5 填报", "spans": [], "hard_negative_reason": "编号与表号：文件编号、表号不构成敏感实体", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "如被许可方未按期履约，许可方应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "申请人应在收到通知后 5 个工作日内答复，逾期视为同意", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "被许可方与申请人之间的权利义务以本文件约定为准", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "本条适用于申请人、许可方及其他相关主体", "spans": [], "hard_negative_reason": "泛指主体：目标公司、担保公司等泛指表述不是具体企业", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "专利代理人（签字）：＿＿＿＿", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "专利代理人：详见授权委托书及人员表", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}
+{"domain": "intellectual_property", "text": "专利代理人签章处留空，待现场补签", "spans": [], "hard_negative_reason": "角色加空白称谓：没有具体姓名时不应产出 PERSON", "source": "confusable_negatives"}

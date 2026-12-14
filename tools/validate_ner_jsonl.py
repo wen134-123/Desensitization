@@ -20,7 +20,8 @@ if str(ROOT) not in sys.path:
 import redactor
 
 NER_CATEGORIES = set(redactor.CATEGORIES)
-EVAL_NAME_HINTS = ("release_gate", "release-gate", "holdout", "regression", "recall_gate")
+EVAL_NAME_HINTS = ("release_gate", "release-gate", "holdout", "regression", "recall_gate",
+                   "golden", "rule_eval")
 DOMAINS = {
     "bidding_finance",
     "legal",

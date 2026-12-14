@@ -231,20 +231,61 @@ def check_pool_ratio(samples: list[dict], max_ratio: float = 0.30, min_ratio: fl
     return None
 
 
-def exclude_holdout(samples: list[dict], holdout_path: Path) -> list[dict]:
-    """剔除留出集：文本相同或共享任一实体/模板骨架的样本一律不参与训练。"""
-    rows = [row for row in load_jsonl(holdout_path) if row.get("text")]
-    if not rows:
-        return samples
-    texts = {row["text"] for row in rows}
+def default_eval_files(holdout: Path) -> dict[str, Path]:
+    """训练侧黑名单：留出集、黄金集、回归固定集、缺口台账与规则层评测集。"""
+    return {
+        "holdout": holdout,
+        "golden_real": ROOT / "datasets" / "ner" / "eval" / "golden_real.jsonl",
+        "regression_cases": ROOT / "datasets" / "ner" / "regression_cases.jsonl",
+        "known_gaps": ROOT / "datasets" / "ner" / "known_gaps.jsonl",
+        "rule_eval": ROOT / "datasets" / "ner" / "rule_eval.jsonl",
+    }
+
+
+def exclude_eval_sets(samples: list[dict], eval_files: dict[str, Path],
+                      max_key_ratio: float = 0.01) -> tuple[list[dict], dict]:
+    """评测集黑名单：评测集文本与实体组一律不参与训练。
+
+    统计拆两个口径：
+      - 文本命中：命中几条就必须排除几条，残余恒为 0；
+      - 实体/骨架连带：文本不同但共享实体（或与留出集负例同模板），占比限 1%。
+    known_gaps 这类没有 spans 的台账只按文本排除，不生成骨架键。
+    """
+    texts: set[str] = set()
     keys: set[str] = set()
-    for row in rows:
-        keys.update(sample_entity_keys(row))
-    kept = [sample for sample in samples
-            if sample["text"] not in texts and not (keys & set(sample_entity_keys(sample)))]
-    removed = len(samples) - len(kept)
-    print(f"留出集 {len(rows)} 条，训练侧排除 {removed} 条（文本或实体组命中）")
-    return kept
+    loaded: dict[str, int] = {}
+    for name, path in eval_files.items():
+        rows = [row for row in load_jsonl(path) if row.get("text")]
+        loaded[name] = len(rows)
+        for row in rows:
+            texts.add(row["text"])
+            if row.get("spans"):
+                keys.update(sample_entity_keys(row))
+            elif name == "holdout":
+                # 留出集负例按模板骨架连带，防止同模板句子换个实体就漏进训练
+                keys.update(sample_entity_keys(row))
+    if not texts:
+        return samples, {"text_hits": 0, "key_hits": 0, "pool": len(samples), "files": loaded}
+
+    text_hits = 0
+    key_hits = 0
+    kept: list[dict] = []
+    for sample in samples:
+        if sample["text"] in texts:
+            text_hits += 1
+            continue
+        if keys & set(sample_entity_keys(sample)):
+            key_hits += 1
+            continue
+        kept.append(sample)
+    pool = len(samples)
+    ratio = key_hits / pool if pool else 0.0
+    print(f"评测集 {sum(loaded.values())} 条（{', '.join(f'{k}={v}' for k, v in loaded.items())}）")
+    print(f"排除口径一·文本命中：{text_hits} 条（全部排除，残余 0）")
+    print(f"排除口径二·实体或骨架连带：{key_hits} 条（占训练池 {ratio:.2%}）")
+    if ratio > max_key_ratio:
+        print(f"警告：实体/骨架连带占比 {ratio:.2%} 超过 {max_key_ratio:.0%}，请检查评测集与训练池是否重新出现了交叉")
+    return kept, {"text_hits": text_hits, "key_hits": key_hits, "pool": pool, "files": loaded}
 
 
 def split_by_group(samples: list[dict], dev_ratio: float) -> tuple[list[dict], list[dict]]:
@@ -296,7 +337,8 @@ def main() -> None:
     parser.add_argument("--app-version", default="", help="写入 model_meta.json 的应用版本")
     parser.add_argument("--holdout", type=Path, default=ROOT / "datasets" / "ner" / "holdout.jsonl",
                         help="留出评估集，训练侧会排除其文本与实体组")
-    parser.add_argument("--keep-holdout", action="store_true", help="不排除留出集（仅排障用）")
+    parser.add_argument("--keep-eval-sets", action="store_true",
+                        help="不排除评测集黑名单（留出/黄金/回归/台账/rule_eval），仅排障用")
     args = parser.parse_args()
 
     random.seed(args.seed)
@@ -312,12 +354,13 @@ def main() -> None:
         raise SystemExit(1)
 
     samples = load_samples(user_feedback=True, feedback_dir=args.feedback_dir)
+    # 先排除评测集，再按实际训练池算负例占比（否则占比被评测集样本稀释/掺水）
+    if not args.keep_eval_sets:
+        samples, _ = exclude_eval_sets(samples, default_eval_files(args.holdout))
     ratio_problem = check_pool_ratio(samples)
     if ratio_problem:
         print(f"训练前数据自检未通过：{ratio_problem}")
         raise SystemExit(1)
-    if not args.keep_holdout:
-        samples = exclude_holdout(samples, args.holdout)
     train, dev = split_by_group(samples, args.dev_ratio)
 
     tagged = []
@@ -367,14 +410,10 @@ def main() -> None:
             seed=args.seed,
         )
         prune_model_labels(model)
-        if isinstance(summary, dict):
-            for key in ("best_dev_f1", "dev_f1", "f1"):
-                if key in summary:
-                    try:
-                        best_dev_f1 = float(summary[key])
-                    except (TypeError, ValueError):
-                        best_dev_f1 = None
-                    break
+        # best_dev_f1 暂不强猜键名：先打印 fit 返回对象的类型与全部键名进训练日志，
+        # 拿到训练机实跑结果后再按真实键名补映射，避免写进语义不明的分数。
+        summary_keys = list(summary.keys()) if isinstance(summary, dict) else []
+        print(f"fit summary 类型={type(summary).__name__} 键={summary_keys or '未提供'}")
 
     export_onnx(
         model,

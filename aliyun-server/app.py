@@ -62,6 +62,10 @@ FEEDBACK_RETENTION_DAYS = int(os.environ.get("FEEDBACK_RETENTION_DAYS", "180"))
 
 MAX_FEEDBACK_RECORDS = 2000
 MAX_EXPORT_RECORDS = 50000
+# 过渡期兜底计数：旧版客户端错位标记被跳过的条数（下个客户端覆盖存量后随兜底一起移除）
+MARKER_MISMATCH_SKIPS = 0
+# 观察期计数：偏移式导入里被自动修正的 span 数（严格口径切换前先观察一个周期）
+AUTO_REPAIRED_SPANS = 0
 MAX_BODY_BYTES = 2 * 1024 * 1024
 CODE_TTL_SECONDS = 600
 SESSION_TTL_SECONDS = 14 * 24 * 60 * 60
@@ -4203,42 +4207,49 @@ def _normalize_marked_text(raw_text: str) -> tuple[str, list[dict]] | None:
     return "".join(plain_parts), spans
 
 
-def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> tuple[list[dict], str | None]:
-    """解析偏移式 spans，返回 (spans, 错误信息)；错误时 spans 为空。"""
+def _parse_explicit_spans(explicit: Any, plain: str, default_decision: str) -> tuple[list[dict], str | None, int]:
+    """解析偏移式 spans，返回 (spans, 错误信息, 自动修正条数)；错误时 spans 为空。
+
+    自动修正是历史遗留的宽松口径：entity 与 text[start:end] 对不上时按实体文本唯一定位。
+    切换严格口径前需要先拿到"历史上走过修正路径的行数"，本地原始导入文件已不可得，
+    因此这里先把修正条数计数出来（观察期），不做静默入库的进一步扩权。
+    """
     if explicit is None:
-        return [], None
+        return [], None, 0
     if not isinstance(explicit, list):
-        return [], "spans 不是数组"
+        return [], "spans 不是数组", 0
     spans: list[dict] = []
+    repaired = 0
     for idx, span in enumerate(explicit):
         if not isinstance(span, dict):
-            return [], f"spans[{idx}] 不是对象"
+            return [], f"spans[{idx}] 不是对象", repaired
         label = str(span.get("label") or "").strip().upper()
         if label not in VALID_CATEGORIES:
-            return [], f"spans[{idx}].label 非法（{label or '空'}），须为官网 30 类敏感信息类别 key"
+            return [], f"spans[{idx}].label 非法（{label or '空'}），须为官网 30 类敏感信息类别 key", repaired
         try:
             start = int(span["start"])
             end = int(span["end"])
         except (KeyError, TypeError, ValueError):
-            return [], f"spans[{idx}] 缺少 start/end 或非整数"
+            return [], f"spans[{idx}] 缺少 start/end 或非整数", repaired
         entity = str(span.get("entity") or "")
         in_range = 0 <= start < end <= len(plain)
         # 第三方数据集常见的偏移不准：entity 与 text[start:end] 对不上时，按实体文本唯一定位修正
         if not in_range or (entity and plain[start:end] != entity):
             if not entity:
-                return [], f"spans[{idx}] 偏移越界（{start},{end}，text 长度 {len(plain)}）"
+                return [], f"spans[{idx}] 偏移越界（{start},{end}，text 长度 {len(plain)}）", repaired
             found = plain.find(entity)
             if found < 0 or plain.find(entity, found + 1) >= 0:
-                return [], f"spans[{idx}].entity 与 text[start:end] 不一致，且无法在文本中唯一定位"
+                return [], f"spans[{idx}].entity 与 text[start:end] 不一致，且无法在文本中唯一定位", repaired
             start, end = found, found + len(entity)
+            repaired += 1
         span_decision = str(span.get("decision") or default_decision).strip().lower()
         if span_decision not in VALID_DECISIONS:
-            return [], f"spans[{idx}].decision 非法"
+            return [], f"spans[{idx}].decision 非法", repaired
         spans.append({
             "start": start, "end": end, "label": label,
             "entity": entity or plain[start:end], "decision": span_decision,
         })
-    return spans, None
+    return spans, None, repaired
 
 
 def make_undo_batch() -> str:
@@ -4263,6 +4274,7 @@ def parse_imported_training_samples(
     samples: list[dict] = []
     errors: list[str] = []
     consumed = 0
+    repaired_total = 0
     for line_no, line in enumerate(content.splitlines(), 1):
         consumed += len(line) + 1
         if on_progress is not None and line_no % 200 == 0:
@@ -4314,10 +4326,11 @@ def parse_imported_training_samples(
             if explicit is None:
                 explicit = row.get("entities")
             # 30 类标签全部保留并参与训练；字段与偏移由 _parse_explicit_spans 校验
-            spans, span_err = _parse_explicit_spans(explicit, plain, decision)
+            spans, span_err, repaired = _parse_explicit_spans(explicit, plain, decision)
             if span_err:
                 errors.append(f"第 {line_no} 行：{span_err}")
                 continue
+            repaired_total += repaired
 
         # 整体判定：含任一 accept span 即视为正例，否则为负例
         overall = "accept" if any(s["decision"] == "accept" for s in spans) else "reject"
@@ -4333,6 +4346,11 @@ def parse_imported_training_samples(
         })
     if on_progress is not None:
         on_progress(consumed, len(samples))
+    global AUTO_REPAIRED_SPANS
+    AUTO_REPAIRED_SPANS = repaired_total
+    if repaired_total:
+        print(f"警告：本批有 {repaired_total} 个 span 的偏移与实体不一致，已按实体文本自动修正"
+              f"（严格口径切换前先观察该计数）")
     return samples, errors
 
 
@@ -4441,6 +4459,9 @@ def validate_training_samples(samples: list[dict]) -> tuple[list[str], dict]:
         )
 
     # 3) 负例占比过高
+    # 口径分工：这里按「本批」计算，只防单次导入整批倒向负例；
+    # 累积失衡由训练侧 tools/train_ner_from_feedback.py 的 check_pool_ratio
+    # 对合并后的训练池计算，两者不重复。
     if total > 0:
         ratio = len(negative) / total
         if ratio > TRAINING_NEG_RATIO_MAX:
@@ -4572,6 +4593,7 @@ def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any
         connection.close()
 
     samples: list[dict[str, Any]] = []
+    marker_mismatch = 0
     for row in rows:
         context = str(row["context"] or "")
         start = context.find("⟦")
@@ -4579,6 +4601,12 @@ def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any
         if start < 0 or end <= start + 1:
             continue
         entity = context[start + 1:end]
+        # 过渡期兜底：旧版客户端用 find 重新定位，重复实体时会把标记标到第一次出现处。
+        # 标记切片必须等于记录里的实体，不一致就跳过并计数，等下个客户端版本覆盖存量后移除。
+        recorded = str(row["entity"] or "").strip()
+        if recorded and entity != recorded:
+            marker_mismatch += 1
+            continue
         plain = context[:start] + entity + context[end + 1:]
         span_end = start + len(entity)
         decision = str(row["decision"] or "")
@@ -4608,6 +4636,11 @@ def training_rows(submission_ids: list[str] | None = None) -> list[dict[str, Any
             "app_version": row["app_version"],
             "created_at": row["submitted_at"],
         })
+    global MARKER_MISMATCH_SKIPS
+    if marker_mismatch:
+        MARKER_MISMATCH_SKIPS += marker_mismatch
+        print(f"警告：跳过 {marker_mismatch} 条标记切片与实体不一致的云端样本"
+              f"（旧版客户端错位标记，累计 {MARKER_MISMATCH_SKIPS} 条）")
     return samples
 
 
@@ -4795,7 +4828,11 @@ def export_feedback_training_jsonl(_: None = Depends(require_export_token)) -> R
     return Response(
         content=body,
         media_type="application/x-ndjson; charset=utf-8",
-        headers={"Content-Disposition": attachment_disposition(filename), "Cache-Control": "no-store"},
+        headers={
+            "Content-Disposition": attachment_disposition(filename),
+            "Cache-Control": "no-store",
+            "X-Skipped-Marker-Mismatch": str(MARKER_MISMATCH_SKIPS),
+        },
     )
 
 
@@ -4983,6 +5020,7 @@ async def import_training_samples(
         "skipped_duplicate": skipped,
         "errors": errors[:50],
         "stats": stats,
+        "auto_repaired": AUTO_REPAIRED_SPANS,
     }
 
 
