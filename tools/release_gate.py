@@ -45,6 +45,66 @@ def metrics_for(expected: set, predicted: set, category: str) -> dict:
     return {"precision": precision, "recall": recall, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
 
 
+def macro_summary(metrics: dict) -> dict:
+    """按"有正例支持的类别"计算 Macro-F1 与最差类别，避免空类别把均值拉偏。"""
+    scored = {category: item for category, item in metrics.items() if (item.get("tp", 0) + item.get("fn", 0)) > 0}
+    if not scored:
+        return {"macro_f1": 0.0, "worst_category": "", "worst_f1": 0.0, "categories": 0}
+    worst_category, worst_item = min(scored.items(), key=lambda pair: pair[1]["f1"])
+    return {
+        "macro_f1": sum(item["f1"] for item in scored.values()) / len(scored),
+        "worst_category": worst_category,
+        "worst_f1": worst_item["f1"],
+        "categories": len(scored),
+    }
+
+
+def evaluate_cases(model_dir: Path, cases_path: Path) -> dict:
+    """回归固定集：零误报、零漏报才通过。"""
+    if not cases_path.exists():
+        return {"enabled": False, "passed": True, "cases": 0, "false_positives": [], "false_negatives": []}
+    rows = [json.loads(line) for line in cases_path.open(encoding="utf-8") if line.strip()]
+    model = OnnxNer(model_dir)
+    false_positives: list[dict] = []
+    false_negatives: list[dict] = []
+    for row in rows:
+        text = row["text"]
+        gold = {
+            (int(span["start"]), int(span["end"]), span["label"]): span.get("entity", text[int(span["start"]):int(span["end"])])
+            for span in row.get("spans", [])
+        }
+        predicted = {
+            (hit["start"], hit["end"], hit["category"]): hit["text"]
+            for hit in filter_hits(text, model.detect(text))
+        }
+        for key in sorted(set(predicted) - set(gold)):
+            false_positives.append({"text": text, "category": key[2], "prediction": predicted[key]})
+        for key in sorted(set(gold) - set(predicted)):
+            false_negatives.append({"text": text, "category": key[2], "expected": gold[key]})
+    return {
+        "enabled": True,
+        "passed": not false_positives and not false_negatives,
+        "cases": len(rows),
+        "false_positives": false_positives,
+        "false_negatives": false_negatives,
+    }
+
+
+def compare_with_baseline(current: dict, baseline: dict, key_categories: tuple[str, ...],
+                          max_drop: float) -> dict:
+    """关键类不允许回退：候选 F1 低于基线超过 max_drop 即判失败。"""
+    if not baseline:
+        return {"enabled": False, "passed": True, "drops": []}
+    drops = []
+    for category in key_categories:
+        before = float((baseline.get(category) or {}).get("f1") or 0.0)
+        after = float((current.get(category) or {}).get("f1") or 0.0)
+        if before and before - after > max_drop:
+            drops.append({"category": category, "baseline_f1": before, "candidate_f1": after,
+                          "drop": round(before - after, 4)})
+    return {"enabled": True, "passed": not drops, "drops": drops, "max_drop": max_drop}
+
+
 def build_structured_cases() -> list[dict]:
     id_body = "11010519491231002"
     idcard = id_body + redactor.idcard_check_digit(id_body)
@@ -230,6 +290,14 @@ def write_markdown(report: dict, output_path: Path) -> None:
         )
     lines.extend([
         "",
+        "## 综合指标与回归",
+        "",
+        f"- Macro-F1（有正例支持的 {report['macro']['categories']} 类）：{report['macro']['macro_f1']:.3f}",
+        f"- 最差类别：{report['macro']['worst_category']} {report['macro']['worst_f1']:.3f}",
+        f"- 回归固定集：{'未配置' if not report['regression_cases']['enabled'] else str(report['regression_cases']['cases']) + ' 条'}，"
+        f"误报 {len(report['regression_cases']['false_positives'])}，漏报 {len(report['regression_cases']['false_negatives'])}",
+        f"- 关键类回退检查：{'无基线报告' if not report['baseline_compare']['enabled'] else ('通过' if report['baseline_compare']['passed'] else '存在回退')}",
+        "",
         "## NER 真实公开黄金集",
         "",
         f"- 数据集：{report['golden_dataset']}",
@@ -336,6 +404,13 @@ def main() -> None:
     parser.add_argument("--min-golden-person-f1", type=float, default=0.85)
     parser.add_argument("--min-golden-company-f1", type=float, default=0.90)
     parser.add_argument("--min-golden-address-f1", type=float, default=0.85)
+    parser.add_argument("--min-macro-f1", type=float, default=0.75)
+    parser.add_argument("--min-worst-class-f1", type=float, default=0.55)
+    parser.add_argument("--regression-cases", type=Path,
+                        default=ROOT / "datasets" / "ner" / "regression_cases.jsonl")
+    parser.add_argument("--baseline-report", type=Path, default=None,
+                        help="基线上一次门禁报告；默认复用 --output 指向的历史报告")
+    parser.add_argument("--max-f1-drop", type=float, default=0.01)
     parser.add_argument("--check-consistency", action="store_true")
     parser.add_argument("--mapping", type=Path)
     parser.add_argument("--mapping-password", default=None)
@@ -365,6 +440,17 @@ def main() -> None:
     structured = evaluate_structured()
     regression = run_regression()
     recall_gate = evaluate_recall_gate()
+    cases = evaluate_cases(args.model, args.regression_cases)
+    macro = macro_summary(ner["metrics"])
+    baseline_metrics: dict = {}
+    baseline_path = args.baseline_report or args.output
+    if baseline_path and baseline_path.exists():
+        try:
+            baseline_metrics = (json.loads(baseline_path.read_text(encoding="utf-8")) or {}).get("ner", {}).get("metrics", {})
+        except (OSError, ValueError):
+            baseline_metrics = {}
+    baseline_cmp = compare_with_baseline(
+        ner["metrics"], baseline_metrics, ("PERSON", "COMPANY", "ADDRESS"), args.max_f1_drop)
     labels_ok, labels_detail = check_model_labels(args.model)
     consistency = {"enabled": bool(args.check_consistency), "passed": True, "checked_formulae": 0, "failures": [], "warnings": []}
     if args.check_consistency:
@@ -405,6 +491,30 @@ def main() -> None:
             "name": "ADDRESS F1",
             "passed": ner["metrics"]["ADDRESS"]["f1"] >= args.min_address_f1,
             "detail": f"{ner['metrics']['ADDRESS']['f1']:.3f} >= {args.min_address_f1:.2f}",
+        },
+        {
+            "name": "Macro-F1（有正例支持的类别）",
+            "passed": macro["macro_f1"] >= args.min_macro_f1,
+            "detail": f"{macro['macro_f1']:.3f} >= {args.min_macro_f1:.2f}（{macro['categories']} 类）",
+        },
+        {
+            "name": "最差类别 F1",
+            "passed": macro["worst_f1"] >= args.min_worst_class_f1,
+            "detail": f"{macro['worst_category'] or '-'} {macro['worst_f1']:.3f} >= {args.min_worst_class_f1:.2f}",
+        },
+        {
+            "name": "关键类不回退",
+            "passed": baseline_cmp["passed"],
+            "detail": "无基线报告，跳过" if not baseline_cmp["enabled"] else (
+                "、".join(f"{item['category']} {item['baseline_f1']:.3f}→{item['candidate_f1']:.3f}"
+                         for item in baseline_cmp["drops"]) or f"允许下降 ≤ {args.max_f1_drop:.2f}"
+            ),
+        },
+        {
+            "name": "回归固定集零误报零漏报",
+            "passed": cases["passed"],
+            "detail": "未配置" if not cases["enabled"] else
+                      f"{cases['cases']} 条，FP={len(cases['false_positives'])}, FN={len(cases['false_negatives'])}",
         },
         {
             "name": "真实公开黄金集样本量",
@@ -464,9 +574,15 @@ def main() -> None:
             "min_golden_person_f1": args.min_golden_person_f1,
             "min_golden_company_f1": args.min_golden_company_f1,
             "min_golden_address_f1": args.min_golden_address_f1,
+            "min_macro_f1": args.min_macro_f1,
+            "min_worst_class_f1": args.min_worst_class_f1,
+            "max_f1_drop": args.max_f1_drop,
         },
         "ner": ner,
         "golden_ner": golden,
+        "macro": macro,
+        "regression_cases": cases,
+        "baseline_compare": baseline_cmp,
         "structured": structured,
         "regression": regression,
         "recall_gate": recall_gate,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import shutil
 import sys
 from collections import Counter
@@ -195,9 +196,64 @@ def export_onnx(model, tokenizer_path: Path, labels_path: Path, output_dir: Path
     (output_dir / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def group_key(sample: dict) -> str:
+    """防泄漏分组键：实体值相同的样本归入同一组，负例按模板骨架归组。"""
+    text = sample["text"]
+    spans = sample.get("spans") or []
+    if spans:
+        values = []
+        for span in spans:
+            entity = span.get("entity") or text[int(span["start"]):int(span["end"])]
+            values.append(str(entity))
+        return "pos:" + "|".join(sorted(set(values)))
+    skeleton = re.sub(r"[0-9A-Za-z]", "#", text)[:24]
+    return f"neg:{skeleton}:{len(text) // 20}"
+
+
+def split_by_group(samples: list[dict], dev_ratio: float) -> tuple[list[dict], list[dict]]:
+    """按组划分训练/验证，保证同一实体或同一模板簇只出现在一侧。"""
+    groups: dict[str, list[dict]] = {}
+    for sample in samples:
+        groups.setdefault(group_key(sample), []).append(sample)
+    keys = list(groups)
+    random.shuffle(keys)
+    target = max(1, round(len(samples) * dev_ratio))
+    upper = max(target * 1.4, target + 1)
+    train: list[dict] = []
+    dev: list[dict] = []
+    for key in keys:
+        bucket = groups[key]
+        if len(dev) < target and len(dev) + len(bucket) <= upper:
+            dev.extend(bucket)
+        else:
+            train.extend(bucket)
+    if not dev or not train:
+        shuffled = list(samples)
+        random.shuffle(shuffled)
+        cut = max(1, len(shuffled) // 5)
+        dev = shuffled[:cut]
+        train = [sample for sample in shuffled if sample not in dev]
+    random.shuffle(train)
+    random.shuffle(dev)
+
+    def entity_set(rows: list[dict]) -> set[str]:
+        values: set[str] = set()
+        for row in rows:
+            text = row["text"]
+            for span in row.get("spans") or []:
+                values.add(span.get("entity") or text[int(span["start"]):int(span["end"])])
+        return values
+
+    leak = entity_set(train) & entity_set(dev)
+    print(f"groups={len(groups)} dev_ratio={len(dev) / max(1, len(samples)):.3f} 实体泄漏={len(leak)}")
+    if leak:
+        print("警告：训练/验证存在相同实体，建议先清洗数据", list(leak)[:5])
+    return train, dev
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", type=int, default=6)
+    parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--dev-ratio", type=float, default=0.18)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=ROOT / "models" / "ner-candidate")
@@ -210,16 +266,7 @@ def main() -> None:
 
     random.seed(args.seed)
     samples = load_samples(user_feedback=True, feedback_dir=args.feedback_dir)
-    positives = [sample for sample in samples if sample.get("spans")]
-    negatives = [sample for sample in samples if not sample.get("spans")]
-    random.shuffle(positives)
-    random.shuffle(negatives)
-    dev_pos_count = max(1, round(len(positives) * args.dev_ratio))
-    dev_neg_count = max(1, round(len(negatives) * args.dev_ratio))
-    dev = positives[:dev_pos_count] + negatives[:dev_neg_count]
-    train = positives[dev_pos_count:] + negatives[dev_neg_count:]
-    random.shuffle(train)
-    random.shuffle(dev)
+    train, dev = split_by_group(samples, args.dev_ratio)
 
     tagged = []
     for sample in samples:

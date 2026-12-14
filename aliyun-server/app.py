@@ -2993,7 +2993,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
         if (s.negative_with_address) suspects.push(`含地址 ${s.negative_with_address} 条`);
         if (s.conflict_count) suspects.push(`标签冲突 ${s.conflict_count} 条`);
         if (suspects.length) msg += `\n可疑负例（建议人工复核）：${suspects.join('、')}`;
-        if (ratio > 60) msg += `\n⚠ 负例占比超过 60%，可能导致模型学成漏识别，请谨慎发起训练。`;
+        if (ratio > 30) msg += `\n⚠ 负例占比超过 30%，可能导致模型学成漏识别，请谨慎发起训练。`;
       }
       if (totals.errors.length) {
         msg += `\n\n错误（共 ${totals.errors.length} 条，仅显示前 10 条）：\n`;
@@ -4339,7 +4339,8 @@ def parse_imported_training_samples(
 # ===== 训练样本导入预校验 =====
 # 负例（reject / spans 为空）占比上限：负例过多会压过正例，把模型训成"漏识别"
 # （线上事故中负例占比 70.6%，导致公司名整句漏识别、门禁失败）
-TRAINING_NEG_RATIO_MAX = 0.6
+# 训练规范：建议区间 8%–15%，硬上限 30%
+TRAINING_NEG_RATIO_MAX = 0.3
 # 负例文本里若出现以下"完整公司后缀"且前缀不是泛指修饰词，判定负例混进了真实公司名
 _TRAINING_COMPANY_SUFFIX_RE = re.compile(
     r"[一-龥A-Za-z0-9（）()·]{2,12}?(?:股份有限公司|有限责任公司|有限公司|集团公司|集团|事务所|研究院|设计院|合作社)"
