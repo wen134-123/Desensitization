@@ -1,6 +1,6 @@
 {
-  "version": "v-TR-20261212-204794",
-  "created_at": "2026-12-12",
+  "version": "v-TR-20261213-479334",
+  "created_at": "2026-12-13",
   "tagging_scheme": "BMESO-compatible",
   "labels": [
     "O",
@@ -41,10 +41,10 @@
     "E-PERSON"
   ],
   "source": "human review feedback (cloud + local)",
-  "training_samples": 11850,
+  "training_samples": 80435,
   "best_dev_f1": null,
   "app_version": "1.0.20",
-  "model_version": "v-TR-20261212-204794",
-  "feedback_dir": "/Users/wen/Downloads/标书脱敏工具-引擎v3三层识别/datasets/ner/raw_feedback/imported/jobs/TR-20261212-204794",
+  "model_version": "v-TR-20261213-479334",
+  "feedback_dir": "/Users/wen/Downloads/标书脱敏工具-引擎v3三层识别/datasets/ner/raw_feedback/imported/jobs/TR-20261213-479334",
   "notes": "由云端反馈训练流程自动生成"
 }
