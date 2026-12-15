@@ -373,8 +373,11 @@ def main() -> None:
             "token": list(text),
             "tag": tags_for(text, sample.get("spans", [])),
         })
-    train_records = [item for item in tagged if item["text"] in {s["text"] for s in train}]
-    dev_records = [item for item in tagged if item["text"] in {s["text"] for s in dev}]
+    # 集合必须提到循环外：写在推导式条件里会逐条重建全量集合，复杂度退化为 O(n²)
+    train_texts = {s["text"] for s in train}
+    dev_texts = {s["text"] for s in dev}
+    train_records = [item for item in tagged if item["text"] in train_texts]
+    dev_records = [item for item in tagged if item["text"] in dev_texts]
     split = {
         "train": train_records,
         "dev": dev_records,
