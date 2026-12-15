@@ -84,8 +84,8 @@ def macro_summary(metrics: dict) -> dict:
     }
 
 
-def evaluate_cases(model_dir: Path, cases_path: Path) -> dict:
-    """回归固定集：零误报、零漏报才通过。"""
+def evaluate_cases(model_dir: Path, cases_path: Path, max_fp: int = 0, max_fn: int = 0) -> dict:
+    """回归固定集：误报/漏报不超过阈值才通过。默认零容忍，训练 worker 可用 --max-regression-fp/fn 放宽。"""
     if not cases_path.exists():
         return {"enabled": False, "passed": True, "cases": 0, "false_positives": [], "false_negatives": []}
     rows = [json.loads(line) for line in cases_path.open(encoding="utf-8") if line.strip()]
@@ -108,10 +108,12 @@ def evaluate_cases(model_dir: Path, cases_path: Path) -> dict:
             false_negatives.append({"text": text, "category": key[2], "expected": gold[key]})
     return {
         "enabled": True,
-        "passed": not false_positives and not false_negatives,
+        "passed": len(false_positives) <= max_fp and len(false_negatives) <= max_fn,
         "cases": len(rows),
         "false_positives": false_positives,
         "false_negatives": false_negatives,
+        "max_fp": max_fp,
+        "max_fn": max_fn,
     }
 
 
@@ -564,6 +566,10 @@ def main() -> None:
     parser.add_argument("--min-worst-class-f1", type=float, default=0.55)
     parser.add_argument("--regression-cases", type=Path,
                         default=ROOT / "datasets" / "ner" / "regression_cases.jsonl")
+    parser.add_argument("--max-regression-fp", type=int, default=0,
+                        help="回归固定集允许的最大误报数，默认 0（零容忍）")
+    parser.add_argument("--max-regression-fn", type=int, default=0,
+                        help="回归固定集允许的最大漏报数，默认 0（零容忍）")
     parser.add_argument("--baseline-report", type=Path,
                         default=ROOT / "datasets" / "ner" / "baseline-release-gate.json",
                         help="冻结的基线报告；只在确认换基线时手动更新")
@@ -608,7 +614,8 @@ def main() -> None:
     structured = evaluate_structured()
     regression = run_regression()
     recall_gate = evaluate_recall_gate()
-    cases = evaluate_cases(args.model, args.regression_cases)
+    cases = evaluate_cases(args.model, args.regression_cases,
+                           max_fp=args.max_regression_fp, max_fn=args.max_regression_fn)
     macro = macro_summary(ner["metrics"])
     dataset_check = validate_dataset(args.dataset)
     rule_layer = evaluate_rule_layer(args.rule_eval)
@@ -698,10 +705,11 @@ def main() -> None:
             ),
         },
         {
-            "name": "回归固定集零误报零漏报",
+            "name": "回归固定集",
             "passed": cases["passed"],
             "detail": "未配置" if not cases["enabled"] else
-                      f"{cases['cases']} 条，FP={len(cases['false_positives'])}, FN={len(cases['false_negatives'])}",
+                      f"{cases['cases']} 条，FP={len(cases['false_positives'])}(≤{cases['max_fp']})，"
+                      f"FN={len(cases['false_negatives'])}(≤{cases['max_fn']})",
         },
         {
             "name": "真实公开黄金集样本量",

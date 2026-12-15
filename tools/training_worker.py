@@ -232,7 +232,9 @@ def prune_job_dirs(keep: int = 20) -> None:
 
 
 def run_gate(candidate: Path, app_version: str) -> tuple[str, str]:
-    """对候选模型跑发布门禁，返回 (passed/failed, 摘要)。"""
+    """对候选模型跑发布门禁，返回 (passed/failed, 摘要)。
+    训练 worker 默认放行回归固定集各 1 条 FP/FN——训练是迭代过程，小退化可接受；
+    正式发版（release_worker）会用零容忍阈值再跑一次门禁。"""
     report_path = candidate / "gate_report.json"
     command = [
         str(sys.executable), str(ROOT / "tools" / "release_gate.py"),
@@ -240,6 +242,8 @@ def run_gate(candidate: Path, app_version: str) -> tuple[str, str]:
         "--app-version", app_version or "unknown",
         "--output", str(report_path),
         "--markdown", str(candidate / "GATE.md"),
+        "--max-regression-fp", "1",
+        "--max-regression-fn", "1",
     ]
     completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=3600)
     output = (completed.stdout or "").strip().splitlines()
