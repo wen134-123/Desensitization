@@ -288,6 +288,61 @@ def current_app_version() -> str:
     return match.group(1) if match else ""
 
 
+def find_reference_model(exclude_job_no: str) -> Path | None:
+    """找本机最新完整的候选模型目录（有 model.onnx，排除当前 job）。"""
+    candidates = []
+    for d in ROOT.glob("models/ner-candidate-*"):
+        if not d.is_dir():
+            continue
+        if d.name == f"ner-candidate-{exclude_job_no}":
+            continue
+        if not (d / "model.onnx").exists():
+            continue
+        candidates.append((d.stat().st_mtime, d))
+    if not candidates:
+        return None
+    candidates.sort(reverse=True)
+    return candidates[0][1]
+
+
+def preflight_check(job_no: str) -> dict:
+    """训练前预检：用基线模型跑回归集 + holdout 关键三类。
+    返回 {status: ok/warn/block, note: str, baseline: dict}。
+    - block: 不值得跑（基线自己回归集 FP≥3，说明回归集陈旧或模型基线崩了）
+    - warn: 可继续但基线已接近门槛，训练大概率过不了
+    - ok: 一切正常
+    找不到基线模型时自动降级为 warn，不阻塞训练。"""
+    ref = find_reference_model(job_no)
+    if ref is None:
+        return {"status": "warn", "note": "预检跳过：本机无参考模型"}
+    try:
+        from release_gate import evaluate_cases, evaluate_ner
+    except Exception as exc:
+        return {"status": "warn", "note": f"预检跳过：无法加载 release_gate ({exc})"}
+
+    cases_path = ROOT / "datasets" / "ner" / "regression_cases.jsonl"
+    holdout_path = ROOT / "datasets" / "ner" / "holdout.jsonl"
+    cases = evaluate_cases(ref, cases_path, max_fp=99, max_fn=99)
+    ner = evaluate_ner(ref, holdout_path)
+    metrics = ner.get("metrics", {})
+    person_f1 = metrics.get("PERSON", {}).get("f1", 0)
+    company_f1 = metrics.get("COMPANY", {}).get("f1", 0)
+    address_f1 = metrics.get("ADDRESS", {}).get("f1", 0)
+
+    fp = len(cases["false_positives"])
+    fn = len(cases["false_negatives"])
+    note = (f"预检基线 {ref.name}：回归 FP={fp} FN={fn}；"
+            f"holdout P={person_f1:.3f} C={company_f1:.3f} A={address_f1:.3f}")
+
+    if fp >= 3:
+        return {"status": "block", "note": f"{note} — 回归集基线 FP≥3，不值得跑",
+                "baseline": cases}
+    if company_f1 < 0.90 or person_f1 < 0.85:
+        return {"status": "warn", "note": f"{note} — 基线接近门槛，训练可能过不了门禁",
+                "baseline": cases}
+    return {"status": "ok", "note": note, "baseline": cases}
+
+
 def run_job(base_url: str, token: str, job: dict, samples: list[dict], epochs: int) -> None:
     job_no = str(job["job_no"])
     app_version = current_app_version()
@@ -299,6 +354,21 @@ def run_job(base_url: str, token: str, job: dict, samples: list[dict], epochs: i
             stream.write(json.dumps(sample, ensure_ascii=False, separators=(",", ":")) + "\n")
     meter = ProgressMeter(base_url, token, job_no)
     meter.report(0.5, f"准备训练数据（{len(samples)} 条样本）")
+
+    # 训练前预检（30 秒内），预检是警告式的，不阻塞——只有 block 级才跳过训练
+    preflight = preflight_check(job_no)
+    print(f"[{job_no}] 预检 [{preflight['status']}] {preflight['note']}", flush=True)
+    if preflight["status"] == "block":
+        meter.report(0.6, f"预检拦截：{preflight['note']}")
+        report(base_url, token, job_no,
+               status="failed",
+               note=f"预检拦截：{preflight['note']}",
+               gate_status="skipped")
+        meter.report(100.0, "已拦截，无需训练")
+        shutil.rmtree(job_dir, ignore_errors=True)
+        return
+    if preflight["status"] == "warn":
+        meter.report(0.6, f"预检警告：{preflight['note']}")
 
     candidate = ROOT / "models" / f"ner-candidate-{job_no}"
     command = [
