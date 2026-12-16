@@ -3285,8 +3285,100 @@ def build_preview_document(
     }
 
 
+def _residual_hits(text: str, known: dict[str, tuple[str, str]]) -> list[tuple[int, int, str, str]]:
+    """在原文里定位残余敏感值，返回 [(start, end, category, replacement)]，长值优先且互不重叠。"""
+    hits: list[tuple[int, int, str, str]] = []
+    taken: list[tuple[int, int]] = []
+    for value in sorted(known, key=len, reverse=True):
+        if len(value) < 2:
+            # 单字命中不可靠（如「目」被判成证照编号），不参与补遮
+            continue
+        cat, repl = known[value]
+        start = text.find(value)
+        while start >= 0:
+            end = start + len(value)
+            if not any(start < t_end and end > t_start for t_start, t_end in taken):
+                hits.append((start, end, cat, repl))
+                taken.append((start, end))
+            start = text.find(value, end)
+    return sorted(hits)
+
+
+def _split_parts_by_hits(original_parts: list[dict], redacted_parts: list[dict],
+                         hits: list[tuple[int, int, str, str]],
+                         factory: "ReplacementFactory"):
+    """按命中位置同步切分左右两侧片段：原文段标红、脱敏段标绿，保证一一对应。"""
+    out_original: list[dict] = []
+    out_redacted: list[dict] = []
+    offset = 0
+    changed = False
+    for original, redacted in zip(original_parts, redacted_parts):
+        original_text = original.get("text") or ""
+        if original.get("changed"):
+            out_original.append(original)
+            out_redacted.append(redacted)
+            offset += len(original_text)
+            continue
+        segment_start, segment_end = offset, offset + len(original_text)
+        local = [hit for hit in hits if hit[0] < segment_end and hit[1] > segment_start]
+        if not local:
+            out_original.append(original)
+            out_redacted.append(redacted)
+            offset = segment_end
+            continue
+        redacted_text = redacted.get("text") or original_text
+        cursor = 0
+        for start, end, cat, repl in local:
+            local_start = max(start - segment_start, 0)
+            local_end = min(end - segment_start, len(original_text))
+            if local_start > cursor:
+                out_original.append({**original, "text": original_text[cursor:local_start]})
+                out_redacted.append({**redacted, "text": redacted_text[cursor:local_start]})
+            strategy = "mask" if "█" in repl else factory._strategy(cat)
+            meta = {
+                "changed": True,
+                "strategy": strategy,
+                "category": cat,
+                "category_cn": CAT_CN.get(cat, cat),
+                "style": original.get("style") or redacted.get("style") or {},
+            }
+            out_original.append({**meta, "text": original_text[local_start:local_end]})
+            out_redacted.append({**meta, "text": repl})
+            cursor = local_end
+            changed = True
+        if cursor < len(original_text):
+            out_original.append({**original, "text": original_text[cursor:]})
+            out_redacted.append({**redacted, "text": redacted_text[cursor:]})
+        offset = segment_end
+    return out_original, out_redacted, changed
+
+
+def _apply_residual(block: dict, known: dict[str, tuple[str, str]],
+                    factory: "ReplacementFactory") -> bool:
+    """对 block/cell 同步补遮两侧；返回是否发生补遮。"""
+    original_text = block.get("original") or ""
+    original_parts = block.get("original_parts")
+    redacted_parts = block.get("redacted_parts")
+    if not original_text or not isinstance(original_parts, list) or not isinstance(redacted_parts, list):
+        return False
+    if len(original_parts) != len(redacted_parts):
+        return False
+    hits = _residual_hits(original_text, known)
+    if not hits:
+        return False
+    out_original, out_redacted, changed = _split_parts_by_hits(
+        original_parts, redacted_parts, hits, factory)
+    if not changed:
+        return False
+    block["original_parts"] = out_original
+    block["redacted_parts"] = out_redacted
+    block["redacted"] = "".join(part.get("text") or "" for part in out_redacted)
+    block["changed"] = True
+    return True
+
+
 def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
-    """A1 残余扫描：已知敏感值在 block 原文出现但未被替换 → 强制补遮。"""
+    """A1 残余扫描：已知敏感值在 block 原文出现但未被替换 → 两侧同步补遮。"""
     known: dict[str, tuple[str, str]] = {}
     for item in factory.items:
         original = item.get("original", "")
@@ -3299,61 +3391,10 @@ def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
         if block.get("type") == "table":
             for row in block.get("rows", []):
                 for cell in row:
-                    _residual_patch_cell(cell, known, factory)
+                    if _apply_residual(cell, known, factory):
+                        block["changed"] = True
             continue
-        original_text = block.get("original", "")
-        redacted_text = block.get("redacted", "")
-        if not original_text or not redacted_text:
-            continue
-        patched = False
-        for value, (cat, repl) in known.items():
-            if value in original_text and value in redacted_text:
-                redacted_text = redacted_text.replace(value, repl)
-                patched = True
-        if patched:
-            block["redacted"] = redacted_text
-            block["changed"] = True
-            if isinstance(block.get("redacted_parts"), list):
-                for part in block["redacted_parts"]:
-                    txt = part.get("text", "") if isinstance(part, dict) else str(part)
-                    for value, (cat, repl) in known.items():
-                        if value in txt:
-                            if isinstance(part, dict):
-                                part["text"] = part["text"].replace(value, repl)
-                                # 补遮后必须标记为已替换，否则前端按普通正文渲染，
-                                # 遮罩字符 █ 会显示成黑色实心块
-                                part["changed"] = True
-                                # 片段里只要含遮罩字符就按涂色遮罩渲染，
-                                # 避免 █ 被当成普通正文画成黑色实心块
-                                part["strategy"] = "mask" if "█" in part["text"] else factory._strategy(cat)
-                                part["category"] = cat
-                                part["category_cn"] = CAT_CN.get(cat, cat)
-                            else:
-                                part = txt.replace(value, repl)
-
-
-def _residual_patch_cell(cell: dict, known: dict, factory: ReplacementFactory) -> None:
-    # 只补遮「脱敏后」一侧；「脱敏前」必须保留可读原文，否则用户无法核对
-    parts = cell.get("redacted_parts")
-    if not isinstance(parts, list):
-        return
-    changed = False
-    for part in parts:
-        if isinstance(part, dict) and part.get("text"):
-            txt = part["text"]
-            for value, (cat, repl) in known.items():
-                if value in txt and factory._strategy(cat) != "none":
-                    new_txt = txt.replace(value, repl)
-                    if new_txt != txt:
-                        part["text"] = new_txt
-                        part["changed"] = True
-                        part["strategy"] = "mask" if "█" in new_txt else factory._strategy(cat)
-                        part["category"] = cat
-                        part["category_cn"] = CAT_CN.get(cat, cat)
-                        changed = True
-    if changed:
-        cell["redacted"] = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in parts)
-        cell["changed"] = True
+        _apply_residual(block, known, factory)
 
 
 # =====================================================================
