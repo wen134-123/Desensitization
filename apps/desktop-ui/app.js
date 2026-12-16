@@ -656,6 +656,7 @@
     var strength = strengthSel ? strengthSel.value : "balanced";
     var extRel = $("externalRelease");
     if (extRel && extRel.checked) strength = "strict";
+    var externalRelease = !!(extRel && extRel.checked);
     var strategies = {};
     qsa("#strategiesList select").forEach(function (select) {
       strategies[select.dataset.category] = select.value;
@@ -668,7 +669,7 @@
       occurrenceBoxes.forEach(function (box) { if (!box.checked) excluded.push(box.dataset.key); });
     });
     var modeInput = document.querySelector("input[name=mode]:checked");
-    return { mode: modeInput ? modeInput.value : "placeholder", strategies: strategies, excluded: excluded, strength: strength };
+    return { mode: modeInput ? modeInput.value : "placeholder", strategies: strategies, excluded: excluded, strength: strength, external_release: externalRelease };
   }
 
   function schedulePreview() {
@@ -689,7 +690,7 @@
 
     fetch("/api/preview", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ job_id: state.jobId, mode: options.mode, strategies: options.strategies, excluded: options.excluded, strength: options.strength }),
+      body: JSON.stringify({ job_id: state.jobId, mode: options.mode, strategies: options.strategies, excluded: options.excluded, strength: options.strength, external_release: options.external_release }),
       signal: state.previewController.signal
     }).then(function (res) {
       return res.json().then(function (data) {
@@ -1156,7 +1157,11 @@
       });
       var body = document.createElement("div");
       body.className = "strategy-group-body";
-      var groupCats = group.keys.map(function (key) { return catMap[key]; }).filter(Boolean);
+      // 固定渲染分组内全部类别：即使本次没识别到，也要能配置策略，
+      // 否则该类别会绕过用户设置、落回默认的占位符替换
+      var groupCats = group.keys.map(function (key) {
+        return catMap[key] || { key: key, cn: categoryName(key) };
+      });
       groupCats.forEach(function (cat) {
         var row = document.createElement("div"); row.className = "strategy-row";
         var label = document.createElement("label");
@@ -1223,10 +1228,10 @@
       return select.value === "none";
     }).map(function (select) { return categoryName(select.dataset.category); });
     if (!noneCats.length) {
-      notice.textContent = "外发模式已开启：当前没有类别使用「不需脱敏」，全部类别按各自策略执行。";
+      notice.textContent = "外发模式已开启：星号遮盖已按整段遮蔽执行，当前没有类别使用「不需脱敏」，其余策略保持你的设置。";
     } else {
       var preview = noneCats.slice(0, 8).join("、");
-      notice.textContent = "外发模式已开启：这 " + noneCats.length
+      notice.textContent = "外发模式已开启：星号遮盖已按整段遮蔽执行；这 " + noneCats.length
         + " 个「不需脱敏」的类别导出时会按星号遮盖兜底：" + preview
         + (noneCats.length > 8 ? " 等" : "");
     }
@@ -1884,7 +1889,8 @@
       job_id: state.jobId, mode: options.mode,
       strategies: options.strategies, excluded: options.excluded,
       password: $("modalPassword").value || "",
-      strength: options.strength
+      strength: options.strength,
+      external_release: options.external_release
     };
 
     fetch("/api/redact", {

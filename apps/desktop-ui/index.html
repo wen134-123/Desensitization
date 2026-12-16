@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>标书脱敏工作台 · 本地离线</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=brand-20261212">
-  <link rel="stylesheet" href="style.css?v=1.0.24-announcement-rich">
+  <link rel="stylesheet" href="style.css?v=1.0.32-preview">
 </head>
 <body data-view="work">
   <div id="licenseOverlay" class="license-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
@@ -153,7 +153,7 @@
             <div class="strategy-head-controls">
               <label class="strategy-strength" aria-label="遮蔽强度档位">
                 <span>遮蔽强度</span>
-                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>平衡档（默认）</b>：按类别保留少量可对账字符（身份证保前6后4、手机保前3后4、银行卡保前4后4、信用代码保前2），其余打星号。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2、信用代码保前4），适合内部对账/底稿整理。<b>严格合规档</b>：其余类别仍按你设置的策略执行，但会把所有设为「不需脱敏」的类别（含日期、开户行/网点、公共地名等低敏类别）强制改为星号遮盖兜底，适合对外提交/监管报送。注意：严格档的星号保留字符数与平衡档一致，不会把手机、身份证变成全星号。</span></span>
+                <span class="help-tip" tabindex="0">!<span class="help-pop">三档预设控制遮蔽时保留多少原文字符：<b>平衡档（默认）</b>：按类别保留少量可对账字符（身份证保前6后4、手机保前3后4、银行卡保前4后4、信用代码保前2），其余打星号。<b>可读对账档</b>：保留更多原文字符（身份证保前6后4、银行卡保前6后4、手机保前3后2、信用代码保前4），适合内部对账/底稿整理。<b>严格合规档</b>：星号遮盖一律改为<b>整段遮蔽</b>（手机、身份证、银行卡、信用代码、邮箱、地址、公司名等不再保留任何原文字符），适合对外提交/监管报送。档位只控制遮蔽幅度，不改变你为每个类别选择的策略。</span></span>
                 <select id="maskingStrength">
                   <option value="strict">严格合规档</option>
                   <option value="balanced" selected>平衡档（默认）</option>
@@ -163,7 +163,7 @@
               <label class="check-inline">
                 <input id="externalRelease" type="checkbox">
                 外发模式（低敏类别也遮蔽）
-                <span class="help-tip" tabindex="0">!<span class="help-pop">勾选后「遮蔽强度」自动切换为<b>严格合规档</b>并锁定：<b>只针对你设为「不需脱敏」的类别</b>（含日期、开户行/网点、路口/公共地名等低敏类别），导出时统一按<b>星号遮盖</b>兜底，避免外发文件漏脱。选「假名替换 / 星号遮盖 / 涂色遮罩 / 严格删除」的类别一律按你的选择执行，不会被改动。适合对外提交、监管报送；取消勾选会恢复你原来的档位。</span></span>
+                <span class="help-tip" tabindex="0">!<span class="help-pop">勾选后「遮蔽强度」自动切换为<b>严格合规档</b>并锁定：星号遮盖统一按<b>整段遮蔽</b>执行（不再保留前后缀），同时把你设为「不需脱敏」的类别（含日期、开户行/网点、路口/公共地名等低敏类别）也按<b>星号遮盖</b>兜底，避免外发文件漏脱。选「假名替换 / 涂色遮罩 / 严格删除」的类别仍按你的选择执行。适合对外提交、监管报送；取消勾选会恢复你原来的档位。</span></span>
               </label>
               <label class="strategy-quick" aria-label="一键选择脱敏策略">
                 <span>一键设置</span>
@@ -530,6 +530,6 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=1.0.24-announcement-rich"></script>
+  <script src="app.js?v=1.0.32-preview"></script>
 </body>
 </html>

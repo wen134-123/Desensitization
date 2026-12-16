@@ -107,7 +107,13 @@ def _model_version_name(path: Path) -> str:
 
 
 def ensure_model() -> Optional[Path]:
-    """返回可用模型目录；模型更新时写入独立版本目录，避免破坏旧模型。"""
+    """返回可用模型目录；模型更新时写入独立版本目录，避免破坏旧模型。
+    BIDREACT_NER_MODEL_DIR 可临时指定模型目录，用于训练产物浏览器预览。"""
+    override = os.environ.get("BIDREACT_NER_MODEL_DIR", "").strip()
+    if override:
+        override_dir = Path(override).expanduser()
+        if _has_model(override_dir):
+            return override_dir
     user_dir = _user_model_dir()
     bundled = _bundled_model_dir()
     if _has_model(user_dir) and not _has_model(bundled):

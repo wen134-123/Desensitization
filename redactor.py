@@ -1402,12 +1402,15 @@ MASK_COLOR = "D9D9D9"
 
 
 def _apply_mask_color(para: Paragraph, color: str = MASK_COLOR) -> None:
-    """涂色遮罩：把含遮罩字符（█）的片段拆成独立 run 并着浅灰色"""
+    """涂色遮罩：把含遮罩字符（█）的片段拆成独立 run 并着浅灰色。
+    拆出来的 run 是从前一个 run 深拷贝的，会带上遮罩的浅灰字符格式，
+    因此非遮罩片段必须还原原始 rPr，否则浅灰会泄漏到后续整段正文。"""
     marker = "█"
     for run in list(iter_runs(para)):
         text = run.text
         if marker not in text:
             continue
+        original_rpr = copy.deepcopy(run._r.rPr)
         segments: list[tuple[str, bool]] = []
         for ch in text:
             is_mask = ch == marker
@@ -1424,6 +1427,17 @@ def _apply_mask_color(para: Paragraph, color: str = MASK_COLOR) -> None:
             current.text = segment_text
             if is_mask:
                 current.font.color.rgb = RGBColor.from_string(color)
+            else:
+                _restore_rpr(current._r, original_rpr)
+
+
+def _restore_rpr(run_element, original_rpr) -> None:
+    """用原始 rPr 覆盖 run 的字符格式，避免继承到别处的字体颜色。"""
+    current = run_element.rPr
+    if current is not None:
+        run_element.remove(current)
+    if original_rpr is not None:
+        run_element.insert(0, copy.deepcopy(original_rpr))
 
 
 def _spans_for(hits: list[Hit], runs_text: list[str]) -> list[tuple[list[tuple[int, int, int]], str]]:
@@ -1473,6 +1487,11 @@ CN_DIGIT_MAP = {
     "陆": "捌", "柒": "壹", "捌": "肆", "玖": "陆", "零": "零",
 }
 AMOUNT_NUM_CHARS = set("0123456789" + "零壹贰叁肆伍陆柒捌玖")
+# 金额类遮蔽只替换数字，保留货币符号与计量单位（万元、元、%等不构成敏感片段）
+MONEY_ONLY_CATS = {
+    "AMOUNT", "CONTRACT", "RATIO_DERIVED", "RATIO_COST",
+    "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT",
+}
 ADMIN_HEAD_RE = re.compile(
     r"^(?:[\u4e00-\u9fa5]{1,3}(?:省|市|自治区)"
     r"|北京|天津|上海|重庆"
@@ -1483,6 +1502,11 @@ ADMIN_HEAD_RE = re.compile(
 
 
 def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
+    if strength == "strict":
+        # 严格合规档：整段遮蔽，不保留任何原文片段（仅金额类保留货币符号与计量单位）
+        if cat in MONEY_ONLY_CATS:
+            return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
+        return "*" * max(1, len(text))
     if cat == "PERSON":
         if len(text) <= 1:
             return "**"
@@ -1501,11 +1525,7 @@ def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
         return text[:4] + "*" * max(0, len(text) - 8) + text[-4:]
     if cat == "EMAIL":
         return text.partition("@")[0][:2] + "****"
-    if cat == "AMOUNT":
-        return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
-    if cat == "CONTRACT":
-        return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
-    if cat in {"RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "REG_CAPITAL", "AMOUNT_DEPOSIT"}:
+    if cat in MONEY_ONLY_CATS:
         return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
     if cat == "CREDITCODE":
         if strength == "readable":
@@ -2130,11 +2150,13 @@ class GroupBuilder:
 
 
 class ReplacementFactory:
-    def __init__(self, mode: str, strategies: dict[str, str], source_text: str, strength: str = "balanced"):
+    def __init__(self, mode: str, strategies: dict[str, str], source_text: str,
+                 strength: str = "balanced", external_release: bool = False):
         self.mode = mode if mode in MODE_CN else "placeholder"
         self.strategies = strategies or {}
         self.source_text = source_text
         self.strength = strength if strength in {"strict", "balanced", "readable"} else "balanced"
+        self.external_release = bool(external_release)
         self.mapping: dict[tuple[str, str], str] = {}
         self.items: list[dict] = []
         self._item_index: dict[tuple[str, str, str], dict] = {}
@@ -2151,9 +2173,14 @@ class ReplacementFactory:
             self.used.add(replacement)
 
     def _strategy(self, cat: str) -> str:
-        strat = self.strategies.get(cat, "fake")
-        if strat == "none" and self.strength == "strict":
-            # 严格合规档（外发模式）：用户显式选择"不需脱敏"的类别也强制星号兜底
+        strat = self.strategies.get(cat)
+        strict_mode = self.external_release or self.strength == "strict"
+        if strat is None:
+            # 未显式配置的类别：严格档/外发模式一律按星号兜底，
+            # 避免低敏类别（开户行/网点等）落回可还原的占位符
+            return "star" if strict_mode else "fake"
+        if strat == "none" and strict_mode:
+            # 外发模式兜底：用户显式选择"不需脱敏"的类别改按星号整段遮蔽，避免外发漏脱
             return "star"
         return strat
 
@@ -2242,7 +2269,8 @@ class ReplacementFactory:
                 repl = text
                 self.counters[cat] = self.counters.get(cat, 0) + 1
             elif strat == "mask":
-                repl = "█" * min(max(4, len(text)), 24)
+                # 遮罩块与原文等长，便于脱敏前后逐行对账（不再截断到 24 字）
+                repl = "█" * max(1, len(text))
                 self.counters[cat] = self.counters.get(cat, 0) + 1
             elif strat == "delete":
                 # 严格删除：不保留占位文本，也不进入还原映射
@@ -3066,6 +3094,7 @@ def build_preview_document(
     custom_words: str = "",
     use_smart: bool = True,
     strength: str = "balanced",
+    external_release: bool = False,
 ) -> dict:
     """按当前策略生成原文/脱敏文对照，不写任何文件。"""
     src = Path(src)
@@ -3203,7 +3232,7 @@ def build_preview_document(
         person_table_spans = _table_person_candidates(doc)
         amount_modes, table_project_spans, role_anchors = _table_semantics(doc)
         source_text = "\n".join(paragraph_text(p) for p in iter_paragraphs(doc))
-        factory = ReplacementFactory(mode, strategies, source_text, strength)
+        factory = ReplacementFactory(mode, strategies, source_text, strength, external_release)
         factory.apply_group_plan(_table_group_plan(role_anchors))
         for child in doc.element.body.iterchildren():
             if child.tag == qn("w:p"):
@@ -3237,7 +3266,7 @@ def build_preview_document(
                     block_style=_paragraph_style(para)))
     elif suffix in {".txt", ".md", ".markdown"}:
         text = src.read_text(encoding="utf-8", errors="replace")
-        factory = ReplacementFactory(mode, strategies, text, strength)
+        factory = ReplacementFactory(mode, strategies, text, strength, external_release)
         for record_index, line in enumerate(text.splitlines()):
             if line.strip():
                 blocks.append(make_block(factory, line, record_index=record_index))
@@ -3294,23 +3323,23 @@ def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
 
 
 def _residual_patch_cell(cell: dict, known: dict, factory: ReplacementFactory) -> None:
-    for side in ("original_parts", "redacted_parts"):
-        parts = cell.get(side)
-        if not isinstance(parts, list):
-            continue
-        changed = False
-        for part in parts:
-            if isinstance(part, dict) and part.get("text"):
-                txt = part["text"]
-                for value, (cat, repl) in known.items():
-                    if value in txt and (side == "original_parts" or (side == "redacted_parts" and cat in factory.strategies and factory.strategies[cat] != "none")):
-                        new_txt = txt.replace(value, repl)
-                        if new_txt != txt:
-                            part["text"] = new_txt
-                            changed = True
-        if changed and side == "redacted_parts":
-            cell["redacted"] = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in parts)
-            cell["changed"] = True
+    # 只补遮「脱敏后」一侧；「脱敏前」必须保留可读原文，否则用户无法核对
+    parts = cell.get("redacted_parts")
+    if not isinstance(parts, list):
+        return
+    changed = False
+    for part in parts:
+        if isinstance(part, dict) and part.get("text"):
+            txt = part["text"]
+            for value, (cat, repl) in known.items():
+                if value in txt and factory._strategy(cat) != "none":
+                    new_txt = txt.replace(value, repl)
+                    if new_txt != txt:
+                        part["text"] = new_txt
+                        changed = True
+    if changed:
+        cell["redacted"] = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in parts)
+        cell["changed"] = True
 
 
 # =====================================================================
@@ -3603,6 +3632,7 @@ def redact_document(
     custom_words: str = "",
     use_smart: bool = True,
     strength: str = "balanced",
+    external_release: bool = False,
 ) -> dict:
     t0 = time.time()
     src = Path(src)
@@ -3644,7 +3674,7 @@ def redact_document(
         records, analysis = _collect_docx(doc, vocab_all, whitelist_all, use_smart)
         _, _, role_anchors = _table_semantics(doc)
         source_text = "\n".join(text for _p, text, _h in records)
-        factory = ReplacementFactory(mode, strategies, source_text, strength)
+        factory = ReplacementFactory(mode, strategies, source_text, strength, external_release)
         factory.apply_group_plan(_table_group_plan(role_anchors))
         excluded_values: list[str] = []
         for para, text, hits in records:
@@ -3685,7 +3715,7 @@ def redact_document(
     elif suffix in {".txt", ".md", ".markdown"}:
         text = src.read_text(encoding="utf-8", errors="replace")
         records, analysis = _collect_text(text, vocab_all, whitelist_all, use_smart)
-        factory = ReplacementFactory(mode, strategies, text, strength)
+        factory = ReplacementFactory(mode, strategies, text, strength, external_release)
         out_lines = []
         excluded_values = []
         for body, hits in records:

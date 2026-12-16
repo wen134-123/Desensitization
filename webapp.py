@@ -54,6 +54,8 @@ NER_FEEDBACK_DIR = (
 )
 FEEDBACK_CONFIG_FILE = "feedback_config.json"
 UPDATE_CONFIG_FILE = "update_config.json"
+# 本地静态资源禁用缓存：改完前端后浏览器刷新即生效，避免命中旧 app.js/style.css
+NO_STORE = {"Cache-Control": "no-store, must-revalidate"}
 MAX_UPLOAD = 800 * 1024 * 1024
 JOB_TTL = 24 * 3600
 ALLOWED_DOCS = {".docx", ".txt", ".md", ".markdown"}
@@ -293,6 +295,7 @@ class RedactRequest(BaseModel):
     excluded: list[str] = Field(default_factory=list)
     password: str = Field(default="", max_length=128)
     strength: str = Field(default="balanced")
+    external_release: bool = Field(default=False)
 
 
 class PreviewRequest(BaseModel):
@@ -301,6 +304,7 @@ class PreviewRequest(BaseModel):
     strategies: dict[str, str] = Field(default_factory=dict)
     excluded: list[str] = Field(default_factory=list)
     strength: str = Field(default="balanced")
+    external_release: bool = Field(default=False)
 
 
 class ActivateRequest(BaseModel):
@@ -356,17 +360,19 @@ def _validate_license_server(server_url: str) -> None:
 # ---------------------------------------------------------------------
 @app.get("/")
 async def index():
-    return FileResponse(WEB_DIR / "index.html")
+    return FileResponse(WEB_DIR / "index.html", headers=NO_STORE)
 
 
 @app.get("/style.css")
 async def style_asset():
-    return FileResponse(WEB_DIR / "style.css", media_type="text/css; charset=utf-8")
+    return FileResponse(WEB_DIR / "style.css", media_type="text/css; charset=utf-8",
+                        headers=NO_STORE)
 
 
 @app.get("/app.js")
 async def script_asset():
-    return FileResponse(WEB_DIR / "app.js", media_type="text/javascript; charset=utf-8")
+    return FileResponse(WEB_DIR / "app.js", media_type="text/javascript; charset=utf-8",
+                        headers=NO_STORE)
 
 
 @app.get("/logo.png")
@@ -538,6 +544,7 @@ async def preview(req: PreviewRequest):
             custom_words=manifest.get("custom_words", ""),
             use_smart=manifest.get("use_smart", True),
             strength=req.strength,
+            external_release=req.external_release,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -573,6 +580,7 @@ async def redact(req: RedactRequest):
             custom_words=manifest.get("custom_words", ""),
             use_smart=manifest.get("use_smart", True),
             strength=req.strength,
+            external_release=req.external_release,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
