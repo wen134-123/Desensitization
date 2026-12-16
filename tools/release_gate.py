@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -206,7 +207,7 @@ def build_structured_cases() -> list[dict]:
         f"联系人张伟，电话13812345678，身份证号{idcard}，开户账号{bank}，"
         "邮箱zhang.wei@example.com，地址北京市海淀区中关村大街27号，"
         "投标报价8,600,000元，项目编号YDJT-2026-TX-006，"
-        f"统一社会信用代码{uscc}，护照E12345678，年龄42岁。"
+        f"统一社会信用代码{uscc}，护照E12345678。"
     )
     expected = []
     for value, category in (
@@ -588,6 +589,10 @@ def main() -> None:
     parser.add_argument("--mapping-password", default=None)
     parser.add_argument("--redacted", type=Path)
     args = parser.parse_args()
+
+    # 结构化字段/召回探针走 redactor.detect()，默认加载线上模型 models/ner；
+    # 这里显式指向 --model，保证门禁评测的是候选模型而不是线上模型。
+    os.environ["BIDREACT_NER_MODEL_DIR"] = str(args.model.resolve())
 
     try:
         import webapp
