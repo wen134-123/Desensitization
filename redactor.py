@@ -3155,8 +3155,10 @@ def build_preview_document(
             meta["style"] = block_style
         if not hits:
             plain, _ = _preview_segments(text, [], [], style_segments)
+            # 两侧必须是独立副本：后续残余补遮会改写 redacted_parts，
+            # 共用同一批 dict 会把「脱敏前」也一起改掉
             return {**meta, "original": text, "redacted": text, "changed": False,
-                    "original_parts": plain, "redacted_parts": plain}
+                    "original_parts": plain, "redacted_parts": copy.deepcopy(plain)}
         replacements = [factory.get(h.category, h.text, hit=h) for h in hits]
         orig_parts, red_parts = _preview_segments(
             text, hits, replacements, style_segments, factory._strategy)
@@ -3314,10 +3316,18 @@ def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
             if isinstance(block.get("redacted_parts"), list):
                 for part in block["redacted_parts"]:
                     txt = part.get("text", "") if isinstance(part, dict) else str(part)
-                    for value, (_cat, repl) in known.items():
+                    for value, (cat, repl) in known.items():
                         if value in txt:
                             if isinstance(part, dict):
                                 part["text"] = part["text"].replace(value, repl)
+                                # 补遮后必须标记为已替换，否则前端按普通正文渲染，
+                                # 遮罩字符 █ 会显示成黑色实心块
+                                part["changed"] = True
+                                # 片段里只要含遮罩字符就按涂色遮罩渲染，
+                                # 避免 █ 被当成普通正文画成黑色实心块
+                                part["strategy"] = "mask" if "█" in part["text"] else factory._strategy(cat)
+                                part["category"] = cat
+                                part["category_cn"] = CAT_CN.get(cat, cat)
                             else:
                                 part = txt.replace(value, repl)
 
@@ -3336,6 +3346,10 @@ def _residual_patch_cell(cell: dict, known: dict, factory: ReplacementFactory) -
                     new_txt = txt.replace(value, repl)
                     if new_txt != txt:
                         part["text"] = new_txt
+                        part["changed"] = True
+                        part["strategy"] = "mask" if "█" in new_txt else factory._strategy(cat)
+                        part["category"] = cat
+                        part["category_cn"] = CAT_CN.get(cat, cat)
                         changed = True
     if changed:
         cell["redacted"] = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in parts)
