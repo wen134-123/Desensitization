@@ -348,6 +348,10 @@ def filter_hits(text: str, hits: list[dict]) -> list[dict]:
     for hit in hits:
         cat = hit.get("category")
         t = (hit.get("text") or "").strip()
+        if len(t) < 2:
+            # 单字不构成完整实体（工作台账里的「路」「民」「目」等高频误报），全类别统一丢弃
+            LOGGER.debug("NER 误报过滤: [%s] %s（单字）", cat, t)
+            continue
         if cat == "COMPANY":
             fixed = _keep_company(hit)
             if fixed is None:
