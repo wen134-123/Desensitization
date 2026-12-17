@@ -84,9 +84,13 @@ export function SiteFooter() {
         </details>
       </div>
       <div className="container footer-bottom">
-        <span>© 2026 遂新脱敏 · Mac 和 macOS 是 Apple Inc. 的商标 · Windows 是 Microsoft 的商标</span>
+        <span>© 2026 遂新脱敏</span>
         <span className="footer-filing">
           <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">京ICP备2026087810号</a>
+          <a className="footer-police" href="https://beian.mps.gov.cn/#/query/webSearch?code=11010602203893" target="_blank" rel="noreferrer">
+            <img src="/beian-police.png" alt="" width="18" height="20" />
+            京公网安备11010602203893号
+          </a>
         </span>
       </div>
     </footer>

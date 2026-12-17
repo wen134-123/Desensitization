@@ -881,6 +881,8 @@ mark { padding: 1px 4px; border-radius: 5px; }
 .qr-image { width: 108px; height: 108px; display: block; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; object-fit: contain; }
 .footer-filing { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
 .footer-filing a:hover { color: var(--blue-600); }
+.footer-police { display: inline-flex; align-items: center; gap: 6px; }
+.footer-police img { width: 18px; height: 20px; display: block; flex: none; }
 
 @media (max-width: 980px) {
   .platform-grid, .steps-3 { grid-template-columns: 1fr; }
