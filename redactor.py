@@ -51,7 +51,7 @@ from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
-from ner_filters import _keep_address, _keep_company, _keep_person
+from ner_filters import _keep_address, _keep_company, _keep_person, COMMON_BLACKLIST, PERSON_BLACKLIST
 
 try:
     from cryptography.fernet import Fernet, InvalidToken
@@ -274,9 +274,14 @@ def _docx_occurrence_indices(doc) -> dict[str, int]:
 
 
 def _table_person_candidates(doc) -> dict[str, list[tuple[int, int, str]]]:
-    """从表头含「姓名/人员/负责人」的表格列提取确定性人名候选。"""
+    """从表头含「姓名/人员/成员/负责人」的表格列提取确定性人名候选。
+
+    单元格里常有多人（如「司砚航、步泠辰」），按分隔符拆开逐人识别；
+    否则整格长度超限会被整体丢弃，导致表格人名整列漏遮。
+    """
     candidates: dict[str, list[tuple[int, int, str]]] = {}
-    headers = ("姓名", "人员", "负责人")
+    headers = ("姓名", "人员", "成员", "负责人", "代表人", "经办人", "审核人", "编制人")
+    strip_chars = " \t\r\n，。；：、,.;:!?！？（）()《》【】[]{}"
     for tbl_element in doc.element.body.iter(qn("w:tbl")):
         table = Table(tbl_element, doc)
         rows = table.rows
@@ -287,7 +292,7 @@ def _table_person_candidates(doc) -> dict[str, list[tuple[int, int, str]]]:
         for row_index, row in enumerate(rows[:3]):
             for column_index, cell in enumerate(row.cells):
                 text = paragraph_text(cell.paragraphs[0]) if cell.paragraphs else cell.text
-                if text.strip() in headers or "姓名" in text:
+                if any(header in text for header in headers):
                     header_index = row_index
                     person_column = column_index
                     break
@@ -299,20 +304,22 @@ def _table_person_candidates(doc) -> dict[str, list[tuple[int, int, str]]]:
             cells = row.cells
             if person_column >= len(cells):
                 continue
-            value = paragraph_text(cells[person_column].paragraphs[0]) if cells[person_column].paragraphs else ""
-            value = value.strip(" \t\r\n，。；：、,.;:!?！？（）()《》【】[]{}")
-            if not 2 <= len(value) <= 4 or not _person_ok(value, require_surname=True):
-                continue
             for para in cells[person_column].paragraphs:
                 text = paragraph_text(para)
-                start = text.find(value)
-                if start < 0:
+                if not text.strip() or text.strip().isdigit():
                     continue
-                key = _paragraph_location_key(para)
-                span = (start, start + len(value), value)
-                spans = candidates.setdefault(key, [])
-                if span not in spans:
-                    spans.append(span)
+                for name in re.split(r"[、,，/／;；\s（）()]+", text):
+                    name = name.strip(strip_chars)
+                    if not 2 <= len(name) <= 4 or not _person_ok(name, require_surname=True):
+                        continue
+                    start = text.find(name)
+                    if start < 0:
+                        continue
+                    key = _paragraph_location_key(para)
+                    span = (start, start + len(name), name)
+                    spans = candidates.setdefault(key, [])
+                    if span not in spans:
+                        spans.append(span)
     return candidates
 
 
@@ -393,6 +400,7 @@ class Hit:
     role: str | None = None
     anchor: dict | None = None
     policy: str | None = None
+    route: str = ""
 
     @property
     def key(self) -> str:
@@ -411,7 +419,16 @@ BANK_CARD_RE = re.compile(r"(?<![\d])(?:\d[ -]?){13,19}(?![\d])")
 BANK_LABEL_RE = re.compile(
     r"(?:银行账号|银行帐号|开户账号|开户帐号|银行账户|银行帐户|账号|帐号|卡号|账户|帐户)"
     r"[ \t]*[:：]?[ \t]*([0-9][0-9 \t\-－]{8,26})")
-USCC_RE = re.compile(r"(?<![0-9A-Z])[0-9A-HJKMNPQRTUWXY]{18}(?![0-9A-Z])")
+# 平台/登录类账号不是银行账号，单独判为 CONTACT，避免被「账号」锚点拉进银行卡桶
+PLATFORM_ACCOUNT_RE = re.compile(
+    r"(?:交易平台账号|交易平台帐号|平台账号|平台帐号|登录账号|登录帐号|系统账号|投标账号|会员账号)"
+    r"[ \t]*[:：]?[ \t]*([A-Za-z0-9][A-Za-z0-9_\-]{5,23})")
+# 统一社会信用代码字符集：0-9 + A-Z 去掉 I/O/S/V/Z，含 L
+USCC_RE = re.compile(r"(?<![0-9A-Z])[0-9A-HJ-NP-RT-UW-Y]{18}(?![0-9A-Z])")
+# 宽松兜底：业务系统里常见的合成/占位信用代码可能含 Z/S 等非国标字符，
+# 此时国标字符集正则整体匹配不到，会被静默漏遮。只要紧邻「信用代码」字段锚点，
+# 就按完整 18 位字母数字串判型（校验位不再作为唯一边界），保证检出即回填。
+USCC_LOOSE_RE = re.compile(r"(?<![0-9A-Za-z])[0-9A-Z]{18}(?![0-9A-Za-z])")
 CURRENCY_AMOUNT_RE = re.compile(
     r"(?:[￥¥]|(?:人民币|RMB))\s?(?:\d{1,3}(?:[,，]\d{3})+|\d+)"
     r"(?:\.\d{1,2})?[ \t]*(?:万元|万|元)?")
@@ -422,7 +439,7 @@ AMOUNT_LABEL_RE = re.compile(
 FORMATTED_AMOUNT_RE = re.compile(
     r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3}){2,})(?:\.\d{1,2})?(?![\d.,，])")
 AMOUNT_UNIT_RE = re.compile(
-    r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3})+|\d+(?:\.\d{1,2})?)\s*(?:亿元|万元|元)(?![/%])")
+    r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:\.\d{1,2})?\s*(?:亿元|万元|元)(?![/%])")
 AMOUNT_COMMA_RE = re.compile(
     r"(?<![\d.,，])(?:\d{1,3}(?:[,，]\d{3})+)(?:\.\d{1,2})?(?![\d.,，/%])")
 AMOUNT_NONCURRENCY_UNIT_RE = re.compile(
@@ -435,6 +452,11 @@ AMOUNT_FINANCE_PAT = re.compile(
 AMOUNT_NONFINANCE_PAT = re.compile(
     r"面积|床位|规模|数量|容量|点数|人次|芯数|定员|机架|考核目标|SLA|"
     r"编制依据|评分|应急|质控|业绩|服务内容|履约状态")
+# 表头显式带货币单位（（元）/（万元）/（亿元））的列 = 金额类，
+# 单元格即使是无单位的裸数字也必须按 AMOUNT 回填（P2-7 口径）。
+AMOUNT_HEADER_UNIT_PAT = re.compile(
+    r"[（(]\s*(?:万元|亿元|元整|元|万|人民币)\s*[)）]|万元|亿元")
+BARE_NUMBER_RE = re.compile(r"\d{1,3}(?:[,，]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 PERCENT_AMOUNT_RE = re.compile(
     r"(?<![0-9.%％])(?:[≥≤]?)(?:\d{1,3}(?:\.\d{1,2})?)(?:%|％)(?![0-9%])")
 PERCENT_NARRATIVE_EXEMPT_RE = re.compile(
@@ -458,7 +480,7 @@ WORK_ORDER_CODE_RE = re.compile(
 ROAD_NAME_RE = re.compile(
     r"(?<![\u4e00-\u9fa5A-Za-z0-9])"
     r"[\u4e00-\u9fa5]{1,12}(?:路|街|大道|巷|弄|胡同|里)"
-    r"(?![\u4e00-\u9fa5A-Za-z0-9])")
+    r"(?!\s*\d)(?![\u4e00-\u9fa5A-Za-z0-9])")
 STREET_RANGE_RE = re.compile(
     r"\d+\s*[—－—]\s*\d+\s*号街区", re.I)
 COMPANY_PHRASE_STOP = ("原厂", "出厂", "关键设备提供")
@@ -467,6 +489,67 @@ CODE_LABEL_RE = re.compile(
     r"\s*[:：]?\s*([\u4e00-\u9fa5A-Za-z0-9][\u4e00-\u9fa5A-Za-z0-9\-_/—－.（）()]{2,30})")
 ALNUM_CODE_RE = re.compile(
     r"(?<![A-Za-z0-9])(?:[A-Z]{2,12}[-_/]?\d{2,10}(?:[-_/]\d{1,10})?|[A-Z]{2,8}\d{2,10})(?![A-Za-z0-9])")
+# 编号前缀白名单路由表：正则前缀优先，命中即定桶；顺序即优先级。
+# 未命中前缀的编号走字符集/长度兜底：保守遮蔽为 CODE，同时标记待复核（route=unmatched），
+# 由人工复核队列确认后再回流训练标签，避免把未知前缀自动写进语义桶。
+PREFIX_ROUTE_TABLE = (
+    (re.compile(r"^JG[-_]", re.I), "ORGCODE", "机构编码 JG-"),
+    (re.compile(r"^MA[0-9A-Z]{6,8}[-_]?[0-9A-Z]$", re.I), "ORGCODE", "组织机构代码 MA"),
+    # 资质/证书/软著/法人证书/信用档案编码：先进 CERT，不能被「机构编码」表头抢成 ORGCODE
+    (re.compile(r"^(?:FZ|CGDL|RJ|JY|XYDA)[-_]", re.I), "CERT", "资质/证书编码"),
+    # 票据/凭证号：进 FINANCE，不能落项目代号 CODE
+    (re.compile(r"^(?:JCC|RJK|CLF|JSY|LSF)[-_]", re.I), "FINANCE", "票据/凭证编号"),
+    (re.compile(r"^(?:SLSB|JSQ|LCFA|PGBG|CLHT|TZHG|DAGL)[-_]", re.I), "DOCNO", "文书/业务编号"),
+    (re.compile(r"^(?:ZK|PW|BH|CG)[-_]", re.I), "CODE", "项目/子包代号"),
+)
+# 前缀白名单 token：整串一次截全，避免被通用编号规则截成碎片
+PREFIX_CODE_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9])("
+    r"JG[-_][0-9A-Z]{4,10}(?:[-_][0-9A-Z]{2,8})*"
+    r"|MA[0-9A-Z]{6,8}[-_]?[0-9A-Z]"
+    r"|(?:FZ|CGDL|RJ|JY|XYDA)[-_][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*"
+    r"|(?:JCC|RJK|CLF|JSY|LSF)[-_][0-9]{4}(?:[-_][0-9A-Z]{2,8})+"
+    r"|(?:SLSB|JSQ|LCFA|PGBG|CLHT|TZHG|DAGL)[-_][A-Za-z]{2,6}(?:[-_][0-9A-Z]{2,8})+"
+    r"|(?:ZK|PW|BH|CG)[-_][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*"
+    r")(?![A-Za-z0-9])", re.I)
+# 字段标签路由：标签语义已经很明确的编号，不必依赖前缀
+CODE_LABEL_ROUTES = (
+    (re.compile(r"机构编码|组织机构代码|机构代码|单位编码"), "ORGCODE"),
+    (re.compile(r"文书|业务编号|文号|案号|发文字号"), "DOCNO"),
+    (re.compile(r"项目编号|项目代号|标段编号|招标编号|采购编号|合同编号"), "CODE"),
+)
+
+
+def _prefix_route(value: str):
+    """按前缀白名单返回 (类别, 命中说明)；未命中返回 None。"""
+    text = (value or "").strip()
+    if not text:
+        return None
+    for pattern, category, note in PREFIX_ROUTE_TABLE:
+        if pattern.match(text):
+            return category, note
+    return None
+
+
+def _code_label_route(text: str, start: int):
+    """按左侧字段标签返回 (类别, 命中说明)；标签不明确返回 None。"""
+    left = text[max(0, start - 20):start]
+    for pattern, category in CODE_LABEL_ROUTES:
+        if pattern.search(left):
+            return category, "字段标签"
+    return None
+
+
+def _code_like_shape(value: str) -> bool:
+    """字符集/长度兜底：至少 2 个 ASCII 字母 + 3 个数字，且有编号分隔或足够长。"""
+    text = (value or "").strip()
+    if not 6 <= len(text) <= 48:
+        return False
+    letters = sum(1 for ch in text if ch.isascii() and ch.isalpha())
+    digits = sum(1 for ch in text if ch.isdigit())
+    return letters >= 2 and digits >= 3 and (
+        len(text) >= 8 or bool(re.search(r"[-_/]\d", text)))
+
 NUMERIC_GROUP_RE = re.compile(
     r"(?<![0-9])[0-9](?:[0-9 \t\-－—]*[0-9])+(?![0-9])")
 CERT_RE = re.compile(
@@ -487,14 +570,33 @@ ROAD_SEGMENT_RE = re.compile(
     r"[\u4e00-\u9fa5]{1,12}[-－—][\u4e00-\u9fa5]{1,12}(?:路|大道|街)"
     r"(?:交叉口|路口|路段|区间)?"
     r"(?![\u4e00-\u9fa5A-Za-z0-9])")
+# 道路交叉口：「A路与B路交叉口」，允许前面带方位动词，但只捕获道路本身
+ROAD_INTERSECTION_RE = re.compile(
+    r"(?:位于|地处|途经|起于|止于|在)?"
+    r"([\u4e00-\u9fa5]{1,12}(?:路|街|大道)[与和及至]"
+    r"[\u4e00-\u9fa5]{1,12}(?:路|街|大道)(?:交叉口|路口|交汇处))")
 GOV_UNIT_RE = re.compile(
-    r"(?<![\u4e00-\u9fa5A-Za-z0-9])"
+    r"(?<![\u4e00-\u9fa5A-Za-z0-9])(?:"
     r"[\u4e00-\u9fa5]{2,10}(?:省|市|县|区)?公安局(?:交通警察|交通管理)?(?:支队|大队)"
-    r"(?![\u4e00-\u9fa5A-Za-z0-9])")
+    r"|[\u4e00-\u9fa5]{2,10}(?:省|市|县|区)[\u4e00-\u9fa5]{0,14}(?:"
+    r"服务中心|征信中心|公积金中心|职业教育中心|教育中心|实训中心|就业中心|人才中心|"
+    r"教育局|财政局|公安局|民政局|司法局|税务局|审计局|统计局|水利局|林业局|"
+    r"交通运输局|住房和城乡建设局|市场监督管理局|人力资源和社会保障局|自然资源局|"
+    r"生态环境局|城市管理局|应急管理局|卫生健康委员会|发展和改革委员会|发展和改革局|管理委员会|"
+    r"人民政府|人民法院|人民检察院)"
+    r")(?![\u4e00-\u9fa5A-Za-z0-9])")
 PROJECT_GENERIC = {
     "本项目", "该项目", "本工程", "该工程", "工程项目", "建设项目", "施工项目",
     "招标项目", "投标项目", "采购项目", "工程项目", "上述项目", "本标段", "该标段",
 }
+# 整段即项目/批次全称（文档标题场景）：无字段锚点，但整段边界完整、含业务限定词。
+# 只在"整段=一条完整名称"时命中，不做中段截断，避免半截泛词被圈。
+STANDALONE_PROJECT_RE = re.compile(
+    r"^[\u4e00-\u9fa5A-Za-z0-9（）()·\-、 ]{8,40}(?:项目|批次|工程)$")
+STANDALONE_PROJECT_WORDS = (
+    "担保", "授信", "贷款", "保理", "融资", "采购", "招标", "投标",
+    "建设", "改造", "施工", "工程", "服务",
+)
 
 _ADDR_CHAR = r"\u4e00-\u9fa5A-Za-z0-9"
 _PROVINCES = (
@@ -502,17 +604,25 @@ _PROVINCES = (
     "河南|湖北|湖南|广东|海南|四川|贵州|云南|陕西|甘肃|青海|台湾|内蒙古|广西|西藏|"
     "宁夏|新疆|香港|澳门"
 )
+_TABLE_LABEL_HINTS = (
+    "姓名", "名称", "编号", "代码", "地址", "电话", "手机", "邮箱", "品牌", "项目",
+    "单位", "金额", "日期", "账号", "证号", "岗位", "职务", "注册资本", "联系人",
+    "负责人", "邮编", "网址", "规格", "比例", "费率", "额度", "期限", "机构",
+)
 ADDRESS_RE = re.compile(
     rf"(?:(?:{_PROVINCES})(?:省|市|自治区|特别行政区)?)?"
-    rf"(?:[{_ADDR_CHAR}]{{2,8}}(?:市|自治州|地区|盟))?"
-    rf"(?:[{_ADDR_CHAR}]{{2,8}}(?:区|县|旗|市))?"
-    rf"(?:[{_ADDR_CHAR}]{{2,20}}(?:路|街|大道|道|巷|弄|胡同|里))"
-    rf"(?:[{_ADDR_CHAR}]{{0,10}}\d{{1,5}}(?:号|弄))?"
-    rf"(?:[{_ADDR_CHAR}]{{0,10}}(?:号楼|栋|单元|层|室))?"
+    rf"(?:\s*[{_ADDR_CHAR}]{{2,8}}\s*(?:市|自治州|地区|盟))?"
+    rf"(?:\s*[{_ADDR_CHAR}]{{2,8}}\s*(?:区|县|旗|市))?"
+    rf"(?:\s*[{_ADDR_CHAR}]{{2,20}}?\s*(?:路|街|大道|道|巷|弄|胡同|里))"
+    rf"(?:\s*[{_ADDR_CHAR}]{{0,10}}\s*\d{{1,5}}\s*(?:号|弄))?"
+    rf"(?:\s*[{_ADDR_CHAR}]{{0,10}}\s*(?:\d{{1,3}}\s*)?(?:号楼|栋|幢|单元|层|楼|室))?"
+    rf"(?:\s*\d{{1,5}}\s*(?:室|号房))?"
 )
+# 带分隔符的手机号：139-6721-3385 / 139 6721 3385
+MOBILE_SEP_RE = re.compile(r"(?<!\d)1[3-9]\d(?:[-－—\s]?\d{4}){2}(?!\d)")
 IDENTITY_RE = re.compile(
-    r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{7,8}(?![A-Za-z0-9])|"
-    r"(?:年满\s*)?\d{1,3}\s*周岁|年满\s*\d{1,3}\s*岁|年龄\s*[:：]\s*\d{1,3}\s*岁"
+    r"(?<![A-Za-z0-9])([A-Z]{1,2}\d{7,8})(?![A-Za-z0-9])|"
+    r"(\d{1,3}\s*周岁)|(?:年满\s*)?(\d{1,3}\s*岁)"
 )
 CONTACT_RE = re.compile(
     r"(?:邮编|邮政编码)\s*[:：]?\s*\d{6}|"
@@ -532,6 +642,33 @@ DOCNO_RE = re.compile(
     r"(?:订单号|客户编号|工号|业务/档案编号|著作权登记号|商标注册号|住院号|门诊号)\s*[:：]?\s*[A-Za-z0-9\-_/]{4,30}",
     re.I,
 )
+# 字段名锚点：文书类编号必须先于通用字母数字编号判型，否则一律落进 CODE
+DOCNO_LABEL_RE = re.compile(
+    r"(?:中标|成交|招标|采购|询价)?(?:通知书|公告|公示|批复|意见书|需求书|确认函)"
+    r"\s*编号\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9\-_/]{3,30})"
+)
+CERT_LABEL_RE = re.compile(
+    r"(?:资质证书编号|证书编号|证照编号|许可证号|安考证号|执业证号|注册证书编号)"
+    r"\s*[:：]?\s*([\u4e00-\u9fa5A-Za-z0-9（）()〔〕\[\]\-_/]{4,40})"
+)
+# 以下三类锚点必须在通用编号/证照之前跑，否则会被「编码」「编号」标签抢成 CODE/CERT
+POSTAL_RE = re.compile(r"(?:邮政编码|邮编)\s*[:：]?\s*(\d{6})")
+# 无锚点邮编兜底：仅在「邮编」字段锚点/表头附近识别 6 位数字，避免把数量、编号误判成邮编
+BARE_POSTAL_RE = re.compile(r"(?<!\d)(2\d{5})(?!\d)")
+FINANCE_LABEL_RE = re.compile(
+    r"(?:证券账户号?|证券账号|资金账号|保证金账号)\s*[:：]?\s*([A-Za-z0-9]{6,20})")
+ORGCODE_LABEL_RE = re.compile(r"(?:邓白氏编码|DUNS)\s*[:：]?\s*(\d{2}-\d{3}-\d{4})", re.I)
+# 只认字段名锚点，不认「管径 DN400」这类通用写法（test_v8 口径：裸规格不作实体）
+MATERIAL_LABEL_RE = re.compile(
+    r"(?:规格型号|材料规格|材料牌号)\s*[:：]?\s*([^\s，。；、][^\n，。；]{2,40})")
+# 称谓锚点后的人名：覆盖复姓（闻人/欧阳/司马…）以及表格「姓名 | 闻人朗」这类单元格
+PERSON_LABEL_RE = re.compile(
+    r"(?:姓名|法定代表人|负责人|联系人|项目经理|项目负责人|授权代表|经办人|复核人)"
+    r"\s*[:：]\s*([\u4e00-\u9fa5]{2,5})")
+# 项目/批次全称：必须有字段锚点且整段以「批次/项目/工程」收尾，避免中段截断
+PROJECT_LABEL_RE = re.compile(
+    r"(?:项目名称|项目/批次名称|批次名称|项目全称)\s*[:：]\s*"
+    r"([\u4e00-\u9fa5A-Za-z0-9（）()·\-]{6,40}(?:批次|项目|工程))")
 FINANCE_RE = re.compile(
     r"(?:证券账户号?|资金账号)\s*[:：]?\s*[A-Za-z0-9]{6,20}|"
     r"\b\d{6}\.(?:SH|SZ|HK|SS)\b|"
@@ -546,8 +683,8 @@ INVOICE_NO_RE = re.compile(
     r"(\d{6,12})(?:\s*[/／、,，]\s*(\d{6,12}))?"
 )
 VEHICLE_RE = re.compile(
-    r"(?:车牌号|车牌)?\s*[:：]?\s*([京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][·•\s]?[A-HJ-NP-Z0-9]{5}[A-HJ-NP-Z0-9挂学警港澳]?)|"
-    r"(?:车架号|VIN|车辆识别代号)?\s*[:：]?\s*([A-HJ-NPR-Z0-9]{17})(?![A-HJ-NPR-Z0-9])", re.I
+    r"(?:车牌号|车牌)?\s*[:：]?\s*([京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领]\s?[A-HJ-NP-Z]\s?[·•]?\s?[A-HJ-NP-Z0-9]{5}[A-HJ-NP-Z0-9挂学警港澳]?)|"
+    r"(?:车架号|VIN|车辆识别代号)?\s*[:：]?\s*(?<![A-HJ-NPR-Z0-9])([A-HJ-NPR-Z0-9]{17})(?![A-HJ-NPR-Z0-9])", re.I
 )
 DATE_RE = re.compile(
     r"\d{4}\s*[年月.-]\s*\d{1,2}\s*[月日.-]\s*\d{1,2}\s*日?|\d{4}-\d{1,2}-\d{1,2}"
@@ -558,12 +695,23 @@ CN_DATE_RE = re.compile(
     r"(?:\s*初?[一二三四五六七八九十]{1,3}\s*日)?"
 )
 BANK_BRANCH_RE = re.compile(
-    r"[\u4e00-\u9fa5]{2,8}银行[\u4e00-\u9fa5]{0,12}(?:支行|分行|营业部)"
+    r"[\u4e00-\u9fa5]{2,8}银行[\u4e00-\u9fa5]{0,12}(?:支行|分行|营业部|分理处)"
+)
+# 网点名前常粘连引导词（"公司联合临江农商银行城东支行"），不裁掉会吞掉左侧真实公司名的尾部
+BANK_BRANCH_LEAD_NOISE = (
+    "以及", "并且", "同时", "分别", "联合", "会同", "委托", "通过",
+    "并由", "本公司", "公司", "机构", "单位", "由", "与", "和", "及", "在", "为", "向",
+)
+# 账号/标识类 slug：形如 wx-lj0617-group、da-lj0617 的整串，
+# 必须整段一次截全，避免模型把它切成碎片后只遮中段、残留前缀/尾缀。
+ACCOUNT_SLUG_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])([A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+){1,4})(?![A-Za-z0-9_-])"
 )
 _DATE_RE_OLD = re.compile(
     r"\d{4}\s*[年月.-]\s*\d{1,2}\s*[月日.-]\s*\d{1,2}\s*日?|\d{4}-\d{1,2}-\d{1,2}"
 )
-BRAND_RE = re.compile(r"(?:产品品牌|品牌名称|产品名称|软件名称)\s*[:：]\s*[^\s，。；、]{2,30}")
+# 品牌只认品牌字段：「产品名称/软件名称」是品名，整段替换会把品类词一起改掉
+BRAND_RE = re.compile(r"(?:产品品牌|品牌名称|品牌)\s*[:：]\s*[^\s，。；、]{2,30}")
 ADDRESS_LABEL_RE = re.compile(
     r"(?:注册地址|办公地址|联系地址|通讯地址|地址|住址|住所|办公地点|所在地)"
     r"\s*[:：]\s*([^\s，。；;：:]{6,60})")
@@ -575,6 +723,9 @@ COMPANY_SUFFIXES = [
     "研究院", "设计院", "事务所", "银行", "分行", "支行", "营业部",
     "信用社", "合作社", "大学", "学院", "医院", "妇幼保健院", "卫生院",
     "急救中心", "血站", "养老院", "厂", "店",
+    # 公共服务机构：招标人/交易平台常以「XX运营中心/XX交易中心」出现，
+    # 缺这些后缀会导致整格机构名零命中（长度与泛称过滤由 _company_ok 保证）
+    "运营中心", "交易中心", "管理中心", "服务中心", "招标代理", "造价咨询", "监理",
 ]
 COMPANY_SUFFIX_RE = re.compile("|".join(
     sorted((re.escape(s) for s in COMPANY_SUFFIXES), key=len, reverse=True)))
@@ -591,10 +742,13 @@ COMPANY_GENERIC = {
     "甲方", "乙方", "单位", "工程", "项目", "中心", "银行", "分行", "支行", "营业部",
     "开户银行", "开户行", "银行名称", "账户名称", "收款单位", "付款单位",
     "招标代理机构", "代理机构", "采购单位", "招标单位",
+    # 行业通名：新增后缀后不能把「造价咨询/工程监理」这类泛称当机构整条遮蔽
+    "造价咨询", "工程监理", "招标代理",
     "授信银行", "贷款银行", "发卡银行", "往来银行", "按揭银行",
     "承办银行", "经办银行", "托管银行", "监管银行",
 }
 COMPANY_PREFIX_NOISE = [
+    "担保方协调", "担保方", "合作方", "授信方",
     "投标人", "招标人", "采购人", "中标人", "供应商", "分包单位", "监理单位",
     "建设单位", "施工单位", "设计单位", "勘察单位", "咨询单位", "单位名称",
     "公司名称", "开户银行", "开户行", "收款单位", "付款单位", "开户单位",
@@ -829,6 +983,12 @@ def find_companies(text: str) -> list[Hit]:
     for m in COMPANY_SUFFIX_RE.finditer(text):
         start = _expand_company_left(text, m.start())
         end = m.end()
+        # 「弘信融资担保有限公司联合临江农商银行城东支行」这类
+        # 公司名 + 连接词 + 网点的合并片段：网点已在前面单独判型，
+        # 这里把右侧网点切掉，只保留左侧真实公司名，避免整条被重叠丢弃。
+        branch = BANK_BRANCH_RE.search(text, start, end)
+        if branch and branch.end() == end and branch.start() > start:
+            end = branch.start()
         if text[start:end].endswith("厂") and COMPANY_TRUNCATED_RIGHT_RE.match(text[end:end + 2]):
             continue
         name = _trim_noise(text[start:end], COMPANY_PREFIX_NOISE)
@@ -901,13 +1061,17 @@ def find_extended_entities(text: str) -> list[Hit]:
                 hit = Hit(new_start, hit.end, hit.category, new_value, hit.source)
             else:
                 continue
+        # 品牌/项目名里的通用词（说明/报告/文件…）不成立为实体
+        if hit.category in {"BRAND", "PROJECTNAME"} and hit.text in COMMON_BLACKLIST:
+            continue
         chosen.append(hit)
     return sorted(chosen, key=lambda h: h.start)
 
 
 _LABEL_STRIP_RE = re.compile(
     r"^(?:组织机构代码|机构信用代码|信用代码|执照注册号|统一社会信用代码"
-    r"|开户银行|授信银行|开户行|银行账号|组织|代码)"
+    r"|开户银行|授信银行|开户行|银行账号|产品品牌|品牌名称|产品名称|软件名称"
+    r"|微信号|企业微信|QQ号|微博|钉钉|组织|代码|品牌)"
     r"\s*[:：]\s*")
 
 
@@ -1050,7 +1214,33 @@ def _amount_category(text: str, start: int, end: int) -> str:
     return "AMOUNT"
 
 
-def _business_ratio(text: str, start: int, end: int) -> bool:
+# 比率口径锚点表：按左侧科目名分桶，可增补。顺序即优先级（越具体的越靠前）。
+RATIO_ANCHOR_TABLE = (
+    (re.compile(r"资产负债率|研发投入占比|毛利率|利润率|节约率|节约资金|费率"), "FINANCE_METRIC"),
+    (re.compile(r"下浮率|下浮比例|偏离上限|占控制价|占限价|中标价占|报价占|执行率|完成率"
+                r"|测算值|缺口测算|净值|覆盖倍数"), "RATIO_DERIVED"),
+    (re.compile(r"设备购置费|系统集成费|运维服务费|安装调试费|其他支出|成本占比|"
+                r"支出占比|来源占比|构成占比|评审得分|得分占比|占比"), "RATIO_COST"),
+)
+# 无锚点时仍按业务比率脱敏的关键词（保召回）
+RATIO_BUSINESS_PAT = re.compile(
+    r"报价|控制价|限价|下浮|占比|比例|折扣|成本|执行率|完成率|节约率|费率|测算值|净值|覆盖倍数", re.I)
+RATIO_TECHNICAL_ALLOW = ("下浮率", "资产负债率", "研发投入占比", "毛利率", "利润率",
+                         "执行率", "完成率", "节约率", "费率")
+
+
+def _ratio_anchor_category(left: str) -> str | None:
+    for pattern, category in RATIO_ANCHOR_TABLE:
+        if pattern.search(left):
+            return category
+    return None
+
+
+def _ratio_category(text: str, start: int, end: int) -> str | None:
+    """百分比按左侧科目名分桶；返回 None 表示不该脱敏。
+
+    判型次序：叙事/免征门 → 科目名锚点 → 技术率排除 → 业务比率兜底。
+    """
     left = text[max(0, start - 15):start]
     right = text[end:min(len(text), end + 15)]
     line_end = text.find("\n", end)
@@ -1058,25 +1248,25 @@ def _business_ratio(text: str, start: int, end: int) -> bool:
         line_end = len(text)
     line = text[max(0, text.rfind("\n", 0, start) + 1):line_end]
     if PERCENT_NARRATIVE_EXEMPT_RE.search(left):
-        return False
-    if PERCENT_SENSITIVE_RE.search(left + right):
-        return True
-    if PERCENT_EXEMPT_RE.search(left + right):
-        return False
+        return None
+    if PERCENT_EXEMPT_RE.search(left + right) and not _ratio_anchor_category(left):
+        return None
+    anchor = _ratio_anchor_category(left)
+    if anchor:
+        return anchor
     technical_match = PERCENT_TECHNICAL_RATE_RE.search(text[max(0, start - 8):start])
     if technical_match:
         technical_word = technical_match.group()
-        if not any(word in technical_word for word in (
-            "下浮率", "资产负债率", "研发投入占比", "毛利率", "利润率"
-        )):
-            return False
-    value = text[start:end].rstrip("%％")
-    if value == "100" and re.search(r"合计|占比|比例", line):
-        return False
+        if not any(word in technical_word for word in RATIO_TECHNICAL_ALLOW):
+            return None
     if (re.search(r"FAQ|第\s*\d+\s*章|^\s*问：|^\s*答：", line, re.I)
             and not re.search(r"元|万元|亿元|￥|¥", line)):
-        return False
-    return bool(re.search(r"报价|控制价|限价|下浮|占比|比例|折扣|成本", left + right, re.I))
+        return None
+    return "AMOUNT" if RATIO_BUSINESS_PAT.search(left + right) else None
+
+
+def _business_ratio(text: str, start: int, end: int) -> bool:
+    return _ratio_category(text, start, end) is not None
 
 
 def _trim_code_value(value: str) -> str:
@@ -1125,13 +1315,14 @@ def detect(
         src: str,
         value: Optional[str] = None,
         confidence: str = "high",
+        route: str = "",
     ) -> bool:
         if s < 0 or e > len(text) or s >= e:
             return False
         if overlaps(wl_spans, s, e) or overlaps(used, s, e):
             return False
         value = text[s:e] if value is None else value
-        hits.append(Hit(s, e, cat, value, src, confidence))
+        hits.append(Hit(s, e, cat, value, src, confidence, route=route))
         used.append((s, e))
         return True
 
@@ -1171,7 +1362,9 @@ def detect(
 
     for m in IDCARD_RE.finditer(text):
         value = m.group(1)
-        cert_label = _near_label(text, m.start(1), ("证书编号", "证书号", "注册号"))
+        cert_label = _near_label(
+            text, m.start(1),
+            ("证书编号", "证书号", "注册号", "证照编号", "资格证", "资质证书", "许可证", "执业证"))
         if (idcard_ok(value) and not cert_label) or _near_label(
             text, m.start(1), ("身份证", "证件号", "证件号码")
         ):
@@ -1181,13 +1374,22 @@ def detect(
 
     for m in MOBILE_RE.finditer(text):
         add(m.start(), m.end(), "PHONE", "规则")
+    for m in MOBILE_SEP_RE.finditer(text):
+        add(m.start(), m.end(), "PHONE", "规则")
     for m in LANDLINE_RE.finditer(text):
         add(m.start(), m.end(), "PHONE", "规则")
     for hit in _grouped_number_hits(text):
         add(hit.start, hit.end, hit.category, "规则", hit.text, hit.confidence)
 
+    # 平台/登录账号先判型：否则下面的银行卡号/「账号」锚点会把它抢进 BANK 桶
+    for m in PLATFORM_ACCOUNT_RE.finditer(text):
+        add(m.start(1), m.end(1), "CONTACT", "规则", m.group(1), "high")
+
     for m in BANK_CARD_RE.finditer(text):
         digits = re.sub(r"\D", "", m.group())
+        # 信用代码/平台账号列里的长数字不是银行卡号，交给对应规则判型
+        if _near_label(text, m.start(), ("信用代码", "交易平台", "平台账号", "平台帐号"), width=18):
+            continue
         if luhn_ok(digits):
             add(m.start(), m.end(), "BANK", "规则")
     for m in BANK_LABEL_RE.finditer(text):
@@ -1199,8 +1401,59 @@ def detect(
             add(m.start(1), end, "BANK", "规则")
 
     for m in USCC_RE.finditer(text):
-        add(m.start(), m.end(), "CREDITCODE", "规则", m.group(),
-            "high" if uscc_ok(m.group()) else "medium")
+        value = m.group()
+        checksum_ok = uscc_ok(value)
+        # 18 位形态本身不足以判型：校验位不过时必须由左侧科目名兜底，
+        # 否则身份证号末位打错、编号被 OCR 拉长都会落进信用代码桶。
+        if not checksum_ok and not _near_label(
+            text, m.start(), ("统一社会信用代码", "社会信用代码", "信用代码"), width=16
+        ):
+            continue
+        add(m.start(), m.end(), "CREDITCODE", "规则", value,
+            "high" if checksum_ok else "medium")
+
+    # 信用代码宽松兜底：合成码含 Z/S 等非国标字符时国标字符集正则整体匹配不到，
+    # 只要「信用代码」字段锚点在侧，就按整串 18 位字母数字判型，杜绝检出后漏回填。
+    for m in USCC_LOOSE_RE.finditer(text):
+        if overlaps(used, m.start(), m.end()):
+            continue
+        if not _near_label(
+            text, m.start(), ("统一社会信用代码", "社会信用代码", "信用代码"), width=16
+        ):
+            continue
+        add(m.start(), m.end(), "CREDITCODE", "规则", m.group(), "high")
+
+    # 字段名锚点优先：文书/证照/邮编/证券/机构编码先按左侧锚点判型，再让通用编号兜底
+    for m in POSTAL_RE.finditer(text):
+        add(m.start(1), m.end(1), "CONTACT", "规则", m.group(1), "high")
+    # 邮编列/「邮政编码」表头下的裸 6 位数字：无锚点时也要判 CONTACT，避免明文残留
+    for m in BARE_POSTAL_RE.finditer(text):
+        if not _near_label(text, m.start(), ("邮编", "邮政编码"), width=16):
+            continue
+        add(m.start(), m.end(), "CONTACT", "规则", m.group(1), "high")
+    # 账号/标识列：整串 slug 一次截全，避免碎片化只遮中段（wx-lj0617-group / da-lj0617）
+    for m in ACCOUNT_SLUG_RE.finditer(text):
+        if not _near_label(
+            text, m.start(1), ("账号", "帐号", "账户", "标识", "用户名", "ID"), width=16
+        ):
+            continue
+        add(m.start(1), m.end(1), "CONTACT", "规则", m.group(1), "high")
+    for m in FINANCE_LABEL_RE.finditer(text):
+        add(m.start(1), m.end(1), "FINANCE", "规则", m.group(1), "high")
+    for m in ORGCODE_LABEL_RE.finditer(text):
+        add(m.start(1), m.end(1), "ORGCODE", "规则", m.group(1), "high")
+    for m in MATERIAL_LABEL_RE.finditer(text):
+        add(m.start(1), m.end(1), "MATERIAL_SPEC", "规则", m.group(1).strip(), "high")
+    for m in PERSON_LABEL_RE.finditer(text):
+        add(m.start(1), m.end(1), "PERSON", "规则", m.group(1), "high")
+    for m in PROJECT_LABEL_RE.finditer(text):
+        add(m.start(1), m.end(1), "PROJECTNAME", "规则", m.group(1), "high")
+    for m in DOCNO_LABEL_RE.finditer(text):
+        add(m.start(1), m.end(1), "DOCNO", "规则", m.group(1), "high")
+    for m in CERT_LABEL_RE.finditer(text):
+        value = m.group(1)
+        if re.search(r"\d{4,}", value):
+            add(m.start(1), m.end(1), "CERT", "规则", value, "high")
 
     for m in CERT_RE.finditer(text):
         value = m.group().strip()
@@ -1215,22 +1468,37 @@ def detect(
 
     for m in AMOUNT_LABEL_RE.finditer(text):
         end = m.end(2) if m.group(2) else m.end(1)
+        # 带百分号的是比率，不是金额：「占限价比例：100.00%」不能被「限价」锚点抢成 AMOUNT
+        if not m.group(2) and re.match(r"[ \t]*[%％]", text[end:end + 2]):
+            continue
         confidence = _amount_confidence(
             text, m.start(1), end, m.group(1), m.group(2) or "")
         if confidence:
             value = m.group(1) + (m.group(2) or "")
             add(m.start(1), end, _amount_category(text, m.start(1), end), "规则", value, confidence)
+    # 带货币单位的完整形态优先于纯数字形态：否则「5,000,000.00元」会先被
+    # FORMATTED_AMOUNT 截成「5,000,000.00」，丢掉单位并把尾段留给后续规则
+    for m in AMOUNT_UNIT_RE.finditer(text):
+        add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group().strip(), "high")
     for m in FORMATTED_AMOUNT_RE.finditer(text):
         if not _amount_followed_by_noncurrency_unit(text, m.end()) and not _amount_is_technical_metric(text, m.start()):
             add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group(), "medium")
-    for m in AMOUNT_UNIT_RE.finditer(text):
-        add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group().strip(), "high")
     for m in AMOUNT_COMMA_RE.finditer(text):
         if not _amount_followed_by_noncurrency_unit(text, m.end()) and not _amount_is_technical_metric(text, m.start()):
             add(m.start(), m.end(), _amount_category(text, m.start(), m.end()), "规则", m.group(), "medium")
     for m in PERCENT_AMOUNT_RE.finditer(text):
-        if _business_ratio(text, m.start(), m.end()):
-            add(m.start(), m.end(), "AMOUNT", "规则", m.group(), "medium")
+        category = _ratio_category(text, m.start(), m.end())
+        if category:
+            add(m.start(), m.end(), category, "规则", m.group(), "medium")
+
+    # 前缀白名单路由：整串一次截全并按前缀定桶，优先于通用编号规则
+    for m in PREFIX_CODE_TOKEN_RE.finditer(text):
+        value = m.group(1)
+        routed = _prefix_route(value)
+        if not routed:
+            continue
+        category, note = routed
+        add(m.start(1), m.end(1), category, "规则", value, "high", route=f"prefix:{note}")
 
     for m in CODE_LABEL_RE.finditer(text):
         value = _trim_code_value(m.group(1))
@@ -1239,7 +1507,24 @@ def detect(
                 or MATERIAL_SPEC_RE.fullmatch(value) or WORK_ORDER_CODE_RE.fullmatch(value)):
             continue
         value_start = m.start(1) + m.group(1).find(value)
-        add(value_start, value_start + len(value), "CODE", "规则", value, "high")
+        routed = _prefix_route(value)
+        if routed:
+            category, note = routed
+            add(value_start, value_start + len(value), category, "规则", value, "high",
+                route=f"prefix:{note}")
+            continue
+        label_routed = _code_label_route(text, value_start)
+        if label_routed:
+            category, note = label_routed
+            add(value_start, value_start + len(value), category, "规则", value, "high",
+                route=f"label:{note}")
+            continue
+        # 未命中白名单前缀：保守遮蔽为 CODE，标记中置信待复核，不自动写入语义桶
+        if _code_like_shape(value):
+            add(value_start, value_start + len(value), "CODE", "规则", value, "medium",
+                route="unmatched")
+        else:
+            add(value_start, value_start + len(value), "CODE", "规则", value, "high")
     for m in TENDER_CODE_RE.finditer(text):
         add(m.start(), m.end(), "CODE", "规则", m.group(), "high")
     for m in PROJECT_NAME_RE.finditer(text):
@@ -1256,20 +1541,44 @@ def detect(
         numbers = sum(char.isdigit() for char in value)
         if _code_material_or_model(text, m.start(), m.end()):
             continue
+        routed = _prefix_route(value)
+        if routed:
+            category, note = routed
+            add(m.start(), m.end(), category, "规则", value, "high", route=f"prefix:{note}")
+            continue
+        label_routed = _code_label_route(text, m.start())
+        if label_routed:
+            category, note = label_routed
+            add(m.start(), m.end(), category, "规则", value, "high", route=f"label:{note}")
+            continue
         has_label = _near_label(text, m.start(), ("编号", "代号", "标号", "项目号"), width=14)
         structured_code = bool(re.search(r"[-_/]\d{4}(?:[-_/]|$)", value))
         if letters >= 2 and numbers >= 3 and (has_label or structured_code):
-            add(m.start(), m.end(), "CODE", "规则", value, "high")
+            if _code_like_shape(value):
+                add(m.start(), m.end(), "CODE", "规则", value, "medium", route="unmatched")
+            else:
+                add(m.start(), m.end(), "CODE", "规则", value, "high")
         elif letters >= 2 and numbers >= 1:
-            add(m.start(), m.end(), "CODE", "规则", value, "medium")
+            add(m.start(), m.end(), "CODE", "规则", value, "medium", route="unmatched")
 
     for hit in find_extended_entities(text):
         add(hit.start, hit.end, hit.category, "规则", hit.text)
 
+    for m in ROAD_INTERSECTION_RE.finditer(text):
+        value = _trim_noise(m.group(1), ("项目位于", "位于", "地处", "途经", "起于", "止于"))
+        if not value:
+            continue
+        start = m.start(1) + m.group(1).find(value)
+        add(start, start + len(value), "PUBLIC_PLACE", "规则", value, "high")
     for m in ROAD_SEGMENT_RE.finditer(text):
         add(m.start(), m.end(), "PUBLIC_PLACE", "规则", m.group(), "high")
     for m in GOV_UNIT_RE.finditer(text):
-        add(m.start(), m.end(), "GOV_UNIT", "规则", m.group(), "high")
+        # 正则前缀会吞掉「项目采购人为」这类引导语，先裁边再落 span，避免把动词一起遮掉
+        value = _trim_noise(m.group(), ("项目采购人为", "采购人为", "采购人", "招标人为", "招标人", "本项目", "项目"))
+        if not value:
+            continue
+        start = m.start() + m.group().find(value)
+        add(start, start + len(value), "GOV_UNIT", "规则", value, "high")
     for m in ROAD_NAME_RE.finditer(text):
         used.append((m.start(), m.end()))
     for m in STREET_RANGE_RE.finditer(text):
@@ -1277,6 +1586,15 @@ def detect(
 
     for hit in find_addresses(text):
         add(hit.start, hit.end, "ADDRESS", "规则", hit.text)
+
+    # 银行分支机构先于公司名判型：「中国工商银行杭州分行」不能被截成「中国工商银行」。
+    # 网点名前的引导词需先裁掉，否则「公司联合临江农商银行…」会吞掉左侧真实公司名尾部，
+    # 让公司命中因 span 重叠被整条丢弃（表现为公司名漏遮）。
+    for m in BANK_BRANCH_RE.finditer(text):
+        value = _trim_noise(m.group(), BANK_BRANCH_LEAD_NOISE)
+        if not value:
+            continue
+        add(m.end() - len(value), m.end(), "BANK_BRANCH", "规则", value, "high")
 
     for hit in find_companies(text):
         add(hit.start, hit.end, hit.category, "规则", hit.text)
@@ -1315,7 +1633,66 @@ def detect(
             if name and _person_ok(name, require_surname=True) and name not in COMPANY_GENERIC:
                 add(match.start(group_index), match.end(group_index), "PERSON", "规则", name, "medium")
 
+    hits = _expand_code_spans(text, hits)
     hits.sort(key=lambda h: h.start)
+    return hits
+
+
+_CODE_TOKEN_CHARS = set(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_/"
+)
+_CODE_EXPAND_CATS = {"CODE", "DOCNO", "CERT", "CREDITCODE", "ORGCODE", "FINANCE", "MATERIAL_SPEC"}
+
+
+def _expand_code_spans(text: str, hits: list[Hit]) -> list[Hit]:
+    """把编号类命中扩展到完整 token，避免只截到后半段、前缀碎片漏遮。
+
+    例：`ZSB-HC-2026-0142` 无字段锚点时通用编号正则只吃到 `HC-2026-0142`，
+    `ZSB-` 就留在明文里。这里按纯 ASCII 字母/数字/连字符边界向外扩到整串，
+    再丢掉被更长命中完全覆盖的碎片。
+    """
+    expanded: list[Hit] = []
+    for hit in hits:
+        if hit.category in _CODE_EXPAND_CATS:
+            start, end = hit.start, hit.end
+            while start > 0 and text[start - 1] in _CODE_TOKEN_CHARS:
+                start -= 1
+            while end < len(text) and text[end] in _CODE_TOKEN_CHARS:
+                end += 1
+            if (start, end) != (hit.start, hit.end):
+                hit = Hit(start, end, hit.category, text[start:end], hit.source,
+                          hit.confidence, hit.occurrence_key, hit.role, hit.anchor, hit.policy,
+                          route=hit.route)
+        expanded.append(hit)
+    # 扩展后可能互相包含：保留长命中，去掉被完全覆盖的碎片
+    result: list[Hit] = []
+    for hit in sorted(expanded, key=lambda h: (-(h.end - h.start), h.start)):
+        if any(hit.start >= kept.start and hit.end <= kept.end for kept in result):
+            continue
+        result.append(hit)
+    return sorted(result, key=lambda h: h.start)
+
+
+def detect_with_context(text: str, context: str = "", **kwargs) -> list[Hit]:
+    """表格单元格用左邻单元格当锚点上下文。
+
+    锚点（如「统一社会信用代码」「姓名」「产品品牌」）常与值分处相邻两格，
+    单独检测会丢锚点。这里把上下文拼成前缀再检测，命中后把偏移裁回本格。
+    """
+    context = (context or "").strip().rstrip("：: ")
+    if not context or len(text) > 80:
+        return detect(text, **kwargs)
+    prefix = context[-30:] + "："
+    offset = len(prefix)
+    hits: list[Hit] = []
+    for hit in detect(prefix + text, **kwargs):
+        if hit.start < offset:
+            if hit.end <= offset:
+                continue
+            hit.start = offset
+        hit.start -= offset
+        hit.end -= offset
+        hits.append(hit)
     return hits
 
 
@@ -1440,6 +1817,64 @@ def _restore_rpr(run_element, original_rpr) -> None:
         run_element.insert(0, copy.deepcopy(original_rpr))
 
 
+def _residual_value_ok(value: str, category: str = "") -> bool:
+    """跨段落补遮只对"足够长、非泛词"的敏感值生效。
+
+    短词/泛词（如「说明」「报告」）即便在某个表格里被误判，也不能据此全篇替换，
+    否则会把正文里的普通词一起打码，造成预览与实际脱敏稿不一致。
+    人名/机构/项目名等实体本身多为 2-3 字，按类别放宽长度门槛，避免真名漏遮。
+    """
+    if category in {"PERSON", "COMPANY", "GOV_UNIT", "BRAND", "PROJECTNAME"}:
+        if len(value) < 2:
+            return False
+    elif len(value) < 4:
+        return False
+    if value in COMMON_BLACKLIST or value in PERSON_BLACKLIST or value in PROJECT_GENERIC:
+        return False
+    return True
+
+
+def _apply_known_values_docx(doc, factory: "ReplacementFactory") -> None:
+    """用首轮已确认的原文→掩码映射，在全文档补遮重复出现的同一敏感值。"""
+    known: dict[str, str] = {}
+    for item in factory.items:
+        original = item.get("original") or ""
+        repl = item.get("replacement") or ""
+        if original and repl and original != repl and _residual_value_ok(
+                original, str(item.get("category") or "")):
+            known.setdefault(original, repl)
+    if not known:
+        return
+    keys = sorted(known, key=len, reverse=True)
+    for para in iter_paragraphs(doc):
+        text = paragraph_text(para)
+        if not text:
+            continue
+        used: list[tuple[int, int]] = []
+        found: list[tuple[int, int, str]] = []
+        for key in keys:
+            start = 0
+            while True:
+                idx = text.find(key, start)
+                if idx < 0:
+                    break
+                end = idx + len(key)
+                if not any(idx < e and end > s for s, e in used):
+                    used.append((idx, end))
+                    found.append((idx, end, known[key]))
+                start = end
+        if not found:
+            continue
+        runs_text = [r.text for r in iter_runs(para)]
+        plan = []
+        for start, end, repl in sorted(found):
+            spans_plan = _spans_for([Hit(start, end, "COMPANY", "", "规则", "high")], runs_text)
+            if spans_plan:
+                plan.append((spans_plan[0][0], repl))
+        if plan:
+            _replace_spans(para, plan)
+
+
 def _spans_for(hits: list[Hit], runs_text: list[str]) -> list[tuple[list[tuple[int, int, int]], str]]:
     plan: list[tuple[list[tuple[int, int, int]], str]] = []
     total = sum(len(t) for t in runs_text)
@@ -1506,6 +1941,10 @@ def star_mask(text: str, cat: str, strength: str = "balanced") -> str:
         # 严格合规档：整段遮蔽，不保留任何原文片段（仅金额类保留货币符号与计量单位）
         if cat in MONEY_ONLY_CATS:
             return "".join("*" if c in AMOUNT_NUM_CHARS else c for c in text)
+        return "*" * max(1, len(text))
+    # 账号/网址/车牌/信用代码：整串等长遮蔽，不保留任何英文或数字残段
+    # （旧实现保留前 2 位，会留下 wx-…-group、da-…-17 这类可复原片段）
+    if cat in {"CREDITCODE", "VEHICLE", "CONTACT"}:
         return "*" * max(1, len(text))
     if cat == "PERSON":
         if len(text) <= 1:
@@ -2125,11 +2564,13 @@ class GroupBuilder:
         ]
         if not active_amounts:
             return
-        factor = 1.03
+        # 各行使用不同系数：若统一按同一比例缩放，重算后的构成占比与原值完全相同，
+        # 替换值等于明文，比例列会静默漏遮。
+        factors = (1.02, 1.03, 1.04)
         new_values = []
-        for amount in active_amounts:
+        for index, amount in enumerate(active_amounts):
             old_value = cls.parse_number(amount["original"]) or 0
-            new_value = old_value * factor
+            new_value = old_value * factors[index % len(factors)]
             new_values.append((amount, new_value))
         total = sum(value for _item, value in new_values)
         for amount, new_value in new_values:
@@ -2141,7 +2582,11 @@ class GroupBuilder:
                                if item["anchor"].get("row") == amount["anchor"].get("row")), None)
             if ratio_item:
                 percent = new_value / total * 100 if total else 0
-                ratio_item["replacement"] = cls.format_like(ratio_item["original"], percent)
+                formatted = cls.format_like(ratio_item["original"], percent)
+                if formatted == ratio_item["original"]:
+                    # 替换值等于明文等于漏遮，微调后再格式化
+                    formatted = cls.format_like(ratio_item["original"], percent + 0.1)
+                ratio_item["replacement"] = formatted
                 replacements[cls.anchor_key(ratio_item["anchor"])] = {
                     **ratio_item, "replacement": ratio_item["replacement"]}
         for ratio in ratios:
@@ -2175,6 +2620,20 @@ class ReplacementFactory:
     def _strategy(self, cat: str) -> str:
         strat = self.strategies.get(cat)
         strict_mode = self.external_release or self.strength == "strict"
+        # 邮编/网址/社交属锁定口径：无论档位如何一律遮盖
+        if cat == "CONTACT":
+            return "star"
+        # 低敏类别按口径走档位，不再靠用户手动配置
+        if CATEGORY_POLICIES.get(cat) == "low_sensitivity":
+            if cat == "DATE":
+                return "none"
+            if cat == "PUBLIC_PLACE":
+                # 只有落到门牌号/幢/室的才归 ADDRESS；路口、路段等保留明文
+                return "none"
+            if cat == "BANK_BRANCH":
+                if strat in {"star", "fake", "mask", "delete"}:
+                    return strat
+                return "star" if strict_mode else "none"
         if strat is None:
             # 未显式配置的类别：严格档/外发模式一律按星号兜底，
             # 避免低敏类别（开户行/网点等）落回可还原的占位符
@@ -2183,6 +2642,48 @@ class ReplacementFactory:
             # 外发模式兜底：用户显式选择"不需脱敏"的类别改按星号整段遮蔽，避免外发漏脱
             return "star"
         return strat
+
+    @staticmethod
+    def candidate_only(hit) -> bool:
+        """中/低置信模型候选只进人工复核清单，不自动落掩码。
+
+        仅约束"模型泛词易误报"的实体类；身份证/手机/信用代码等结构化标识
+        仍按规则置信度照常回填，避免把真正的敏感信息降级成候选。
+        """
+        if hit is None:
+            return False
+        cat = hit.get("category") if isinstance(hit, dict) else getattr(hit, "category", "")
+        if cat not in {"COMPANY", "GOV_UNIT", "BRAND", "PROJECTNAME"}:
+            return False
+        source = hit.get("source", "") if isinstance(hit, dict) else getattr(hit, "source", "")
+        confidence = hit.get("confidence", "") if isinstance(hit, dict) else getattr(hit, "confidence", "")
+        if not (source == "智能" and confidence != "high"):
+            return False
+        text = hit.get("text", "") if isinstance(hit, dict) else getattr(hit, "text", "")
+        # 带法定主体/机关事业单位后缀的是可核验的真实单位，不能因"模型置信度中等"降级成候选。
+        # 约束：后缀前至少 4 字；"中心"类必须带行政区划前缀，避免"服务中心"这类泛称被误遮。
+        if cat in {"COMPANY", "GOV_UNIT"}:
+            suffix = next((item for item in (
+                "有限公司", "有限责任公司", "股份有限公司", "集团有限公司",
+                "事务所", "研究院", "研究所", "设计院",
+                "局", "委员会", "管委会", "厅", "署", "办公室", "中心",
+                "学校", "学院", "大学", "医院", "协会", "学会", "基金会",
+            ) if text.endswith(item)), "")
+            if suffix:
+                prefix = text[:-len(suffix)]
+                if len(prefix) >= 4 and (
+                    suffix != "中心" or re.search(r"(省|市|区|县|镇|街道)", prefix)
+                ):
+                    return False
+        return True
+
+    @staticmethod
+    def review_mask(hit) -> bool:
+        """中置信机构「先遮后核」：返回 True 时按等长遮罩并挂待复核标记。"""
+        if not ReplacementFactory.candidate_only(hit):
+            return False
+        cat = hit.get("category") if isinstance(hit, dict) else getattr(hit, "category", "")
+        return cat in {"COMPANY", "GOV_UNIT"}
 
     def _placeholder(self, cat: str) -> str:
         return f"【{CAT_CN[cat]}{tag_letter(self.counters[cat])}】"
@@ -2246,6 +2747,15 @@ class ReplacementFactory:
     def get(self, cat: str, text: str, confidence: str = "high",
             hit: Hit | dict | None = None) -> str:
         strat = self._strategy(cat)
+        review_mask = False
+        if self.candidate_only(hit):
+            # 中置信主体先遮后核：机构类做等长遮罩并挂待复核标记，
+            # 人工复核确认后再回滚；不再直接放行明文。
+            if cat in {"COMPANY", "GOV_UNIT"}:
+                strat = "mask"
+                review_mask = True
+            else:
+                strat = "none"
         role = getattr(hit, "role", None) if hit is not None else None
         anchor = getattr(hit, "anchor", None) if hit is not None else None
         policy = getattr(hit, "policy", None) if hit is not None else None
@@ -2254,6 +2764,16 @@ class ReplacementFactory:
             anchor = hit.get("anchor")
             policy = hit.get("policy")
         anchor_key = GroupBuilder.anchor_key(anchor) if anchor else ""
+        # 品牌/项目名无字段锚点时只作候选入清单、不硬圈；
+        # 但规则/词库层以字段名（项目名称/批次名称/项目全称）硬检出的高置信命中，
+        # 以及表格「项目名称/业绩」列抽出的整串项目名，锚点已在检测阶段落地，
+        # 必须照常回填掩码，否则会静默漏遮。
+        if cat in {"BRAND", "PROJECTNAME"} and not anchor:
+            source = (hit.get("source") if isinstance(hit, dict)
+                      else getattr(hit, "source", "")) or ""
+            anchored = (source in {"规则", "词库"} and confidence == "high") or source == "表格"
+            if not anchored:
+                strat = "none"
         planned = None
         if self.group_plan and anchor_key:
             planned = self.group_plan.get("anchors", {}).get(anchor_key)
@@ -2291,6 +2811,8 @@ class ReplacementFactory:
                 "group_id": group_id,
                 "anchor": dict(anchor) if anchor else None,
                 "policy": item_policy,
+                "review": review_mask,
+                "review_status": "pending" if review_mask else "",
                 "count": 0,
             }
             if not item["group_id"]:
@@ -2303,6 +2825,10 @@ class ReplacementFactory:
             item["replacement"] = planned["replacement"]
             self.mapping[(cat, text)] = planned["replacement"]
             self.used.add(planned["replacement"])
+        if strat in {"fake", "mask", "star"} and item["replacement"] == text:
+            # 兜底：替换值不得与明文相同，否则等同于漏遮
+            item["replacement"] = (self._placeholder(cat) if self.mode == "placeholder"
+                                   else star_mask(text, cat, self.strength))
         return item["replacement"]
 
     def _make_fake(self, cat: str, text: str) -> str:
@@ -2382,12 +2908,32 @@ def _table_contexts(doc) -> dict[str, str]:
                     parts.append(row_label)
                 if column_index < len(headers) and headers[column_index] and headers[column_index] != cell_texts[column_index]:
                     parts.append(headers[column_index])
+                # 「字段名 | 值」两列式表格（如 1|项目名称|临江…）里，字段名在同行的左邻单元格，
+                # 既不是表头也不是首列 row_label。这里把左邻的字段名标签补进上下文，
+                # 否则项目名称/信用代码等只有「内容」表头、拿不到判型锚点。
+                prev_label = _row_field_label(cell_texts, column_index)
+                if prev_label and prev_label not in parts:
+                    parts.append(prev_label)
                 if not parts:
                     continue
                 prefix = "表格｜" + "｜".join(parts) + "："
                 for para in cell.paragraphs:
                     contexts[_paragraph_location_key(para)] = prefix
     return contexts
+
+
+def _row_field_label(cell_texts: list[str], column_index: int) -> str:
+    """取同行左邻单元格里的字段名（项目名称/统一社会信用代码…），非标签返回空串。"""
+    if column_index <= 0 or column_index - 1 >= len(cell_texts):
+        return ""
+    text = (cell_texts[column_index - 1] or "").strip()
+    if not 2 <= len(text) <= 12:
+        return ""
+    if text.endswith(("名称", "编号", "代码", "账号", "帐号", "账户", "标识", "类型",
+                      "方式", "地址", "电话", "手机", "邮箱", "日期", "金额", "额度",
+                      "期限", "单位", "职务", "岗位", "比例", "费率", "规格")):
+        return text
+    return ""
 
 
 def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int, str]]], dict[str, dict]]:
@@ -2409,7 +2955,9 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
         }
         project_columns = [
             index for index, header in enumerate(headers)
-            if any(keyword in header for keyword in ("业绩", "项目名称", "服务项目", "同类项目"))
+            if any(keyword in header for keyword in (
+                "业绩", "项目名称", "服务项目", "同类项目",
+                "预算分项", "采购内容", "标的名称", "服务内容"))
         ]
         for row_index, row in enumerate(rows):
             if row_index == 0:
@@ -2419,7 +2967,14 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
             row_label = next((text for text in cell_texts if text), "")
             table_text = "｜".join(headers + [row_label])
             row_text = "｜".join(cell_texts)
-            if AMOUNT_FINANCE_PAT.search(table_text) and not AMOUNT_NONFINANCE_PAT.search(table_text):
+            # 比率行（下浮率/偏离/偏差率/占比…）即使本行标签不含"报价"等金额词，
+            # 只要整表处于价格语境，也按金额表处理；否则「价格评审基准偏离上限」这类
+            # 行的百分比拿不到判型入口（mode=default 时百分比循环不执行）。
+            ratio_row = bool(re.search(
+                r"下浮率|占控制价|报价占|占比|比例|偏离|偏差率|浮动率", row_label))
+            price_context = bool(re.search(r"报价|限价|控制价|价格|评审|测算", table_text))
+            if (AMOUNT_FINANCE_PAT.search(table_text) and not AMOUNT_NONFINANCE_PAT.search(table_text)) or (
+                    ratio_row and price_context and not AMOUNT_NONFINANCE_PAT.search(table_text)):
                 mode = "include"
             elif AMOUNT_NONFINANCE_PAT.search(table_text):
                 mode = "exclude"
@@ -2441,9 +2996,10 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                         role = "contract_amount"
                     elif mode == "include":
                         row_semantics = column_index > 0 and (
-                            re.search(r"下浮率|占控制价|报价占|资产负债率|研发投入占比|占比|比例", row_label)
+                            re.search(r"下浮率|占控制价|报价占|资产负债率|研发投入占比|占比|比例|偏离|偏差率|浮动率",
+                                      row_label)
                         )
-                        if row_semantics and re.search(r"下浮率", row_label):
+                        if row_semantics and re.search(r"下浮率|偏离|偏差率|浮动率", row_label):
                             role = "ratio_off"
                         elif row_semantics and re.search(r"占控制价|报价占", row_label):
                             role = "ratio_of_control"
@@ -2457,9 +3013,13 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                             row_text))
                         if re.search(r"保证金", header) or re.search(r"保证金", row_label):
                             role = "deposit_amount"
+                        elif re.search(r"占比|比例", header) and not re.search(
+                                r"资产负债率|研发投入占比", header):
+                            # 合计行的占比列同样是构成占比，不能被金额语义抢走
+                            role = "cost_ratio"
                         elif subtotal_row and re.search(r"报价|金额|费用|合计", row_text):
                             role = "bid_price"
-                        if subtotal_row and role not in {"deposit_amount", "bid_price"}:
+                        if subtotal_row and role not in {"deposit_amount", "bid_price", "cost_ratio"}:
                             role = "finance_fact"
                         elif not role and re.search(r"下浮率", header):
                             role = "ratio_off"
@@ -2480,7 +3040,11 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                                 header):
                             role = "cost_item"
                         elif not role:
-                            role = "finance_fact"
+                            # 表头已明确是金额列（金额/费用/合同额…）时，科目名/表头优先，
+                            # 不再把普通金额默认塞进财务指标桶，避免金额在 AMOUNT/FINANCE_METRIC 间摇摆。
+                            # 仅对本格含数字的单元格生效，纯文字标签不挂金额角色。
+                            if re.search(r"\d", paragraph_text(para)):
+                                role = "bid_price"
                     if role:
                         role_anchors[_paragraph_location_key(para)] = {
                             "role": role,
@@ -2500,6 +3064,9 @@ def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int
                         continue
                     value = cell_texts[column_index] if column_index < len(cell_texts) else ""
                     if not 4 <= len(value) <= 60 or value in PROJECT_GENERIC:
+                        continue
+                    # 采购内容/标的口径常是通用品类罗列（顿号分隔），不是项目全称，不整格圈名
+                    if any(sep in value for sep in ("、", "，", "；", ";", "|")):
                         continue
                     if any(keyword in value for keyword in ("【材料粘贴处】", "复印件", "示例")):
                         continue
@@ -2547,7 +3114,7 @@ def _table_group_plan(role_anchors: dict[str, dict]) -> dict:
     sync_values = {
         (value["category"], value["original"]): value["replacement"]
         for value in replacement_map.values()
-        if value.get("replacement")
+        if value.get("replacement") and value["replacement"] != value["original"]
     }
     return {"groups": groups, "anchors": anchors, "sync_values": sync_values}
 
@@ -2635,6 +3202,7 @@ def _aggregate(records: list[tuple[str, list[Hit], str]]) -> Analysis:
                     "occurrences": [],
                     "sources": [],
                     "confidences": [],
+                    "routes": [],
                 }
                 bucket[key] = item
             item["count"] += 1
@@ -2642,6 +3210,8 @@ def _aggregate(records: list[tuple[str, list[Hit], str]]) -> Analysis:
                 item["sources"].append(hit.source)
             if hit.confidence not in item["confidences"]:
                 item["confidences"].append(hit.confidence)
+            if getattr(hit, "route", "") and hit.route not in item["routes"]:
+                item["routes"].append(hit.route)
             occurrence_id = getattr(hit, "occurrence_key", "")
             if occurrence_id:
                 occurrence = {
@@ -2664,7 +3234,35 @@ def _aggregate(records: list[tuple[str, list[Hit], str]]) -> Analysis:
     for f in findings:
         f["source"] = "+".join(f.pop("sources")) or "规则"
         f["confidence"] = "high" if "high" in f.pop("confidences") else "medium"
+        f["route"] = "+".join(f.pop("routes"))
     return Analysis(findings=findings, occurrences=total)
+
+
+def _standalone_project_hit(text: str) -> Optional[Hit]:
+    """整段即项目/批次全称时按规则高置信命中（文档标题等无字段锚点场景）。"""
+    value = text.strip()
+    if len(value) < 8 or value in PROJECT_GENERIC:
+        return None
+    if not STANDALONE_PROJECT_RE.fullmatch(value):
+        return None
+    if not any(word in value for word in STANDALONE_PROJECT_WORDS):
+        return None
+    start = text.find(value)
+    return Hit(start, start + len(value), "PROJECTNAME", value, "规则", "high")
+
+
+def _apply_bare_amount_rule(hits: list[Hit], text: str, context: str) -> list[Hit]:
+    """表头带货币单位（（元）/（万元）…）的列，裸数字单元格按 AMOUNT 回填。"""
+    if not context or not AMOUNT_HEADER_UNIT_PAT.search(context):
+        return hits
+    value = text.strip()
+    if not value or not BARE_NUMBER_RE.fullmatch(value):
+        return hits
+    start = text.find(value)
+    end = start + len(value)
+    if any(hit.start < end and hit.end > start for hit in hits):
+        return hits
+    return hits + [Hit(start, end, "AMOUNT", value, "表格", "high")]
 
 
 def _collect_docx(doc, vocab, whitelist, use_smart) -> tuple[list[tuple[Paragraph, str, list[Hit]]], Analysis]:
@@ -2681,11 +3279,22 @@ def _collect_docx(doc, vocab, whitelist, use_smart) -> tuple[list[tuple[Paragrap
             records.append((para, text, []))
             continue
         hits = _merge_person_table_hits(
-            detect(text, vocab, whitelist, use_smart=use_smart,
-                   domain_stopwords=domain_stopwords),
+            detect_with_context(
+                text, table_contexts.get(_paragraph_location_key(para), ""),
+                vocab=vocab, whitelist=whitelist, use_smart=use_smart,
+                domain_stopwords=domain_stopwords),
             text,
             person_table_spans.get(_paragraph_location_key(para)),
         )
+        standalone_project = _standalone_project_hit(text)
+        if standalone_project and not any(
+            hit.category == "PROJECTNAME"
+            and hit.start <= standalone_project.start and hit.end >= standalone_project.end
+            for hit in hits
+        ):
+            hits = [hit for hit in hits
+                    if not (hit.start < standalone_project.end and hit.end > standalone_project.start)]
+            hits.append(standalone_project)
         paragraph_key = _paragraph_location_key(para)
         hits = _apply_table_semantics(
             hits,
@@ -2694,6 +3303,7 @@ def _collect_docx(doc, vocab, whitelist, use_smart) -> tuple[list[tuple[Paragrap
             table_project_spans.get(paragraph_key),
             role_anchors.get(paragraph_key),
         )
+        hits = _apply_bare_amount_rule(hits, text, table_contexts.get(paragraph_key, ""))
         hits = _assign_occurrence_keys(
             hits,
             text,
@@ -3015,10 +3625,10 @@ def _cell_preview_text(cell) -> str:
 
 def _cell_paragraph_offsets(
     cell, occurrence_indices: dict[str, int]
-) -> tuple[list[tuple[int, str, int]], str, list[dict]]:
-    """返回单元格内每个有效段落的偏移、文本和规范记录序号。"""
+) -> tuple[list[tuple[int, str, int, str]], str, list[dict]]:
+    """返回单元格内每个有效段落的偏移、文本、规范记录序号和段落定位键。"""
     lines: list[str] = []
-    entries: list[tuple[int, str, int]] = []
+    entries: list[tuple[int, str, int, str]] = []
     segments: list[dict] = []
     offset = 0
     for p_el in cell._tc.iter(qn("w:p")):
@@ -3029,8 +3639,9 @@ def _cell_paragraph_offsets(
         if lines:
             offset += 1
             segments.append({"text": "\n", "style": {}})
-        record_index = occurrence_indices.get(_paragraph_location_key(paragraph), -1)
-        entries.append((offset, text, record_index))
+        key = _paragraph_location_key(paragraph)
+        record_index = occurrence_indices.get(key, -1)
+        entries.append((offset, text, record_index, key))
         lines.append(text)
         segments.extend(_run_segments(paragraph))
         offset += len(text)
@@ -3118,35 +3729,46 @@ def build_preview_document(
         domain_stopwords = _domain_stopwords(src.read_text(encoding="utf-8", errors="replace").splitlines())
 
     occurrences = 0
+    record_hits: dict[str, list[Hit]] = {}
 
     def make_block(factory: ReplacementFactory, text: str,
                    block_type: str = "paragraph", level: int = 0,
                    label: str = "", record_index: Optional[int] = None,
                    table_spans: Optional[list[tuple[int, int, str]]] = None,
-                   paragraph_entries: Optional[list[tuple[int, str, int]]] = None,
+                   paragraph_entries: Optional[list[tuple[int, str, int, str]]] = None,
                    style_segments: Optional[list[dict]] = None,
                    block_style: Optional[dict] = None,
                    amount_mode: Optional[str] = None,
                    project_spans: Optional[list[tuple[int, int, str]]] = None,
-                   role_anchor: Optional[dict] = None) -> dict:
+                   role_anchor: Optional[dict] = None,
+                   context: str = "",
+                   preset_hits: Optional[list[Hit]] = None) -> dict:
         nonlocal occurrences
-        hits = _merge_person_table_hits(
-            detect(text, vocab_all, whitelist_all, use_smart=use_smart,
-                   domain_stopwords=domain_stopwords),
-            text,
-            table_spans,
-        )
-        hits = _apply_table_semantics(hits, text, amount_mode, project_spans, role_anchor)
-        if record_index is not None:
-            _assign_occurrence_keys(hits, text, record_index)
-        elif paragraph_entries:
-            for hit in hits:
-                entry = next((item for item in paragraph_entries
-                              if hit.start >= item[0] and hit.start < item[0] + len(item[1])),
-                             paragraph_entries[0])
-                relative_start = hit.start - entry[0]
-                hit.occurrence_key = _occurrence_key(
-                    hit.category, hit.text, entry[2], relative_start)
+        # 预览必须复用与「复核识别 / 实际脱敏」完全相同的命中集，
+        # 否则同一单元格在预览里会多出复核列表没有的碎片实体（数据与/制培…）。
+        if preset_hits is not None:
+            hits = [Hit(h.start, h.end, h.category, h.text, h.source, h.confidence,
+                        h.occurrence_key, h.role, h.anchor, h.policy) for h in preset_hits]
+        else:
+            hits = _merge_person_table_hits(
+                detect_with_context(
+                    text, context,
+                    vocab=vocab_all, whitelist=whitelist_all, use_smart=use_smart,
+                    domain_stopwords=domain_stopwords),
+                text,
+                table_spans,
+            )
+            hits = _apply_table_semantics(hits, text, amount_mode, project_spans, role_anchor)
+            if record_index is not None:
+                _assign_occurrence_keys(hits, text, record_index)
+            elif paragraph_entries:
+                for hit in hits:
+                    entry = next((item for item in paragraph_entries
+                                  if hit.start >= item[0] and hit.start < item[0] + len(item[1])),
+                                 paragraph_entries[0])
+                    relative_start = hit.start - entry[0]
+                    hit.occurrence_key = _occurrence_key(
+                        hit.category, hit.text, entry[2], relative_start)
         hits = [h for h in hits
                 if h.key not in excluded and h.occurrence_key not in excluded]
         hits = [h for h in hits if factory._strategy(h.category) != "none"]
@@ -3177,6 +3799,8 @@ def build_preview_document(
         changed = False
         col_widths: list[float] = []
         first_row_cells = table.rows[0].cells
+        header_texts = [(_cell_paragraph_offsets(c, occurrence_indices)[1] or "").strip()
+                        for c in first_row_cells]
         for index, cell in enumerate(first_row_cells):
             width = None
             if index < len(table.columns):
@@ -3194,25 +3818,23 @@ def build_preview_document(
                 col_width_css = [f"{value / total * 100:.2f}%" for value in col_widths]
         for row in table.rows:
             cells = []
-            for cell in row.cells:
+            for cell_index, cell in enumerate(row.cells):
                 paragraph_entries, cell_text, cell_segments = _cell_paragraph_offsets(
                     cell, occurrence_indices)
-                cell_table_spans: list[tuple[int, int, str]] = []
-                for para in cell.paragraphs:
-                    para_text = paragraph_text(para)
-                    for start, end, value in person_table_spans.get(
-                        _paragraph_location_key(para), []
-                    ):
-                        absolute = para_text.find(value)
-                        if absolute >= 0:
-                            cell_table_spans.append((absolute, absolute + len(value), value))
+                # 单元格命中直接取「复核识别」同一份逐段落命中，再按段落偏移平移到单元格坐标，
+                # 彻底消除预览与复核列表不一致（预览多出「数据与/制培/医疗器械法」等碎片）。
+                preset: list[Hit] = []
+                for entry in paragraph_entries:
+                    offset, _ptext, _ridx, para_key = entry
+                    for hit in record_hits.get(para_key, []):
+                        preset.append(Hit(
+                            offset + hit.start, offset + hit.end, hit.category, hit.text,
+                            hit.source, hit.confidence, hit.occurrence_key,
+                            hit.role, hit.anchor, hit.policy))
                 cell_block = make_block(
                     factory, cell_text, "cell", paragraph_entries=paragraph_entries,
-                    table_spans=cell_table_spans,
                     style_segments=cell_segments, block_style=_cell_style(cell),
-                    amount_mode=amount_modes.get(_paragraph_location_key(para)),
-                    project_spans=table_project_spans.get(_paragraph_location_key(para)),
-                    role_anchor=role_anchors.get(_paragraph_location_key(para)))
+                    preset_hits=preset)
                 if cell_block["changed"]:
                     changed = True
                 cells.append({
@@ -3236,6 +3858,12 @@ def build_preview_document(
         source_text = "\n".join(paragraph_text(p) for p in iter_paragraphs(doc))
         factory = ReplacementFactory(mode, strategies, source_text, strength, external_release)
         factory.apply_group_plan(_table_group_plan(role_anchors))
+        # 复用「复核识别」的逐段落命中：预览、复核、实际脱敏三处同源，
+        # 从根上保证识别列表与预览效果一致。
+        records, _preview_analysis = _collect_docx(doc, vocab_all, whitelist_all, use_smart)
+        record_hits.clear()
+        for para, _text, hits in records:
+            record_hits[_paragraph_location_key(para)] = hits
         for child in doc.element.body.iterchildren():
             if child.tag == qn("w:p"):
                 para = Paragraph(child, doc)
@@ -3244,8 +3872,7 @@ def build_preview_document(
                     level = _heading_level(para)
                     blocks.append(make_block(
                         factory, text, "heading" if level else "paragraph", level,
-                        record_index=occurrence_indices.get(_paragraph_location_key(para)),
-                        table_spans=person_table_spans.get(_paragraph_location_key(para)),
+                        preset_hits=record_hits.get(_paragraph_location_key(para)),
                         style_segments=_run_segments(para),
                         block_style=_paragraph_style(para)))
             elif child.tag == qn("w:tbl"):
@@ -3255,7 +3882,7 @@ def build_preview_document(
             if text.strip():
                 blocks.append(make_block(
                     factory, text, "paragraph", 0, label,
-                    record_index=occurrence_indices.get(_paragraph_location_key(para)),
+                    preset_hits=record_hits.get(_paragraph_location_key(para)),
                     style_segments=_run_segments(para),
                     block_style=_paragraph_style(para)))
         for para, label in _iter_hf_paragraphs(doc):
@@ -3263,7 +3890,7 @@ def build_preview_document(
             if text.strip():
                 blocks.append(make_block(
                     factory, text, "paragraph", 0, label,
-                    record_index=occurrence_indices.get(_paragraph_location_key(para)),
+                    preset_hits=record_hits.get(_paragraph_location_key(para)),
                     style_segments=_run_segments(para),
                     block_style=_paragraph_style(para)))
     elif suffix in {".txt", ".md", ".markdown"}:
@@ -3383,7 +4010,8 @@ def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
     for item in factory.items:
         original = item.get("original", "")
         repl = item.get("replacement", "")
-        if original and repl and original != repl:
+        if original and repl and original != repl and _residual_value_ok(
+                original, str(item["category"])):
             known[original] = (item["category"], repl)
     if not known:
         return
@@ -3402,6 +4030,44 @@ def _residual_scan(blocks: list[dict], factory: ReplacementFactory) -> None:
 # =====================================================================
 def _mask_for_report(value: str, cat: str) -> str:
     return star_mask(value, cat) if value else value
+
+
+def _residual_leaks(records, redacted_lines: list[str], factory: "ReplacementFactory",
+                    whitelist: list[str], excluded_values: list[str]) -> list[dict]:
+    """后置校验：识别层已判型、策略要求遮蔽的实体，脱敏稿对应行里不得再整串明文。
+
+    按"命中所在段落"逐条比对（而不是全文字符串搜索），回填链路一旦丢行/丢 span，
+    这里必须把实体抓出来报错，而不是静默通过。
+    低敏类别（日期/公共地名/银行网点）与人工复核候选按口径保留明文，不计入。
+    """
+    removable = set(whitelist) | set(excluded_values)
+    leaks: list[dict] = []
+    seen: set[tuple[int, str]] = set()
+    for index, record in enumerate(records):
+        hits = record[2] if len(record) >= 3 else record[1]
+        body = redacted_lines[index] if index < len(redacted_lines) else ""
+        for hit in hits or []:
+            text = (hit.text or "").strip()
+            if not text or text in removable:
+                continue
+            if hit.category in {"DATE", "PUBLIC_PLACE", "BANK_BRANCH"}:
+                continue
+            if factory._strategy(hit.category) == "none" or (
+                    factory.candidate_only(hit) and not factory.review_mask(hit)):
+                continue
+            key = (index, text)
+            if key in seen:
+                continue
+            if text in body:
+                seen.add(key)
+                leaks.append({
+                    "category": hit.category,
+                    "category_cn": CAT_CN.get(hit.category, hit.category),
+                    "text": _mask_for_report(text, hit.category),
+                    "confidence": hit.confidence,
+                    "source": hit.source,
+                })
+    return leaks
 
 
 def leak_scan(
@@ -3735,7 +4401,8 @@ def redact_document(
         for para, text, hits in records:
             active = []
             for hit in hits:
-                if factory._strategy(hit.category) == "none":
+                if factory._strategy(hit.category) == "none" or (
+                    factory.candidate_only(hit) and not factory.review_mask(hit)):
                     continue
                 if hit.key in excluded or hit.occurrence_key in excluded:
                     if hit.text not in excluded_values:
@@ -3762,11 +4429,15 @@ def redact_document(
             _replace_spans(para, plan)
             if any(factory._strategy(hit.category) == "mask" for hit in active):
                 _apply_mask_color(para)
+        # 二次回填：同一敏感值可能在别处以"无锚点/未检出"的形态重复出现。
+        # 用首轮已确认的原文→掩码映射在全文档补遮，保证检出即全量回填。
+        _apply_known_values_docx(doc, factory)
         out_file = out_dir / f"{stem}_脱敏.docx"
         out_dir.mkdir(parents=True, exist_ok=True)
         _scrub_docx_metadata(doc)
         doc.save(str(out_file))
-        redacted_text = "\n".join(paragraph_text(p) for p in iter_paragraphs(doc))
+        redacted_lines = [paragraph_text(p) for p in iter_paragraphs(doc)]
+        redacted_text = "\n".join(redacted_lines)
     elif suffix in {".txt", ".md", ".markdown"}:
         text = src.read_text(encoding="utf-8", errors="replace")
         records, analysis = _collect_text(text, vocab_all, whitelist_all, use_smart)
@@ -3776,7 +4447,8 @@ def redact_document(
         for body, hits in records:
             active = []
             for hit in hits:
-                if factory._strategy(hit.category) == "none":
+                if factory._strategy(hit.category) == "none" or (
+                    factory.candidate_only(hit) and not factory.review_mask(hit)):
                     continue
                 if hit.key in excluded or hit.occurrence_key in excluded:
                     if hit.text not in excluded_values:
@@ -3789,10 +4461,11 @@ def redact_document(
             processed_occurrences += len(active)
             new_line = body
             for hit in sorted(active, key=lambda h: h.start, reverse=True):
-                repl = factory.get(hit.category, hit.text, hit.confidence)
+                repl = factory.get(hit.category, hit.text, hit.confidence, hit=hit)
                 new_line = new_line[:hit.start] + repl + new_line[hit.end:]
             out_lines.append(new_line)
         redacted_text = "\n".join(out_lines)
+        redacted_lines = out_lines
         out_dir.mkdir(parents=True, exist_ok=True)
         out_file = out_dir / f"{stem}_脱敏{suffix}"
         out_file.write_text(redacted_text, encoding="utf-8")
@@ -3801,6 +4474,14 @@ def redact_document(
 
     items = factory.items
     warnings = leak_scan(redacted_text, whitelist_all, excluded_values, items)
+    # 后置校验：识别层已检出且要求遮蔽的实体若仍明文，必须显式报错（不静默放行）
+    residual_leaks = _residual_leaks(records, redacted_lines, factory,
+                                     whitelist_all, excluded_values)
+    if residual_leaks:
+        LOGGER.error("识别层已检出但脱敏稿仍明文的实体 %d 条：%s", len(residual_leaks),
+                     "、".join(f"{i['category_cn']}:{i['text']}" for i in residual_leaks[:20]))
+        for leak in reversed(residual_leaks):
+            warnings.insert(0, f"【漏遮拦截】已识别实体仍为明文：{leak['category_cn']} {leak['text']}")
     payload = {
         "version": 2,
         "tool": "遂新脱敏 v3",
@@ -3809,6 +4490,7 @@ def redact_document(
         "mode": mode,
         "items": [i for i in items if i["reversible"]],
         "groups": GroupBuilder.build(items),
+        "residual_leaks": residual_leaks,
     }
     report = _build_report(src, mode, strategies, items, warnings,
                            {"redacted": out_file, "mapping": out_dir}, time.time() - t0,
@@ -3827,6 +4509,7 @@ def redact_document(
         "items": items,
         "stats": stats,
         "warnings": warnings,
+        "residual_leaks": residual_leaks,
         "occurrences": processed_occurrences,
         "excluded_values": excluded_values,
         "elapsed": round(time.time() - t0, 2),

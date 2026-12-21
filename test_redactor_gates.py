@@ -40,7 +40,7 @@ def test_noncurrency_and_ratio_amount_gates():
     assert categories("光缆约6,400芯") == []
     assert categories("一次雷雨夜间2,000条告警") == []
     assert categories("年度服务费（含税）3,948,000") == ["AMOUNT"]
-    assert categories("报价占控制价比例94.22%") == ["AMOUNT"]
+    assert categories("报价占控制价比例94.22%") == ["RATIO_DERIVED"]
     assert categories("报价10｜94.22%") == ["AMOUNT"]
 
 
@@ -49,11 +49,12 @@ def test_v6_percent_and_technical_metric_gates():
     assert categories("总表与分表误差＜2%") == []
     assert categories("人工成本上调超过5%按合同协商") == []
     assert categories("组件复用率约40%") == []
-    assert categories("报价合计占比100%") == []
+    # 合计行占比按口径归构成占比（RATIO_COST）并遮蔽，不再豁免
+    assert categories("报价合计占比100%") == ["RATIO_COST"]
     assert categories("市级事项1,862项") == []
     assert categories("接口QPS峰值2,000") == []
-    assert categories("下浮率6.0%") == ["AMOUNT"]
-    assert categories("报价占控制价比例94.22%") == ["AMOUNT"]
+    assert categories("下浮率6.0%") == ["RATIO_DERIVED"]
+    assert categories("报价占控制价比例94.22%") == ["RATIO_DERIVED"]
     # v7 叙事门禁：资质门槛表述中的资产负债率不作为金额脱敏
     assert categories("资产负债率低于40%") == []
     # v8 金额细分：保证金归入 AMOUNT_DEPOSIT
@@ -62,7 +63,7 @@ def test_v6_percent_and_technical_metric_gates():
 
 def test_v7_narrative_and_domain_gates():
     assert categories("资产负债率低于45%") == []
-    assert categories("占比:6.2%") == ["AMOUNT"]
+    assert categories("占比:6.2%") == ["RATIO_COST"]
     assert categories("黄河路-酒厂路") == ["PUBLIC_PLACE"]
     assert categories("河阳市公安局交通警察支队") == ["GOV_UNIT"]
     assert categories("本片区共34个路口") == []
@@ -258,3 +259,77 @@ def test_v7_table_role_categories(tmp_path):
     assert by_cat.get("FINANCE_METRIC") == "38.6%"
     assert by_cat.get("RATIO_COST") == "6.2%"
     assert by_cat.get("REG_CAPITAL") == "5,000"
+
+
+def test_code_prefix_route_table():
+    def hit(text: str):
+        return redactor.detect(text)[0]
+
+    assert hit("JG-350102-0102").category == "ORGCODE"
+    assert hit("MA2T1U3V-4").category == "ORGCODE"
+    assert hit("文书/业务编号：SLSB-YZ-2026-0312").category == "DOCNO"
+    assert hit("项目代号 ZK-HbA1c-2026-0073-B1").category == "CODE"
+    # 字段标签明确时按标签路由，不因前缀未知降级
+    assert hit("项目编号 BHXQ-SG-2026-018").category == "CODE"
+    assert hit("项目编号 BHXQ-SG-2026-018").confidence == "high"
+
+
+def test_code_prefix_unmatched_review():
+    unmatched = redactor.detect("票据编号 ZZZ-2026-0001")[0]
+    assert unmatched.category == "CODE"
+    assert unmatched.confidence == "medium"
+    assert unmatched.route == "unmatched"
+
+
+def test_v9_code_routes_finance_cert_and_subpackage():
+    assert redactor.detect("JCC-2026-1126")[0].category == "FINANCE"
+    assert redactor.detect("FZ-QH-2024-0126")[0].category == "CERT"
+    assert redactor.detect("CG-QH-2026-0237-P1")[0].category == "CODE"
+    assert redactor.detect("证照编号 330106100024680")[0].category == "CERT"
+
+
+def test_v9_medium_company_masked_for_review():
+    hit = {"category": "COMPANY", "source": "智能", "confidence": "medium",
+           "text": "清和县教学设备质量检测站"}
+    factory = redactor.ReplacementFactory("placeholder", {}, "", "balanced", False)
+    replacement = factory.get("COMPANY", hit["text"], "medium", hit)
+    assert replacement == "█" * len(hit["text"])
+    assert factory.items[0]["review_status"] == "pending"
+
+
+def test_v9_amount_table_does_not_fall_into_finance_metric(tmp_path):
+    document = Document()
+    table = document.add_table(rows=3, cols=3)
+    for column, text in enumerate(("序号", "费用/报价项目", "金额（模拟）")):
+        table.cell(0, column).text = text
+    for row, values in enumerate((("1", "设备购置费", "686.40"), ("2", "培训服务费", "24.60")), 1):
+        for column, text in enumerate(values):
+            table.cell(row, column).text = text
+    path = tmp_path / "amounts.docx"
+    document.save(str(path))
+
+    analysis = redactor.analyze_document(path, use_smart=False)
+    categories = {finding["text"]: finding["category"] for finding in analysis.findings}
+    assert categories.get("686.40") == "AMOUNT"
+    assert "FINANCE_METRIC" not in categories.values()
+
+
+def test_v9_generic_purchase_list_not_projectname(tmp_path):
+    document = Document()
+    table = document.add_table(rows=2, cols=3)
+    for column, text in enumerate(("子包编号", "采购内容", "预算（万元）")):
+        table.cell(0, column).text = text
+    for column, text in enumerate(("P1", "实训管理软件、数控装置、PLC 实训台、工位桌椅", "686.40")):
+        table.cell(1, column).text = text
+    path = tmp_path / "generic_list.docx"
+    document.save(str(path))
+
+    analysis = redactor.analyze_document(path, use_smart=False)
+    assert not any(finding["category"] == "PROJECTNAME" for finding in analysis.findings)
+
+
+def test_v9_vocational_center_is_gov_unit():
+    hits = redactor.detect("采购人：临江市清和县职业教育中心")
+    assert [(hit.category, hit.text) for hit in hits] == [
+        ("GOV_UNIT", "临江市清和县职业教育中心")]
+

@@ -1,7 +1,7 @@
 {"domain": "bidding_finance", "text": "中标人应在收到中标通知书后三十日内与招标人签订合同", "spans": [], "hard_negative_reason": "泛指主体不是具体公司"}
 {"domain": "bidding_finance", "text": "临海置业有限公司负责本项目实施", "spans": [{"start": 0, "end": 8, "label": "COMPANY", "entity": "临海置业有限公司"}], "hard_negative_reason": ""}
-{"domain": "bidding_finance", "text": "产品品牌：江铃顺达，车型为轻型厢式货车", "spans": [{"start": 0, "end": 9, "label": "BRAND", "entity": "产品品牌：江铃顺达"}], "hard_negative_reason": ""}
-{"domain": "bidding_finance", "text": "品牌名称：东风天锦，共两辆用于材料转运", "spans": [{"start": 0, "end": 9, "label": "BRAND", "entity": "品牌名称：东风天锦"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "产品品牌：江铃顺达，车型为轻型厢式货车", "spans": [{"start": 5, "end": 9, "label": "BRAND", "entity": "江铃顺达"}], "hard_negative_reason": ""}
+{"domain": "bidding_finance", "text": "品牌名称：东风天锦，共两辆用于材料转运", "spans": [{"start": 5, "end": 9, "label": "BRAND", "entity": "东风天锦"}], "hard_negative_reason": ""}
 {"domain": "bidding_finance", "text": "如目标公司未按期履约，担保公司应承担连带责任", "spans": [], "hard_negative_reason": "泛指主体（目标公司/担保公司）不是具体公司"}
 {"domain": "bidding_finance", "text": "张伟同意，李明远反对", "spans": [{"start": 0, "end": 2, "label": "PERSON", "entity": "张伟", "layer": "ner"}, {"start": 5, "end": 8, "label": "PERSON", "entity": "李明远", "layer": "ner"}], "hard_negative_reason": ""}
 {"domain": "bidding_finance", "text": "投标报价8,600,000元，工期180日历天", "spans": [{"start": 4, "end": 14, "label": "AMOUNT", "entity": "8,600,000元"}], "hard_negative_reason": ""}
@@ -22,4 +22,4 @@
 {"domain": "bidding_finance", "text": "项目编号YDJT-2026-TX-006，合同编号 HT-2026-001", "spans": [{"start": 4, "end": 20, "label": "CODE", "entity": "YDJT-2026-TX-006"}, {"start": 26, "end": 37, "label": "CODE", "entity": "HT-2026-001"}], "hard_negative_reason": ""}
 {"domain": "legal", "text": "依据《中华人民共和国招标投标法》第四十六条之规定处理", "spans": [], "hard_negative_reason": "法条名称与条款号不得识别为公司或编号"}
 {"domain": "legal", "text": "根据《中华人民共和国民法典》第五百七十七条，当事人应承担违约责任", "spans": [], "hard_negative_reason": "法条编号碎片不是实体"}
-{"domain": "trade_cross_border", "text": "产品名称：博岚工控模块，随箱附合格证", "spans": [{"start": 0, "end": 11, "label": "BRAND", "entity": "产品名称：博岚工控模块"}], "hard_negative_reason": ""}
+{"domain": "trade_cross_border", "text": "产品名称：博岚工控模块，随箱附合格证", "spans": [], "hard_negative_reason": "产品名称是通用品名（字号+品类），字段不是品牌，按口径转负例"}

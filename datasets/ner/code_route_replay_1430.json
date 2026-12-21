@@ -1,0 +1,616 @@
+{
+  "source": "workspace/jobs/20b5b287ee2348a2afa5ec69b608f3b2/医疗注册_202612181430.docx",
+  "total": 22,
+  "routed": 22,
+  "bucket_accuracy": 1.0,
+  "baseline_routed": 10,
+  "baseline_accuracy": 0.4545,
+  "baseline_misrouted_list": [
+    {
+      "value": "JG-350102-0102",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0217",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0345",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0466",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0581",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "SLSB-YZ-2026-0312",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JSQ-YZ-2026-0845",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "LCFA-YZ-2026-0519",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "PGBG-YZ-2026-1107",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "CLHT-YZ-2026-0266",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "TZHG-YZ-2026-0158",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "DAGL-YZ-2026-0094",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "prefix_match_rate": 1.0,
+  "prefix_hits": 22,
+  "misrouted": 0,
+  "missed": 0,
+  "unmatched": 0,
+  "groups": {
+    "机构编码": {
+      "total": 10,
+      "routed": 10,
+      "misrouted": 0,
+      "missed": 0
+    },
+    "项目代号": {
+      "total": 5,
+      "routed": 5,
+      "misrouted": 0,
+      "missed": 0
+    },
+    "文书号": {
+      "total": 7,
+      "routed": 7,
+      "misrouted": 0,
+      "missed": 0
+    }
+  },
+  "rows": [
+    {
+      "value": "JG-350102-0102",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0217",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0345",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0466",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JG-350102-0581",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:机构编码 JG-"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "MA2T1U3V-4",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:组织机构代码 MA"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "MA2W2X5Y-6",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:组织机构代码 MA"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "MA2Y8Z9A-0",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:组织机构代码 MA"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "MA2Z9A0B-1",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:组织机构代码 MA"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "MA2B2C3D-4",
+      "group": "机构编码",
+      "expected": "ORGCODE",
+      "predicted": "ORGCODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:组织机构代码 MA"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "ZK-HbA1c-2026-0073",
+      "group": "项目代号",
+      "expected": "CODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:项目代号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 2
+    },
+    {
+      "value": "ZK-HbA1c-2026-0073-B1",
+      "group": "项目代号",
+      "expected": "CODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:项目代号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "ZK-HbA1c-2026-0073-B2",
+      "group": "项目代号",
+      "expected": "CODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:项目代号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "PW-YZ-2026-0031",
+      "group": "项目代号",
+      "expected": "CODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:项目代号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "BH-YZ-2026-0028",
+      "group": "项目代号",
+      "expected": "CODE",
+      "predicted": "CODE",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:项目代号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "SLSB-YZ-2026-0312",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "JSQ-YZ-2026-0845",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "LCFA-YZ-2026-0519",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "PGBG-YZ-2026-1107",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "CLHT-YZ-2026-0266",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "TZHG-YZ-2026-0158",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    },
+    {
+      "value": "DAGL-YZ-2026-0094",
+      "group": "文书号",
+      "expected": "DOCNO",
+      "predicted": "DOCNO",
+      "status": "routed",
+      "prefix_hit": true,
+      "unmatched": false,
+      "routes": [
+        "prefix:文书/业务编号"
+      ],
+      "confidences": [
+        "high"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "misrouted_list": [],
+  "unmatched_list": [],
+  "missed_list": [],
+  "runtime_unmatched": [
+    {
+      "value": "JCC-2026-1126",
+      "category": "CODE",
+      "confidence": "medium",
+      "route": "unmatched"
+    },
+    {
+      "value": "LCJ-2026-0073",
+      "category": "CODE",
+      "confidence": "medium",
+      "route": "unmatched"
+    },
+    {
+      "value": "CLF-2026-0518",
+      "category": "CODE",
+      "confidence": "medium",
+      "route": "unmatched"
+    },
+    {
+      "value": "PGF-2026-0119",
+      "category": "CODE",
+      "confidence": "medium",
+      "route": "unmatched"
+    },
+    {
+      "value": "LSF-2026-0630",
+      "category": "CODE",
+      "confidence": "medium",
+      "route": "unmatched"
+    }
+  ]
+}

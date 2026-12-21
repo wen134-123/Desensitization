@@ -1,0 +1,5908 @@
+{
+  "generated_at": "2026-12-18T18:38:08",
+  "app_version": "1.0.20",
+  "model_version": "v-TR-20261218-791301",
+  "filter_version": "v6",
+  "dataset": "datasets/ner/holdout.jsonl",
+  "golden_dataset": "datasets/ner/eval/golden_real.jsonl",
+  "thresholds": {
+    "min_total_samples": 1000,
+    "min_domain_samples": 100,
+    "min_person_f1": 0.88,
+    "min_company_f1": 0.92,
+    "min_address_f1": 0.9,
+    "min_golden_samples": 10,
+    "min_golden_person_f1": 0.85,
+    "min_golden_company_f1": 0.9,
+    "min_golden_address_f1": 0.85,
+    "min_macro_f1": 0.75,
+    "min_worst_class_f1": 0.55,
+    "max_f1_drop": 0.01
+  },
+  "ner": {
+    "sample_count": 1749,
+    "domain_counts": {
+      "bidding_finance": 262,
+      "legal": 222,
+      "finance_audit": 215,
+      "trade_cross_border": 224,
+      "medical_health": 213,
+      "hr_organization": 206,
+      "intellectual_property": 193,
+      "government_it": 214
+    },
+    "metrics": {
+      "COMPANY": {
+        "precision": 0.9865525672371638,
+        "recall": 0.9372822299651568,
+        "f1": 0.9612864800476474,
+        "tp": 807,
+        "fp": 11,
+        "fn": 54
+      },
+      "PERSON": {
+        "precision": 0.9802904564315352,
+        "recall": 0.9989429175475687,
+        "f1": 0.9895287958115183,
+        "tp": 945,
+        "fp": 19,
+        "fn": 1
+      },
+      "PHONE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "IDCARD": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "BANK": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "EMAIL": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 259,
+        "fp": 0,
+        "fn": 0
+      },
+      "AMOUNT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CONTRACT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "RATIO_DERIVED": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "RATIO_COST": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "FINANCE_METRIC": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "REG_CAPITAL": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "AMOUNT_DEPOSIT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "MATERIAL_SPEC": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 9,
+        "fn": 0
+      },
+      "GOV_UNIT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "PUBLIC_PLACE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CODE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CREDITCODE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "IDENTITY": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CONTACT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "ORGCODE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "DOCNO": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "PROJECTNAME": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "FINANCE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CERT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "VEHICLE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "DATE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "BRAND": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "BANK_BRANCH": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "domain_metrics": {
+      "bidding_finance": {
+        "COMPANY": {
+          "precision": 0.9491525423728814,
+          "recall": 0.9411764705882353,
+          "f1": 0.9451476793248945,
+          "tp": 112,
+          "fp": 6,
+          "fn": 7
+        },
+        "PERSON": {
+          "precision": 0.9739130434782609,
+          "recall": 1.0,
+          "f1": 0.986784140969163,
+          "tp": 112,
+          "fp": 3,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 41,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "legal": {
+        "COMPANY": {
+          "precision": 0.9734513274336283,
+          "recall": 0.9401709401709402,
+          "f1": 0.9565217391304347,
+          "tp": 110,
+          "fp": 3,
+          "fn": 7
+        },
+        "PERSON": {
+          "precision": 0.9747899159663865,
+          "recall": 1.0,
+          "f1": 0.9872340425531915,
+          "tp": 116,
+          "fp": 3,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 30,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "finance_audit": {
+        "COMPANY": {
+          "precision": 0.98989898989899,
+          "recall": 0.9514563106796117,
+          "f1": 0.9702970297029703,
+          "tp": 98,
+          "fp": 1,
+          "fn": 5
+        },
+        "PERSON": {
+          "precision": 0.9824561403508771,
+          "recall": 1.0,
+          "f1": 0.9911504424778761,
+          "tp": 112,
+          "fp": 2,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 30,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "trade_cross_border": {
+        "COMPANY": {
+          "precision": 0.9907407407407407,
+          "recall": 0.9224137931034483,
+          "f1": 0.9553571428571429,
+          "tp": 107,
+          "fp": 1,
+          "fn": 9
+        },
+        "PERSON": {
+          "precision": 0.9914529914529915,
+          "recall": 1.0,
+          "f1": 0.9957081545064378,
+          "tp": 116,
+          "fp": 1,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 34,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "medical_health": {
+        "COMPANY": {
+          "precision": 1.0,
+          "recall": 0.9381443298969072,
+          "f1": 0.9680851063829787,
+          "tp": 91,
+          "fp": 0,
+          "fn": 6
+        },
+        "PERSON": {
+          "precision": 0.9912280701754386,
+          "recall": 1.0,
+          "f1": 0.9955947136563876,
+          "tp": 113,
+          "fp": 1,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 30,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "hr_organization": {
+        "COMPANY": {
+          "precision": 1.0,
+          "recall": 0.9607843137254902,
+          "f1": 0.98,
+          "tp": 98,
+          "fp": 0,
+          "fn": 4
+        },
+        "PERSON": {
+          "precision": 0.984375,
+          "recall": 1.0,
+          "f1": 0.9921259842519685,
+          "tp": 126,
+          "fp": 2,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 36,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "intellectual_property": {
+        "COMPANY": {
+          "precision": 1.0,
+          "recall": 0.9532710280373832,
+          "f1": 0.9760765550239235,
+          "tp": 102,
+          "fp": 0,
+          "fn": 5
+        },
+        "PERSON": {
+          "precision": 0.9629629629629629,
+          "recall": 0.9904761904761905,
+          "f1": 0.9765258215962442,
+          "tp": 104,
+          "fp": 4,
+          "fn": 1
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 31,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "government_it": {
+        "COMPANY": {
+          "precision": 1.0,
+          "recall": 0.89,
+          "f1": 0.9417989417989417,
+          "tp": 89,
+          "fp": 0,
+          "fn": 11
+        },
+        "PERSON": {
+          "precision": 0.9798657718120806,
+          "recall": 1.0,
+          "f1": 0.9898305084745762,
+          "tp": 146,
+          "fp": 3,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 27,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "false_positives": [
+      {
+        "domain": "bidding_finance",
+        "text": "中国律师协会",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "中国律师协会，不作为评分依据。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "中国律师协会，相关材料已归档。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "中国注册会计师协会",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "中国注册会计师协会，应按制度执行。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "中国注册会计师协会，本项目暂不涉及。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "沪A11367（江铃顺达）于9时进场，随车单据齐全",
+        "prediction": "江铃顺达",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
+        "prediction": "五菱宏光",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
+        "prediction": "天锦",
+        "category": "PERSON"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
+        "prediction": "兰 3",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
+        "prediction": "N50-PN10",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "中国注册会计师协会。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行",
+        "prediction": "东风天锦",
+        "category": "PERSON"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场",
+        "prediction": "欧曼",
+        "category": "PERSON"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明",
+        "prediction": "N52-PN12",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "government_it",
+        "text": "车牌号沪A19963的江铃顺达在门前等候，未办理入场登记",
+        "prediction": "江铃顺达",
+        "category": "PERSON"
+      },
+      {
+        "domain": "government_it",
+        "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
+        "prediction": "依维柯",
+        "category": "PERSON"
+      },
+      {
+        "domain": "government_it",
+        "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
+        "prediction": "宏光",
+        "category": "PERSON"
+      },
+      {
+        "domain": "government_it",
+        "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明",
+        "prediction": "N56-PN16",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "川A16252（依维柯）于9时进场，随车单据齐全",
+        "prediction": "依维柯",
+        "category": "PERSON"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "车牌号京A18986的五菱宏光在门前等候，未办理入场登记",
+        "prediction": "五菱宏光",
+        "category": "PERSON"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
+        "prediction": "N55-PN15",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
+        "prediction": "宏光",
+        "category": "PERSON"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "本条适用于申请人、许可方及其他相关主体",
+        "prediction": "许可方",
+        "category": "PERSON"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记",
+        "prediction": "东风天锦",
+        "category": "PERSON"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
+        "prediction": "江铃顺达",
+        "category": "PERSON"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明",
+        "prediction": "N57-PN17",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "legal",
+        "text": "中国律师协会，本项目暂不涉及。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "中国注册会计师协会，相关材料已归档。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "中国注册会计师协会，需进一步确认。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
+        "prediction": "天锦",
+        "category": "PERSON"
+      },
+      {
+        "domain": "legal",
+        "text": "车牌号鲁A15078的福田欧曼在门前等候，未办理入场登记",
+        "prediction": "福田欧曼",
+        "category": "PERSON"
+      },
+      {
+        "domain": "legal",
+        "text": "进场车辆车牌号沪A10977，车型江铃顺达，委托代理人登记后放行",
+        "prediction": "江铃顺达",
+        "category": "PERSON"
+      },
+      {
+        "domain": "legal",
+        "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
+        "prediction": "N51-PN11",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "medical_health",
+        "text": "送货车川A16642（依维柯），载14件，卸货后离场",
+        "prediction": "依维柯",
+        "category": "PERSON"
+      },
+      {
+        "domain": "medical_health",
+        "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明",
+        "prediction": "N54-PN14",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中国注册会计师协会，不作为评分依据。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
+        "prediction": "依维柯",
+        "category": "PERSON"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明",
+        "prediction": "N53-PN13",
+        "category": "MATERIAL_SPEC"
+      }
+    ],
+    "false_negatives": [
+      {
+        "domain": "bidding_finance",
+        "text": "东岳税务中心由马娜负责，地址为重庆市天河区启元路290号。",
+        "expected": "东岳税务中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "久安生物中心委托萧梓涵处理相关事项。",
+        "expected": "久安生物中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "久安生物中心由吴涛负责，地址为广州市西湖区幸福路594号。",
+        "expected": "久安生物中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "博远管理中心北京分公司由韩知行负责。，本项目暂不涉及。",
+        "expected": "博远管理中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "合同附件载明，康平检测中心上海分公司位于天津市静安区珠江新城华夏路900号金融中心A座8层。，应按制度执行。",
+        "expected": "康平检测中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "根据材料，永昌物流中心北京分公司由诸葛伟负责。，材料已归档。",
+        "expected": "永昌物流中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "梁娟代表正弘建设中心签署文件。",
+        "expected": "正弘建设中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "中标人：中兴建设中心。，需进一步核实。",
+        "expected": "中兴建设中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "云杉信息中心北京分公司由贾娜负责。",
+        "expected": "云杉信息中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "卢霞代表正弘环保中心签署文件。",
+        "expected": "正弘环保中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "经复核，投标人：恒泰电力中心（盖章）。，材料已归档。",
+        "expected": "恒泰电力中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "衡岳咨询中心与智汇网络有限责任公司组成联合体参与本项目。，应按制度执行。",
+        "expected": "衡岳咨询中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "尽职调查发现，中标人：康平传媒中心。，应按制度执行。",
+        "expected": "康平传媒中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "尽职调查发现，投标人：华信检测中心（盖章）。",
+        "expected": "华信检测中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "德胜传媒中心由沈梓涵负责，地址为广州市和平区常青街488号。",
+        "expected": "德胜传媒中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "程亦然代表开元信息中心签署文件。",
+        "expected": "开元信息中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "经复核，中曜网络中心上海分公司位于西安市江汉区启元路426号商务大厦B座12层。",
+        "expected": "中曜网络中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "萧娜代表致远物流中心签署文件。",
+        "expected": "致远物流中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "萧桂英代表明诚生物中心签署文件。",
+        "expected": "明诚生物中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "评审过程中，西岭环保中心上海分公司位于长沙市浦东新区望江路196号金融中心601室。，需进一步核实。",
+        "expected": "西岭环保中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "青岚环保会计师事务所、衡岳智能中心组成联合体参与本项目。，需进一步核实。",
+        "expected": "衡岳智能中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "项目资料显示，代理机构：博远教育中心。，应按制度执行。",
+        "expected": "博远教育中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "government_it",
+        "text": "魏涛代表联创能源中心签署文件。",
+        "expected": "联创能源中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "合同附件载明，发包人：明诚医疗中心；承包人：宏远服务股份有限公司。，应按制度执行。",
+        "expected": "明诚医疗中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "合同附件载明，招标人：联创税务中心。，不作为评分依据。",
+        "expected": "联创税务中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "弘毅智能律师事务所、常青投资中心组成联合体参与本项目。，不作为评分依据。",
+        "expected": "常青投资中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "项目资料显示，恒泰网络中心、开元数据事务所组成联合体参与本项目。，材料已归档。",
+        "expected": "恒泰网络中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "会议纪要显示，招标人：正弘物流中心。",
+        "expected": "正弘物流中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "德胜能源中心由叶浩然负责，地址为杭州市西湖区常青街451号。",
+        "expected": "德胜能源中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "成交供应商：天工能源中心。，本项目暂不涉及。",
+        "expected": "天工能源中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "服务单位：泰岳检测中心。，需进一步核实。",
+        "expected": "泰岳检测中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "申请人张三向知识产权局提交了商标异议。",
+        "expected": "张三",
+        "category": "PERSON"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "评审过程中，云杉网络税务师事务所与东岳税务中心组成联合体参与本项目。，不作为评分依据。",
+        "expected": "东岳税务中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "中曜法律中心由蔡泽楷负责，地址为西安市和平区致远路331号。",
+        "expected": "中曜法律中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "合同附件载明，发包人：宏远传媒研究所；承包人：东岳智能中心。",
+        "expected": "东岳智能中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "唐浩然代表博远教育中心签署文件。",
+        "expected": "博远教育中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "明诚生物中心的何娜负责本项工作。",
+        "expected": "明诚生物中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "景明管理设计院、正弘电力中心组成联合体参与本项目。",
+        "expected": "正弘电力中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "正弘环保中心的贾书华负责本项工作。",
+        "expected": "正弘环保中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "legal",
+        "text": "陈立恒代表正弘能源中心签署文件。",
+        "expected": "正弘能源中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "代理机构：德胜咨询中心。，不作为评分依据。",
+        "expected": "德胜咨询中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "根据材料，服务单位：永昌物流中心。",
+        "expected": "永昌物流中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "瑞成投资中心由董雨桐负责，注册地址为长沙市江汉区科创大道764号国际中心1208室。，需进一步核实。",
+        "expected": "瑞成投资中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "经复核，投标人：恒泰建设中心（盖章）。",
+        "expected": "恒泰建设中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "经复核，联创环保中心由贾娜负责，注册地址为天津市天河区金融街520号国际中心A座8层。，本项目暂不涉及。",
+        "expected": "联创环保中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "medical_health",
+        "text": "西岭税务中心的杨君和负责本项工作。",
+        "expected": "西岭税务中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中曜管理中心、协和数据分公司组成联合体参与本项目。，不作为评分依据。",
+        "expected": "中曜管理中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中标人：常青检测中心。，应按制度执行。",
+        "expected": "常青检测中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中标人：致远物流中心。，不作为评分依据。",
+        "expected": "致远物流中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中标候选人：启元服务中心。",
+        "expected": "启元服务中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "招标人：开元工程中心。，本项目暂不涉及。",
+        "expected": "开元工程中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "服务单位：兴华生物中心。，本项目暂不涉及。",
+        "expected": "兴华生物中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "经复核，成交供应商：蓝海咨询中心。，不作为评分依据。",
+        "expected": "蓝海咨询中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "经复核，西岭投资中心位于重庆市江汉区金融街552号科技园研发楼A座8层。",
+        "expected": "西岭投资中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "经复核，青岚数据中心北京分公司由王怀瑾负责。",
+        "expected": "青岚数据中心",
+        "category": "COMPANY"
+      }
+    ],
+    "fp_breakdown": {
+      "key_ner_count": 30,
+      "rule_layer_count": 9,
+      "key_ner": [
+        {
+          "domain": "bidding_finance",
+          "text": "中国律师协会",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国律师协会，不作为评分依据。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国律师协会，相关材料已归档。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国注册会计师协会",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国注册会计师协会，应按制度执行。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国注册会计师协会，本项目暂不涉及。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "沪A11367（江铃顺达）于9时进场，随车单据齐全",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
+          "prediction": "五菱宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
+          "prediction": "天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "中国注册会计师协会。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行",
+          "prediction": "东风天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场",
+          "prediction": "欧曼",
+          "category": "PERSON"
+        },
+        {
+          "domain": "government_it",
+          "text": "车牌号沪A19963的江铃顺达在门前等候，未办理入场登记",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "government_it",
+          "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        },
+        {
+          "domain": "government_it",
+          "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
+          "prediction": "宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "川A16252（依维柯）于9时进场，随车单据齐全",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "车牌号京A18986的五菱宏光在门前等候，未办理入场登记",
+          "prediction": "五菱宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
+          "prediction": "宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "本条适用于申请人、许可方及其他相关主体",
+          "prediction": "许可方",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记",
+          "prediction": "东风天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "legal",
+          "text": "中国律师协会，本项目暂不涉及。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "中国注册会计师协会，相关材料已归档。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "中国注册会计师协会，需进一步确认。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
+          "prediction": "天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "legal",
+          "text": "车牌号鲁A15078的福田欧曼在门前等候，未办理入场登记",
+          "prediction": "福田欧曼",
+          "category": "PERSON"
+        },
+        {
+          "domain": "legal",
+          "text": "进场车辆车牌号沪A10977，车型江铃顺达，委托代理人登记后放行",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "medical_health",
+          "text": "送货车川A16642（依维柯），载14件，卸货后离场",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中国注册会计师协会，不作为评分依据。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        }
+      ],
+      "rule_layer": [
+        {
+          "domain": "bidding_finance",
+          "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
+          "prediction": "兰 3",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
+          "prediction": "N50-PN10",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明",
+          "prediction": "N52-PN12",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "government_it",
+          "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明",
+          "prediction": "N56-PN16",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
+          "prediction": "N55-PN15",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明",
+          "prediction": "N57-PN17",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "legal",
+          "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
+          "prediction": "N51-PN11",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "medical_health",
+          "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明",
+          "prediction": "N54-PN14",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明",
+          "prediction": "N53-PN13",
+          "category": "MATERIAL_SPEC"
+        }
+      ],
+      "by_category": {
+        "COMPANY": 11,
+        "PERSON": 19,
+        "MATERIAL_SPEC": 9
+      }
+    },
+    "fn_breakdown": {
+      "key_ner_count": 55,
+      "rule_layer_count": 0,
+      "key_ner": [
+        {
+          "domain": "bidding_finance",
+          "text": "东岳税务中心由马娜负责，地址为重庆市天河区启元路290号。",
+          "expected": "东岳税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "久安生物中心委托萧梓涵处理相关事项。",
+          "expected": "久安生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "久安生物中心由吴涛负责，地址为广州市西湖区幸福路594号。",
+          "expected": "久安生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "博远管理中心北京分公司由韩知行负责。，本项目暂不涉及。",
+          "expected": "博远管理中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "合同附件载明，康平检测中心上海分公司位于天津市静安区珠江新城华夏路900号金融中心A座8层。，应按制度执行。",
+          "expected": "康平检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "根据材料，永昌物流中心北京分公司由诸葛伟负责。，材料已归档。",
+          "expected": "永昌物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "梁娟代表正弘建设中心签署文件。",
+          "expected": "正弘建设中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "中标人：中兴建设中心。，需进一步核实。",
+          "expected": "中兴建设中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "云杉信息中心北京分公司由贾娜负责。",
+          "expected": "云杉信息中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "卢霞代表正弘环保中心签署文件。",
+          "expected": "正弘环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "经复核，投标人：恒泰电力中心（盖章）。，材料已归档。",
+          "expected": "恒泰电力中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "衡岳咨询中心与智汇网络有限责任公司组成联合体参与本项目。，应按制度执行。",
+          "expected": "衡岳咨询中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "尽职调查发现，中标人：康平传媒中心。，应按制度执行。",
+          "expected": "康平传媒中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "尽职调查发现，投标人：华信检测中心（盖章）。",
+          "expected": "华信检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "德胜传媒中心由沈梓涵负责，地址为广州市和平区常青街488号。",
+          "expected": "德胜传媒中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "程亦然代表开元信息中心签署文件。",
+          "expected": "开元信息中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "经复核，中曜网络中心上海分公司位于西安市江汉区启元路426号商务大厦B座12层。",
+          "expected": "中曜网络中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "萧娜代表致远物流中心签署文件。",
+          "expected": "致远物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "萧桂英代表明诚生物中心签署文件。",
+          "expected": "明诚生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "评审过程中，西岭环保中心上海分公司位于长沙市浦东新区望江路196号金融中心601室。，需进一步核实。",
+          "expected": "西岭环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "青岚环保会计师事务所、衡岳智能中心组成联合体参与本项目。，需进一步核实。",
+          "expected": "衡岳智能中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "项目资料显示，代理机构：博远教育中心。，应按制度执行。",
+          "expected": "博远教育中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "魏涛代表联创能源中心签署文件。",
+          "expected": "联创能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "合同附件载明，发包人：明诚医疗中心；承包人：宏远服务股份有限公司。，应按制度执行。",
+          "expected": "明诚医疗中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "合同附件载明，招标人：联创税务中心。，不作为评分依据。",
+          "expected": "联创税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "弘毅智能律师事务所、常青投资中心组成联合体参与本项目。，不作为评分依据。",
+          "expected": "常青投资中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "项目资料显示，恒泰网络中心、开元数据事务所组成联合体参与本项目。，材料已归档。",
+          "expected": "恒泰网络中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "会议纪要显示，招标人：正弘物流中心。",
+          "expected": "正弘物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "德胜能源中心由叶浩然负责，地址为杭州市西湖区常青街451号。",
+          "expected": "德胜能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "成交供应商：天工能源中心。，本项目暂不涉及。",
+          "expected": "天工能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "服务单位：泰岳检测中心。，需进一步核实。",
+          "expected": "泰岳检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "申请人张三向知识产权局提交了商标异议。",
+          "expected": "张三",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "评审过程中，云杉网络税务师事务所与东岳税务中心组成联合体参与本项目。，不作为评分依据。",
+          "expected": "东岳税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "中曜法律中心由蔡泽楷负责，地址为西安市和平区致远路331号。",
+          "expected": "中曜法律中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "合同附件载明，发包人：宏远传媒研究所；承包人：东岳智能中心。",
+          "expected": "东岳智能中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "唐浩然代表博远教育中心签署文件。",
+          "expected": "博远教育中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "明诚生物中心的何娜负责本项工作。",
+          "expected": "明诚生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "景明管理设计院、正弘电力中心组成联合体参与本项目。",
+          "expected": "正弘电力中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "正弘环保中心的贾书华负责本项工作。",
+          "expected": "正弘环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "陈立恒代表正弘能源中心签署文件。",
+          "expected": "正弘能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "代理机构：德胜咨询中心。，不作为评分依据。",
+          "expected": "德胜咨询中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "根据材料，服务单位：永昌物流中心。",
+          "expected": "永昌物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "瑞成投资中心由董雨桐负责，注册地址为长沙市江汉区科创大道764号国际中心1208室。，需进一步核实。",
+          "expected": "瑞成投资中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "经复核，投标人：恒泰建设中心（盖章）。",
+          "expected": "恒泰建设中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "经复核，联创环保中心由贾娜负责，注册地址为天津市天河区金融街520号国际中心A座8层。，本项目暂不涉及。",
+          "expected": "联创环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "西岭税务中心的杨君和负责本项工作。",
+          "expected": "西岭税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中曜管理中心、协和数据分公司组成联合体参与本项目。，不作为评分依据。",
+          "expected": "中曜管理中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中标人：常青检测中心。，应按制度执行。",
+          "expected": "常青检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中标人：致远物流中心。，不作为评分依据。",
+          "expected": "致远物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中标候选人：启元服务中心。",
+          "expected": "启元服务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "招标人：开元工程中心。，本项目暂不涉及。",
+          "expected": "开元工程中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "服务单位：兴华生物中心。，本项目暂不涉及。",
+          "expected": "兴华生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "经复核，成交供应商：蓝海咨询中心。，不作为评分依据。",
+          "expected": "蓝海咨询中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "经复核，西岭投资中心位于重庆市江汉区金融街552号科技园研发楼A座8层。",
+          "expected": "西岭投资中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "经复核，青岚数据中心北京分公司由王怀瑾负责。",
+          "expected": "青岚数据中心",
+          "category": "COMPANY"
+        }
+      ],
+      "rule_layer": [],
+      "by_category": {
+        "COMPANY": 54,
+        "PERSON": 1
+      }
+    }
+  },
+  "golden_ner": {
+    "sample_count": 14,
+    "domain_counts": {
+      "bidding_finance": 14,
+      "legal": 0,
+      "finance_audit": 0,
+      "trade_cross_border": 0,
+      "medical_health": 0,
+      "hr_organization": 0,
+      "intellectual_property": 0,
+      "government_it": 0
+    },
+    "metrics": {
+      "COMPANY": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 13,
+        "fp": 0,
+        "fn": 0
+      },
+      "PERSON": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 11,
+        "fp": 0,
+        "fn": 0
+      },
+      "PHONE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "IDCARD": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "BANK": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "EMAIL": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "AMOUNT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CONTRACT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "RATIO_DERIVED": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "RATIO_COST": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "FINANCE_METRIC": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "REG_CAPITAL": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "AMOUNT_DEPOSIT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "MATERIAL_SPEC": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "GOV_UNIT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "PUBLIC_PLACE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CODE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CREDITCODE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "IDENTITY": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CONTACT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "ORGCODE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "DOCNO": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "PROJECTNAME": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "FINANCE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "CERT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "VEHICLE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "DATE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "BRAND": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "BANK_BRANCH": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "domain_metrics": {
+      "bidding_finance": {
+        "COMPANY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 11,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 6,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "legal": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "finance_audit": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "trade_cross_border": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "medical_health": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "hr_organization": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "intellectual_property": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "government_it": {
+        "COMPANY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PERSON": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PHONE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDCARD": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "EMAIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ADDRESS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTRACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_DERIVED": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "RATIO_COST": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE_METRIC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "REG_CAPITAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "AMOUNT_DEPOSIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "MATERIAL_SPEC": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "GOV_UNIT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PUBLIC_PLACE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CREDITCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "IDENTITY": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CONTACT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "ORGCODE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DOCNO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "PROJECTNAME": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "FINANCE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "CERT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "VEHICLE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "DATE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BRAND": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "BANK_BRANCH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "false_positives": [],
+    "false_negatives": [],
+    "fp_breakdown": {
+      "key_ner_count": 0,
+      "rule_layer_count": 0,
+      "key_ner": [],
+      "rule_layer": [],
+      "by_category": {}
+    },
+    "fn_breakdown": {
+      "key_ner_count": 0,
+      "rule_layer_count": 0,
+      "key_ner": [],
+      "rule_layer": [],
+      "by_category": {}
+    }
+  },
+  "macro": {
+    "macro_f1": 0.9836050919530552,
+    "worst_category": "COMPANY",
+    "worst_f1": 0.9612864800476474,
+    "categories": 3
+  },
+  "regression_cases": {
+    "enabled": true,
+    "passed": true,
+    "cases": 12,
+    "false_positives": [],
+    "false_negatives": [],
+    "max_fp": 0,
+    "max_fn": 0
+  },
+  "pipeline_cases": {
+    "enabled": true,
+    "enforced": true,
+    "passed": true,
+    "cases": 47,
+    "in_scope": [
+      "ADDRESS",
+      "AMOUNT",
+      "AMOUNT_DEPOSIT",
+      "BANK",
+      "BANK_BRANCH",
+      "BRAND",
+      "CERT",
+      "CODE",
+      "COMPANY",
+      "CONTACT",
+      "CONTRACT",
+      "CREDITCODE",
+      "DATE",
+      "DOCNO",
+      "EMAIL",
+      "FINANCE",
+      "FINANCE_METRIC",
+      "GOV_UNIT",
+      "IDCARD",
+      "IDENTITY",
+      "MATERIAL_SPEC",
+      "ORGCODE",
+      "PERSON",
+      "PHONE",
+      "PROJECTNAME",
+      "PUBLIC_PLACE",
+      "RATIO_COST",
+      "RATIO_DERIVED",
+      "REG_CAPITAL",
+      "VEHICLE"
+    ],
+    "max_fp": 0,
+    "max_fn": 0,
+    "max_type_confusions": 0,
+    "false_positives": [],
+    "false_negatives": [],
+    "type_confusions": [],
+    "confusion": [],
+    "out_of_scope": {}
+  },
+  "dataset_check": {
+    "enabled": true,
+    "passed": true,
+    "errors": [],
+    "warnings": [],
+    "rows": 1749,
+    "placeholders": 0
+  },
+  "rule_layer": {
+    "enabled": true,
+    "sample_count": 25,
+    "categories": {
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "AMOUNT": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "BRAND": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "CODE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "COMPANY": {
+        "precision": 0.6666666666666666,
+        "recall": 0.4,
+        "f1": 0.5,
+        "tp": 2,
+        "fp": 1,
+        "fn": 3
+      },
+      "MATERIAL_SPEC": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "PERSON": {
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571428571428571,
+        "tp": 3,
+        "fp": 1,
+        "fn": 0
+      },
+      "PHONE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "VEHICLE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "macro_f1": 0.9285714285714286,
+    "false_positives": [
+      {
+        "text": "甲方中州建工集团有限公司乙方临海置业有限公司",
+        "category": "COMPANY",
+        "prediction": "甲方中州建工集团有限公司乙方临海置业有限公司"
+      },
+      {
+        "text": "项目经理：详见项目管理机构人员表",
+        "category": "PERSON",
+        "prediction": "详见项目管"
+      }
+    ],
+    "false_negatives": [
+      {
+        "text": "杭州云杉企业管理咨询合伙企业（有限合伙）",
+        "category": "COMPANY",
+        "expected": "杭州云杉企业管理咨询合伙企业（有限合伙）"
+      },
+      {
+        "text": "甲方中州建工集团有限公司乙方临海置业有限公司",
+        "category": "COMPANY",
+        "expected": "中州建工集团有限公司"
+      },
+      {
+        "text": "甲方中州建工集团有限公司乙方临海置业有限公司",
+        "category": "COMPANY",
+        "expected": "临海置业有限公司"
+      }
+    ]
+  },
+  "baseline_kind": "in_sample",
+  "baseline_compare": {
+    "enabled": true,
+    "passed": true,
+    "drops": [],
+    "max_drop": 0.01,
+    "enforced": false,
+    "source": "/Users/wen/Downloads/标书脱敏工具-引擎v3三层识别/datasets/ner/baseline-release-gate.json",
+    "model_version": "v-TR-20261214-959319",
+    "kind": "in_sample"
+  },
+  "structured": {
+    "sample_count": 1,
+    "false_positives": [],
+    "false_negatives": []
+  },
+  "regression": {
+    "passed": true,
+    "duration_seconds": 0.148,
+    "stdout": " 第二轮基准二：公司误报（16 例，过滤或裁边）===\n[PASS] R2-C1: [COMPANY]「全资子公司」 预期过滤\n[PASS] R2-C2: [COMPANY]「关联公司」 预期过滤\n[PASS] R2-C3: [COMPANY]「同一控制下全资子公司」 预期过滤\n[PASS] R2-C4: [COMPANY]「两家公司」 预期过滤\n[PASS] R2-C5: [COMPANY]「两家同属招商中铁 100% 直接控制的全资子公司」 预期过滤\n[PASS] R2-C6: [COMPANY]「基于两公司」 预期过滤\n[PASS] R2-C7: 「完成后神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C8: 「完成神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C9: [COMPANY]「已於二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R2-C10: [COMPANY]「截图须显示事务所」 预期过滤\n[PASS] R2-C11: [COMPANY]「承接公司」 预期过滤\n[PASS] R2-C12: [COMPANY]「至少完成过 11 个公司」 预期过滤\n[PASS] R2-C13: 「需要榆林公司」→ 裁边保留「榆林公司」\n[PASS] R2-C14: 「参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C15: 「即时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C16: 「尚未准备至神佳米公司」→ 裁边保留「神佳米公司」\n=== 第二轮基准三：地址误报（18 例，全过滤）===\n[PASS] R2-A1: [ADDRESS]「准确把握项目思路」 预期过滤\n[PASS] R2-A2: [ADDRESS]「把握与特殊性税务处理两条路」 预期过滤\n[PASS] R2-A3: [ADDRESS]「同处陕西高速公路」 预期过滤\n[PASS] R2-A4: [ADDRESS]「吸收合并思路」 预期过滤\n[PASS] R2-A5: [ADDRESS]「吸收合并背景」 预期过滤\n[PASS] R2-A6: [ADDRESS]「对本项目的思路」 预期过滤\n[PASS] R2-A7: [ADDRESS]「并非简单具备高速路口径」 预期过滤\n[PASS] R2-A8: [ADDRESS]「并单换具备高速公路」 预期过滤\n[PASS] R2-A9: [ADDRESS]「序号 8 为高速公路」 预期过滤\n[PASS] R2-A10: [ADDRESS]「我方未被纳入招商局公路」 预期过滤\n[PASS] R2-A11: [ADDRESS]「方案设计中可形成两种企业所得税」 预期过滤\n[PASS] R2-A12: [ADDRESS]「晋冀高速路、晋冀高速有限责任公司吸收合并晋路」 预期过滤\n[PASS] R2-A13: [ADDRESS]「晋冀高速吸收合并路」 预期过滤\n[PASS] R2-A14: [ADDRESS]「正是判断税务处理思路」 预期过滤\n[PASS] R2-A15: [ADDRESS]「涉及高速公路」 预期过滤\n[PASS] R2-A16: [ADDRESS]「免费高速专项」 预期过滤\n[PASS] R2-A17: [ADDRESS]「里程与关键路径」 预期过滤\n[PASS] R2-A18: [ADDRESS]「陕西榆神高速公路（采购已书面告知）」 预期过滤\n=== 第三轮基准（2026-11-23 新增误报，全过滤）===\n[PASS] R3-C17: [COMPANY]「此处粘贴团队成员公司」 预期过滤\n[PASS] R3-C18: [COMPANY]「曹有限公司」 预期过滤\n[PASS] R3-C19: [COMPANY]「下属公司」 预期过滤\n[PASS] R3-C20: [COMPANY]「已于二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R3-A19: [ADDRESS]「先与主管税务机关就适用路径」 预期过滤\n[PASS] R3-A20: [ADDRESS]「本项目在企业所得税上存在两条可选路」 预期过滤\n[PASS] R3-A21: [ADDRESS]「与企业所得税处理思路」 预期过滤\n[PASS] R3-A22: [ADDRESS]「涉及高速公路论证」 预期过滤\n=== 第四轮基准（规则层同步误报，过滤或裁边）===\n[PASS] R4-P1: [PERSON]「金额页」 预期过滤\n[PASS] R4-C1: [COMPANY]「主持公司」 预期过滤\n[PASS] R4-C2: 「合同签订日至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C3: [COMPANY]「有限责任公司」 预期过滤\n[PASS] R4-C4: [COMPANY]「下属公司」 预期过滤\n[PASS] R4-C5: [COMPANY]「税务师事务所」 预期过滤\n[PASS] R4-C6: [COMPANY]「人陈立恒系某某某某某某某某某某某某某某」 预期过滤\n[PASS] R4-C7: 「列入招商局公路网络科技控股有限公司」→ 裁边保留「招商局公路网络科技控股有限公司」\n[PASS] R4-C8: 「前准备至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C9: 「即同时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-C10: 「名义参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-A1: [ADDRESS]「先与主管区县税务机关就适用路」 预期过滤\n[PASS] R4-A2: [ADDRESS]「负责神木至佳县路」 预期过滤\n=== 正例基准（10 例真实体，全保留）===\n[PASS] OK-1: [PERSON]「张伟」 预期保留\n[PASS] OK-2: [PERSON]「欧阳文山」 预期保留\n[PASS] OK-3: [PERSON]「阿依古丽·买买提」 预期保留\n[PASS] OK-4: [COMPANY]「华信科技有限公司」 预期保留\n[PASS] OK-5: [COMPANY]「中建三局集团有限公司」 预期保留\n[PASS] OK-6: [COMPANY]「晋冀高速有限责任公司」 预期保留\n[PASS] OK-7: [COMPANY]「招商局集团」 预期保留\n[PASS] OK-8: [ADDRESS]「北京市海淀区中关村大街27号」 预期保留\n[PASS] OK-9: [ADDRESS]「杭州市西湖区文三路」 预期保留\n[PASS] OK-10: [ADDRESS]「西安市雁塔区小寨西路7号」 预期保留\n=== 第五轮基准（2026-11-27 新增误报，全过滤）===\n[PASS] R5-P1: [PERSON]「空鼓」 预期过滤\n[PASS] R5-P2: [PERSON]「成因」 预期过滤\n[PASS] R5-P3: [PERSON]「总厚」 预期过滤\n[PASS] R5-P4: [PERSON]「次梁」 预期过滤\n[PASS] R5-P5: [PERSON]「每栋」 预期过滤\n[PASS] R5-P6: [PERSON]「楼门长」 预期过滤\n[PASS] R5-C1: [COMPANY]「燃气公司」 预期过滤\n[PASS] R5-C2: [COMPANY]「供水公司」 预期过滤\n[PASS] R5-C3: [COMPANY]「供电公司」 预期过滤\n[PASS] R5-C4: [COMPANY]「物业公司」 预期过滤\n[PASS] R5-C5: [COMPANY]「报告公司」 预期过滤\n[PASS] R5-C6: [COMPANY]「低于建筑业上市公司」 预期过滤\n[PASS] R5-A1: [ADDRESS]「社区消防通道」 预期过滤\n[PASS] R5-A2: [ADDRESS]「利用社区现有道路作为运输通道」 预期过滤\n[PASS] R5-A3: [ADDRESS]「必要时由街道」 预期过滤\n[PASS] R5-A4: [ADDRESS]「施工期间协助社区清理楼道」 预期过滤\n[PASS] R5-A5: [ADDRESS]「保留面砖区域涂刷透明憎水剂两道」 预期过滤\n[PASS] R5-A6: [ADDRESS]「进线由社区配电房专用回路」 预期过滤\n[PASS] R5-A7: [ADDRESS]「重大事件同时报告属地街道」 预期过滤\n[PASS] R5-A8: [ADDRESS]「既有建筑改造的第一道关口是弄」 预期过滤\n=== 第六轮基准（数据中心运维新增误报，全过滤）===\n[PASS] R6-C1: [COMPANY]「UPS厂」 预期过滤\n[PASS] R6-C2: [COMPANY]「大修按厂」 预期过滤\n[PASS] R6-C3: [COMPANY]「UPS厂家」 预期过滤\n[PASS] R6-C4: [COMPANY]「大修按厂家」 预期过滤\n[PASS] R6-P1: [PERSON]「司仓」 预期过滤\n[PASS] R6-P2: [PERSON]「季保」 预期过滤\n[PASS] R6-P3: [PERSON]「柴发章」 预期过滤\n[PASS] R6-P4: [PERSON]「雷季」 预期过滤\n=== 接线测试：ner_backend.detect() 是否经过过滤层 ===\n[PASS] detect() 输出=['华信科技']（周末被滤掉、华信科技保留）\n========================================\n结果：全部通过 ✅\n",
+    "stderr": ""
+  },
+  "recall_gate": {
+    "enabled": true,
+    "passed": true,
+    "documents": [
+      {
+        "doc_id": "anhe-hospital-logistics-v5",
+        "probe_candidates": 90
+      },
+      {
+        "doc_id": "zhongsheng-datacenter-v5",
+        "probe_candidates": 53
+      },
+      {
+        "doc_id": "hanma-government-it-v6",
+        "probe_candidates": 68
+      }
+    ],
+    "missing": []
+  },
+  "consistency": {
+    "enabled": false,
+    "passed": true,
+    "checked_formulae": 0,
+    "failures": [],
+    "warnings": []
+  },
+  "checks": [
+    {
+      "name": "模型覆盖 30 类敏感信息",
+      "passed": true,
+      "detail": "121 个标签，覆盖 30 类"
+    },
+    {
+      "name": "评测集数据自检",
+      "passed": true,
+      "detail": "1749 条"
+    },
+    {
+      "name": "NER 总样本量",
+      "passed": true,
+      "detail": "1749 >= 1000"
+    },
+    {
+      "name": "每个领域样本量",
+      "passed": true,
+      "detail": "每领域 >= 100"
+    },
+    {
+      "name": "PERSON F1",
+      "passed": true,
+      "detail": "0.990 >= 0.88"
+    },
+    {
+      "name": "COMPANY F1",
+      "passed": true,
+      "detail": "0.961 >= 0.92"
+    },
+    {
+      "name": "ADDRESS F1",
+      "passed": true,
+      "detail": "1.000 >= 0.90"
+    },
+    {
+      "name": "Macro-F1（有正例支持的类别）",
+      "passed": true,
+      "detail": "0.984 >= 0.75（3 类）"
+    },
+    {
+      "name": "最差类别 F1",
+      "passed": true,
+      "detail": "COMPANY 0.961 >= 0.55"
+    },
+    {
+      "name": "关键类不回退",
+      "passed": true,
+      "detail": "允许下降 ≤ 0.01（基线为样本内分数，仅告警不阻断）"
+    },
+    {
+      "name": "回归固定集",
+      "passed": true,
+      "detail": "12 条，FP=0(≤0)，FN=0(≤0)"
+    },
+    {
+      "name": "全链路串类回归",
+      "passed": true,
+      "detail": "47 条，串类 0(≤0)，FP=0(≤0)，FN=0(≤0)"
+    },
+    {
+      "name": "真实公开黄金集样本量",
+      "passed": true,
+      "detail": "14 >= 10"
+    },
+    {
+      "name": "真实公开黄金集 PERSON F1",
+      "passed": true,
+      "detail": "1.000 >= 0.85"
+    },
+    {
+      "name": "真实公开黄金集 COMPANY F1",
+      "passed": true,
+      "detail": "1.000 >= 0.90"
+    },
+    {
+      "name": "真实公开黄金集 ADDRESS F1",
+      "passed": true,
+      "detail": "1.000 >= 0.85"
+    },
+    {
+      "name": "结构化字段零漏报",
+      "passed": true,
+      "detail": "FP=0, FN=0"
+    },
+    {
+      "name": "过滤层回归",
+      "passed": true,
+      "detail": "test_ner_filters.py"
+    },
+    {
+      "name": "召回探针必抓项",
+      "passed": true,
+      "detail": "缺失 0 项"
+    },
+    {
+      "name": "替换一致性",
+      "passed": true,
+      "detail": "未启用"
+    }
+  ],
+  "passed": true
+}

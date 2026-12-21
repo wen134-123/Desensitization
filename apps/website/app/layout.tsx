@@ -45,6 +45,11 @@ export const metadata: Metadata = {
     icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-512.png", type: "image/png", sizes: "512x512" }],
     apple: "/apple-touch-icon.png",
   },
+  verification: {
+    other: {
+      "baidu-site-verification": "codeva-mi8mjvXcOQ",
+    },
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

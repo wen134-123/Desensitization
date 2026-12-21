@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-14T17:08:09",
+  "generated_at": "2026-12-18T18:21:15",
   "app_version": "1.0.20",
-  "model_version": "v-TR-20261214-959319",
-  "filter_version": "v5",
+  "model_version": "v-TR-20261218-947223",
+  "filter_version": "v6",
   "dataset": "datasets/ner/holdout.jsonl",
   "golden_dataset": "datasets/ner/eval/golden_real.jsonl",
   "thresholds": {
@@ -33,19 +33,19 @@
     },
     "metrics": {
       "COMPANY": {
-        "precision": 1.0,
+        "precision": 0.9817295980511571,
         "recall": 0.9361207897793263,
-        "f1": 0.967006598680264,
+        "f1": 0.9583828775267539,
         "tp": 806,
-        "fp": 0,
+        "fp": 15,
         "fn": 55
       },
       "PERSON": {
-        "precision": 0.984375,
+        "precision": 0.9813084112149533,
         "recall": 0.9989429175475687,
-        "f1": 0.9916054564533054,
+        "f1": 0.9900471451021476,
         "tp": 945,
-        "fp": 15,
+        "fp": 18,
         "fn": 1
       },
       "PHONE": {
@@ -53,7 +53,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 2,
+        "fp": 0,
         "fn": 0
       },
       "IDCARD": {
@@ -77,7 +77,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 8,
+        "fp": 0,
         "fn": 0
       },
       "ADDRESS": {
@@ -125,7 +125,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 1,
+        "fp": 0,
         "fn": 0
       },
       "REG_CAPITAL": {
@@ -149,7 +149,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 16,
+        "fp": 0,
         "fn": 0
       },
       "GOV_UNIT": {
@@ -157,7 +157,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 2,
+        "fp": 0,
         "fn": 0
       },
       "PUBLIC_PLACE": {
@@ -165,7 +165,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 6,
+        "fp": 0,
         "fn": 0
       },
       "CODE": {
@@ -173,7 +173,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 43,
+        "fp": 0,
         "fn": 0
       },
       "CREDITCODE": {
@@ -189,7 +189,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 49,
+        "fp": 0,
         "fn": 0
       },
       "CONTACT": {
@@ -197,7 +197,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 8,
+        "fp": 0,
         "fn": 0
       },
       "ORGCODE": {
@@ -205,7 +205,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 25,
+        "fp": 0,
         "fn": 0
       },
       "DOCNO": {
@@ -213,7 +213,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 19,
+        "fp": 0,
         "fn": 0
       },
       "PROJECTNAME": {
@@ -221,7 +221,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 36,
+        "fp": 0,
         "fn": 0
       },
       "FINANCE": {
@@ -237,7 +237,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 22,
+        "fp": 0,
         "fn": 0
       },
       "VEHICLE": {
@@ -245,7 +245,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 73,
+        "fp": 0,
         "fn": 0
       },
       "DATE": {
@@ -253,7 +253,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 5,
+        "fp": 0,
         "fn": 0
       },
       "BRAND": {
@@ -261,7 +261,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 2,
+        "fp": 0,
         "fn": 0
       },
       "BANK_BRANCH": {
@@ -269,26 +269,26 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 8,
+        "fp": 0,
         "fn": 0
       }
     },
     "domain_metrics": {
       "bidding_finance": {
         "COMPANY": {
-          "precision": 1.0,
-          "recall": 0.9411764705882353,
-          "f1": 0.9696969696969697,
-          "tp": 112,
-          "fp": 0,
-          "fn": 7
+          "precision": 0.9327731092436975,
+          "recall": 0.9327731092436975,
+          "f1": 0.9327731092436976,
+          "tp": 111,
+          "fp": 8,
+          "fn": 8
         },
         "PERSON": {
-          "precision": 0.9911504424778761,
+          "precision": 0.9739130434782609,
           "recall": 1.0,
-          "f1": 0.9955555555555555,
+          "f1": 0.986784140969163,
           "tp": 112,
-          "fp": 1,
+          "fp": 3,
           "fn": 0
         },
         "PHONE": {
@@ -320,7 +320,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -368,7 +368,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "REG_CAPITAL": {
@@ -392,7 +392,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -408,7 +408,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "CODE": {
@@ -416,7 +416,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 7,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -432,7 +432,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -440,7 +440,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "ORGCODE": {
@@ -448,7 +448,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -464,7 +464,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 4,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -480,7 +480,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 4,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -488,7 +488,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 11,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -512,17 +512,17 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         }
       },
       "legal": {
         "COMPANY": {
-          "precision": 1.0,
+          "precision": 0.9734513274336283,
           "recall": 0.9401709401709402,
-          "f1": 0.9691629955947136,
+          "f1": 0.9565217391304347,
           "tp": 110,
-          "fp": 0,
+          "fp": 3,
           "fn": 7
         },
         "PERSON": {
@@ -538,7 +538,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "IDCARD": {
@@ -562,7 +562,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -634,7 +634,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -650,7 +650,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "CODE": {
@@ -658,7 +658,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -674,7 +674,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -682,7 +682,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ORGCODE": {
@@ -690,7 +690,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -698,7 +698,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -706,7 +706,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -722,7 +722,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 4,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -730,7 +730,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 8,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -738,7 +738,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "BRAND": {
@@ -760,11 +760,11 @@
       },
       "finance_audit": {
         "COMPANY": {
-          "precision": 1.0,
+          "precision": 0.98989898989899,
           "recall": 0.9514563106796117,
-          "f1": 0.9751243781094527,
+          "f1": 0.9702970297029703,
           "tp": 98,
-          "fp": 0,
+          "fp": 1,
           "fn": 5
         },
         "PERSON": {
@@ -804,7 +804,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -876,7 +876,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -884,7 +884,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "PUBLIC_PLACE": {
@@ -900,7 +900,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -916,7 +916,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -932,7 +932,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -940,7 +940,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -948,7 +948,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -964,7 +964,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 4,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -972,7 +972,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 7,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -996,25 +996,25 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         }
       },
       "trade_cross_border": {
         "COMPANY": {
-          "precision": 1.0,
+          "precision": 0.981651376146789,
           "recall": 0.9224137931034483,
-          "f1": 0.9596412556053812,
+          "f1": 0.951111111111111,
           "tp": 107,
-          "fp": 0,
+          "fp": 2,
           "fn": 9
         },
         "PERSON": {
-          "precision": 0.9830508474576272,
+          "precision": 0.9914529914529915,
           "recall": 1.0,
-          "f1": 0.9914529914529915,
+          "f1": 0.9957081545064378,
           "tp": 116,
-          "fp": 2,
+          "fp": 1,
           "fn": 0
         },
         "PHONE": {
@@ -1046,7 +1046,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -1118,7 +1118,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1134,7 +1134,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "CODE": {
@@ -1142,7 +1142,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -1158,7 +1158,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -1166,7 +1166,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "ORGCODE": {
@@ -1174,7 +1174,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 9,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -1182,7 +1182,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1190,7 +1190,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -1206,7 +1206,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -1214,7 +1214,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 10,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -1222,7 +1222,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "BRAND": {
@@ -1238,25 +1238,25 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         }
       },
       "medical_health": {
         "COMPANY": {
-          "precision": 1.0,
+          "precision": 0.9891304347826086,
           "recall": 0.9381443298969072,
-          "f1": 0.9680851063829787,
+          "f1": 0.9629629629629629,
           "tp": 91,
-          "fp": 0,
+          "fp": 1,
           "fn": 6
         },
         "PERSON": {
-          "precision": 0.9912280701754386,
+          "precision": 0.9826086956521739,
           "recall": 1.0,
-          "f1": 0.9955947136563876,
+          "f1": 0.9912280701754386,
           "tp": 113,
-          "fp": 1,
+          "fp": 2,
           "fn": 0
         },
         "PHONE": {
@@ -1264,7 +1264,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "IDCARD": {
@@ -1288,7 +1288,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -1360,7 +1360,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1384,7 +1384,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -1400,7 +1400,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 7,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -1416,7 +1416,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -1424,7 +1424,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1432,7 +1432,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -1448,7 +1448,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 4,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -1456,7 +1456,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 14,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -1480,7 +1480,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         }
       },
@@ -1494,11 +1494,11 @@
           "fn": 4
         },
         "PERSON": {
-          "precision": 0.9921259842519685,
+          "precision": 0.9767441860465116,
           "recall": 1.0,
-          "f1": 0.9960474308300395,
+          "f1": 0.988235294117647,
           "tp": 126,
-          "fp": 1,
+          "fp": 3,
           "fn": 0
         },
         "PHONE": {
@@ -1530,7 +1530,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -1602,7 +1602,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1626,7 +1626,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -1642,7 +1642,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -1650,7 +1650,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "ORGCODE": {
@@ -1658,7 +1658,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -1666,7 +1666,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1674,7 +1674,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -1690,7 +1690,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -1698,7 +1698,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 8,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -1729,11 +1729,11 @@
       "intellectual_property": {
         "COMPANY": {
           "precision": 1.0,
-          "recall": 0.9439252336448598,
-          "f1": 0.9711538461538461,
-          "tp": 101,
+          "recall": 0.9532710280373832,
+          "f1": 0.9760765550239235,
+          "tp": 102,
           "fp": 0,
-          "fn": 6
+          "fn": 5
         },
         "PERSON": {
           "precision": 0.9719626168224299,
@@ -1772,7 +1772,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -1844,7 +1844,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1868,7 +1868,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -1884,7 +1884,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -1892,7 +1892,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ORGCODE": {
@@ -1900,7 +1900,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -1908,7 +1908,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1916,7 +1916,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -1932,7 +1932,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -1940,7 +1940,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 8,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -1948,7 +1948,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "BRAND": {
@@ -1956,7 +1956,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "BANK_BRANCH": {
@@ -1978,11 +1978,11 @@
           "fn": 11
         },
         "PERSON": {
-          "precision": 0.9798657718120806,
+          "precision": 0.9864864864864865,
           "recall": 1.0,
-          "f1": 0.9898305084745762,
+          "f1": 0.9931972789115647,
           "tp": 146,
-          "fp": 3,
+          "fp": 2,
           "fn": 0
         },
         "PHONE": {
@@ -2014,7 +2014,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "ADDRESS": {
@@ -2086,7 +2086,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -2110,7 +2110,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 5,
+          "fp": 0,
           "fn": 0
         },
         "CREDITCODE": {
@@ -2126,7 +2126,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 6,
+          "fp": 0,
           "fn": 0
         },
         "CONTACT": {
@@ -2142,7 +2142,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         },
         "DOCNO": {
@@ -2150,7 +2150,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 3,
+          "fp": 0,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -2158,7 +2158,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 4,
+          "fp": 0,
           "fn": 0
         },
         "FINANCE": {
@@ -2174,7 +2174,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "VEHICLE": {
@@ -2182,7 +2182,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 7,
+          "fp": 0,
           "fn": 0
         },
         "DATE": {
@@ -2198,7 +2198,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "BANK_BRANCH": {
@@ -2206,7 +2206,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 0,
           "fn": 0
         }
       }
@@ -2214,111 +2214,51 @@
     "false_positives": [
       {
         "domain": "bidding_finance",
-        "text": "不锈钢管 φ20×2mm，共 10 根，投标文件清单已列明",
-        "prediction": "φ20×2mm",
-        "category": "IDENTITY"
+        "text": "中国律师协会",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "不锈钢管 φ20×2mm，共 10 根，投标文件清单已列明",
-        "prediction": "10 根",
-        "category": "IDENTITY"
+        "text": "中国律师协会，不作为评分依据。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "保温板 厚 30mm、容重 20kg/m³，共 100 平方米，投标文件清单已列明",
-        "prediction": "30",
-        "category": "IDENTITY"
+        "text": "中国律师协会，相关材料已归档。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "保温板 厚 30mm、容重 20kg/m³，共 100 平方米，投标文件清单已列明",
-        "prediction": "20",
-        "category": "IDENTITY"
+        "text": "中国注册会计师协会",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "参见附表 D-4，台账编号 1051",
-        "prediction": "D-4",
-        "category": "CODE"
+        "text": "中国注册会计师协会，应按制度执行。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "参见附表 D-4，台账编号 1051",
-        "prediction": "105",
-        "category": "VEHICLE"
+        "text": "中国注册会计师协会，本项目暂不涉及。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "合同编号 HT-2026-001 由规则层处理。",
-        "prediction": "HT-2026-001",
-        "category": "CODE"
+        "text": "完成后神佳米公司应继续履行义务。",
+        "prediction": "佳米公司",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
-        "text": "合同金额为120万元。",
-        "prediction": "120",
-        "category": "FINANCE_METRIC"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "投标文件第 2 章第 2 节数据以清单编号 YD-1017 为准",
-        "prediction": "YD-1017",
-        "category": "CODE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "投标文件第五十二条对应《中华人民共和国招标投标法》第八十五条，招标人须核对后签署",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "投标文件第五十二条对应《中华人民共和国招标投标法》第八十五条，招标人须核对后签署",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "按招标文件编号 1034 归档，表 3 已核对",
-        "prediction": "103",
-        "category": "CERT"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "本条援引《中华人民共和国招标投标法》第四十六条，投标文件中不再重复",
-        "prediction": "人",
-        "category": "PUBLIC_PLACE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "本标段涉及招标文件编号 HT-2026-1068，请按表 5 填报",
-        "prediction": "HT-2026-1068",
-        "category": "CODE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "根据《中华人民共和国招标投标法》第二十三条、第五十二条，招标人应履行告知义务",
-        "prediction": "二十三",
-        "category": "CERT"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "根据《中华人民共和国招标投标法》第二十三条、第五十二条，招标人应履行告知义务",
-        "prediction": "人",
-        "category": "PUBLIC_PLACE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "根据材料，联系人：冯若曦；电话：13845565986。，应按制度执行。",
-        "prediction": "86",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "根据材料，联系人：梁立钧；电话：13890110598。，材料已归档。",
-        "prediction": "05",
-        "category": "ORGCODE"
+        "text": "投标人为有限责任公司。",
+        "prediction": "责任公司",
+        "category": "COMPANY"
       },
       {
         "domain": "bidding_finance",
@@ -2328,543 +2268,27 @@
       },
       {
         "domain": "bidding_finance",
-        "text": "沪A11367（江铃顺达）于9时进场，随车单据齐全",
-        "prediction": "A11367",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "热轧钢板 δ=2mm，材质 Q235B，共 5 吨，投标文件清单已列明",
-        "prediction": "35B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "热轧钢板 δ=2mm，材质 Q235B，共 5 吨，投标文件清单已列明",
-        "prediction": "δ=2mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "电力电缆 YJV-4×10 规格 100 米，需附出厂检验报告，投标文件清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "电力电缆 YJV-4×10 规格 100 米，需附出厂检验报告，投标文件清单已列明",
-        "prediction": "V-4×10 规格 100 米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "经复核，联系人：上官怀瑾，电话：13878539845。，应按制度执行。",
-        "prediction": "45",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "联系人：曹知行，电话：13816628652。，本项目暂不涉及。",
-        "prediction": "628652",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "联系人：朱清扬，电话：13827092508。，应按制度执行。",
-        "prediction": "09250",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "联系人：梁宇轩，电话：13864114643。，应按制度执行。",
-        "prediction": "1146",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "联系人：许宇轩，电话：13870018984。，不作为评分依据。",
-        "prediction": "7001898",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "详见投标文件表 1-1 及附件编号 HT-2026-1000",
-        "prediction": "表",
-        "category": "CODE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "详见投标文件表 1-1 及附件编号 HT-2026-1000",
-        "prediction": "HT-2026-1000",
-        "category": "CODE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "详见投标文件表 1-1 及附件编号 HT-2026-1000",
-        "prediction": "-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "车牌号苏A14101的解放J6在门前等候，未办理入场登记",
-        "prediction": "苏A14101",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "车牌号苏A14101的解放J6在门前等候，未办理入场登记",
-        "prediction": "J",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
         "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
-        "prediction": "宏",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
-        "prediction": "五",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
-        "prediction": "京A10000",
-        "category": "VEHICLE"
+        "prediction": "五菱宏光",
+        "category": "PERSON"
       },
       {
         "domain": "bidding_finance",
         "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
-        "prediction": "天",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
-        "prediction": "（",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
-        "prediction": "粤A127",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
-        "prediction": "N10 碳钢法兰 3 片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
-        "prediction": "N50-",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "项目经理（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "不锈钢管 φ22×4mm，共 12 根，审计工作底稿清单已列明",
-        "prediction": "φ22×4mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "不锈钢管 φ22×4mm，共 12 根，审计工作底稿清单已列明",
-        "prediction": "12 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "会议纪要显示，联系人：朱雨桐，电话：13876207903。",
-        "prediction": "207903",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "依据《中华人民共和国会计法》第三十七条之规定，科目相关事项按本款执行",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "依据《中华人民共和国会计法》第三十七条之规定，科目相关事项按本款执行",
-        "prediction": "民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "保温板 厚 32mm、容重 22kg/m³，共 102 平方米，审计工作底稿清单已列明",
-        "prediction": "32",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "保温板 厚 32mm、容重 22kg/m³，共 102 平方米，审计工作底稿清单已列明",
-        "prediction": "22",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "参见附表 F-4，台账编号 1313",
-        "prediction": "F-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "参见附表 F-4，台账编号 1313",
-        "prediction": "131",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "发票号码 4403221130 由规则层识别。",
-        "prediction": "4403221130",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "审计工作底稿第 2 章第 2 节数据以清单编号 YD-1279 为准",
-        "prediction": "YD-1279",
-        "category": "CODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "审计工作底稿第七十九条对应《中华人民共和国会计法》第一百零六条，被审计单位须核对后签署",
-        "prediction": "七十",
-        "category": "CERT"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "审计工作底稿第七十九条对应《中华人民共和国会计法》第一百零六条，被审计单位须核对后签署",
-        "prediction": "一百零六",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "按《中华人民共和国会计法》第五十二条关于违约责任的规定处理，不再另行约定",
-        "prediction": "民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "按记账凭证编号 1296 归档，表 3 已核对",
-        "prediction": "129",
-        "category": "CERT"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "本条援引《中华人民共和国会计法》第六十八条，审计工作底稿中不再重复",
-        "prediction": "十八",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "本科目涉及记账凭证编号 HT-2026-1330，请按表 5 填报",
-        "prediction": "HT-2026-1330",
-        "category": "CODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "根据《中华人民共和国会计法》第四十六条、第七十九条，被审计单位应履行告知义务",
-        "prediction": "四十六",
-        "category": "CERT"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "根据《中华人民共和国会计法》第四十六条、第七十九条，被审计单位应履行告知义务",
-        "prediction": "民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "热轧钢板 δ=4mm，材质 Q235B，共 7 吨，审计工作底稿清单已列明",
-        "prediction": "Q235B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "热轧钢板 δ=4mm，材质 Q235B，共 7 吨，审计工作底稿清单已列明",
-        "prediction": "δ=4mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "电力电缆 YJV-4×12 规格 102 米，需附出厂检验报告，审计工作底稿清单已列明",
-        "prediction": "YJV-4×",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "电力电缆 YJV-4×12 规格 102 米，需附出厂检验报告，审计工作底稿清单已列明",
-        "prediction": "规格",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "电力电缆 YJV-4×12 规格 102 米，需附出厂检验报告，审计工作底稿清单已列明",
-        "prediction": "米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "联系人：东方清和，电话：13879987803。，不作为评分依据。",
-        "prediction": "03",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "联系人：司徒静姝，电话：13886143889。，材料已归档。",
-        "prediction": "1438",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "联系人：黄书华；电话：13811656735。，需进一步核实。",
-        "prediction": "6567",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "苏A13321（解放J6）于9时进场，随车单据齐全",
-        "prediction": "3321（解放J6",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "苏A13321（解放J6）于9时进场，随车单据齐全",
-        "prediction": "苏",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "详见审计工作底稿表 1-1 及附件编号 HT-2026-1262",
-        "prediction": "HT-2026-1262",
-        "category": "CODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "详见审计工作底稿表 1-1 及附件编号 HT-2026-1262",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "财务负责人（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "车牌号浙A16055的重汽豪沃在门前等候，未办理入场登记",
-        "prediction": "浙A16055",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "车牌号浙A16055的重汽豪沃在门前等候，未办理入场登记",
-        "prediction": "汽",
-        "category": "GOV_UNIT"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行",
-        "prediction": "东风天锦",
+        "prediction": "天锦",
         "category": "PERSON"
       },
       {
         "domain": "finance_audit",
+        "text": "中国注册会计师协会。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "finance_audit",
         "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行",
-        "prediction": "粤A11954",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场",
-        "prediction": "A14688",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场",
-        "prediction": "田",
-        "category": "GOV_UNIT"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明",
-        "prediction": "N52-P",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "finance_audit",
-        "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明",
-        "prediction": "2 碳钢法兰 5 片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "government_it",
-        "text": "不锈钢管 φ26×4mm，共 10 根，运维手册清单已列明",
-        "prediction": "φ26×4mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "government_it",
-        "text": "不锈钢管 φ26×4mm，共 10 根，运维手册清单已列明",
-        "prediction": "10 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "government_it",
-        "text": "会议纪要显示，联系人：贾晓棠；电话：13828834698。，需进一步核实。",
-        "prediction": "28",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "government_it",
-        "text": "会议纪要显示，联系人：贾晓棠；电话：13828834698。，需进一步核实。",
-        "prediction": "46",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "government_it",
-        "text": "依据《中华人民共和国网络安全法》第七十九条之规定，模块相关事项按本款执行",
-        "prediction": "民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "government_it",
-        "text": "保温板 厚 36mm、容重 21kg/m³，共 106 平方米，运维手册清单已列明",
-        "prediction": "36",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "government_it",
-        "text": "保温板 厚 36mm、容重 21kg/m³，共 106 平方米，运维手册清单已列明",
-        "prediction": "21",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "government_it",
-        "text": "参见附表 D-4，台账编号 1837",
-        "prediction": "D-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "government_it",
-        "text": "参见附表 D-4，台账编号 1837",
-        "prediction": "183",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "government_it",
-        "text": "按《中华人民共和国网络安全法》第九十三条关于违约责任的规定处理，不再另行约定",
-        "prediction": "十",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "government_it",
-        "text": "按接口清单编号 1820 归档，表 3 已核对",
-        "prediction": "182",
-        "category": "CERT"
-      },
-      {
-        "domain": "government_it",
-        "text": "本条援引《中华人民共和国网络安全法》第一百零六条，运维手册中不再重复",
-        "prediction": "百零",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "government_it",
-        "text": "本模块涉及接口清单编号 HT-2026-1854，请按表 5 填报",
-        "prediction": "HT-2026-1854",
-        "category": "CODE"
-      },
-      {
-        "domain": "government_it",
-        "text": "根据《中华人民共和国网络安全法》第八十五条、第十一条，建设单位应履行告知义务",
-        "prediction": "民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "government_it",
-        "text": "根据《中华人民共和国网络安全法》第八十五条、第十一条，建设单位应履行告知义务",
-        "prediction": "八十五条",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "government_it",
-        "text": "热轧钢板 δ=2mm，材质 Q235B，共 11 吨，运维手册清单已列明",
-        "prediction": "Q235B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "government_it",
-        "text": "热轧钢板 δ=2mm，材质 Q235B，共 11 吨，运维手册清单已列明",
-        "prediction": "δ=2mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "government_it",
-        "text": "电力电缆 YJV-4×10 规格 106 米，需附出厂检验报告，运维手册清单已列明",
-        "prediction": "V-4×10 规格",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "government_it",
-        "text": "电力电缆 YJV-4×10 规格 106 米，需附出厂检验报告，运维手册清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "government_it",
-        "text": "电力电缆 YJV-4×10 规格 106 米，需附出厂检验报告，运维手册清单已列明",
-        "prediction": "米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "government_it",
-        "text": "系统管理员（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "government_it",
-        "text": "联系人：傅静姝；电话：13835894125。，不作为评分依据。",
-        "prediction": "8941",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "government_it",
-        "text": "联系人：司徒君和，电话：13849785877。，需进一步核实。",
-        "prediction": "77",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "government_it",
-        "text": "详见运维手册表 1-1 及附件编号 HT-2026-1786",
-        "prediction": "HT-2026-1786",
-        "category": "CODE"
-      },
-      {
-        "domain": "government_it",
-        "text": "详见运维手册表 1-1 及附件编号 HT-2026-1786",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "government_it",
-        "text": "车牌号沪A19963的江铃顺达在门前等候，未办理入场登记",
-        "prediction": "沪A19963",
-        "category": "VEHICLE"
+        "prediction": "天锦",
+        "category": "PERSON"
       },
       {
         "domain": "government_it",
@@ -2874,249 +2298,15 @@
       },
       {
         "domain": "government_it",
-        "text": "运维手册第 2 章第 2 节数据以清单编号 YD-1803 为准",
-        "prediction": "YD-1803",
-        "category": "CODE"
-      },
-      {
-        "domain": "government_it",
         "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
-        "prediction": "川A15862",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "government_it",
-        "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
-        "prediction": "维柯",
+        "prediction": "依维柯",
         "category": "PERSON"
-      },
-      {
-        "domain": "government_it",
-        "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
-        "prediction": "宏光",
-        "category": "PERSON"
-      },
-      {
-        "domain": "government_it",
-        "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
-        "prediction": "五",
-        "category": "BRAND"
-      },
-      {
-        "domain": "government_it",
-        "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
-        "prediction": "京A185",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "government_it",
-        "text": "鄂A17229（金杯）于9时进场，随车单据齐全",
-        "prediction": "7229",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "government_it",
-        "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明",
-        "prediction": "N56-P",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "government_it",
-        "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明",
-        "prediction": "6 碳钢法兰 4 片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "government_it",
-        "text": "项目资料显示，联系人：宋书华，电话：13833965890。，本项目暂不涉及。",
-        "prediction": "9658",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "不锈钢管 φ25×3mm，共 15 根，考勤记录清单已列明",
-        "prediction": "φ25×3mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "不锈钢管 φ25×3mm，共 15 根，考勤记录清单已列明",
-        "prediction": "15 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "会议纪要显示，联系人：马振国，电话：13824993996。，需进一步核实。",
-        "prediction": "39",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "依据《中华人民共和国劳动合同法》第六十八条之规定，部门相关事项按本款执行",
-        "prediction": "十八",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "保温板 厚 35mm、容重 20kg/m³，共 105 平方米，考勤记录清单已列明",
-        "prediction": "35",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "参见附表 C-4，台账编号 1706",
-        "prediction": "C-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "参见附表 C-4，台账编号 1706",
-        "prediction": "170",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "尽职调查发现，联系人：东方一鸣；电话：13851837065。，材料已归档。",
-        "prediction": "65",
-        "category": "CONTACT"
       },
       {
         "domain": "hr_organization",
         "text": "川A16252（依维柯）于9时进场，随车单据齐全",
-        "prediction": "6252",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "按《中华人民共和国劳动合同法》第八十五条关于违约责任的规定处理，不再另行约定",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "按岗位说明书编号 1689 归档，表 3 已核对",
-        "prediction": "168",
-        "category": "CERT"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "本条援引《中华人民共和国劳动合同法》第九十三条，考勤记录中不再重复",
-        "prediction": "九十三",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "本部门涉及岗位说明书编号 HT-2026-1723，请按表 5 填报",
-        "prediction": "HT-2026-1723",
-        "category": "CODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "根据《中华人民共和国劳动合同法》第七十九条、第一百零六条，用人单位应履行告知义务",
-        "prediction": "百零六",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "根据《中华人民共和国劳动合同法》第七十九条、第一百零六条，用人单位应履行告知义务",
-        "prediction": "人",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "根据《中华人民共和国劳动合同法》第七十九条、第一百零六条，用人单位应履行告知义务",
-        "prediction": "七十九条",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "根据材料，联系人：郑怀瑾；电话：13830775621。，应按制度执行。",
-        "prediction": "21",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "热轧钢板 δ=7mm，材质 Q235B，共 10 吨，考勤记录清单已列明",
-        "prediction": "35B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "热轧钢板 δ=7mm，材质 Q235B，共 10 吨，考勤记录清单已列明",
-        "prediction": "δ=7mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
-        "prediction": "V-4×15 规格",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
-        "prediction": "米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "考勤记录第 2 章第 2 节数据以清单编号 YD-1672 为准",
-        "prediction": "YD-1672",
-        "category": "CODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "考勤记录第一百零六条对应《中华人民共和国劳动合同法》第三十七条，用人单位须核对后签署",
-        "prediction": "一百零",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "联系人：于怀瑾；电话：13850512013。，不作为评分依据。",
-        "prediction": "512013",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "联系人：郭朗宁，电话：13850886724。，需进一步核实。",
-        "prediction": "50886724",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "评审过程中，联系人：杨季同；电话：13839851230。，不作为评分依据。",
-        "prediction": "85123",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "评审过程中，联系人：魏刚；电话：13846944503。，应按制度执行。",
-        "prediction": "944503",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "详见考勤记录表 1-1 及附件编号 HT-2026-1655",
-        "prediction": "HT-2026-1655",
-        "category": "CODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "详见考勤记录表 1-1 及附件编号 HT-2026-1655",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "车牌号京A18986的五菱宏光在门前等候，未办理入场登记",
-        "prediction": "京A18986",
-        "category": "VEHICLE"
+        "prediction": "依维柯",
+        "category": "PERSON"
       },
       {
         "domain": "hr_organization",
@@ -3127,242 +2317,14 @@
       {
         "domain": "hr_organization",
         "text": "进场车辆车牌号浙A14885，车型重汽豪沃，部门负责人登记后放行",
-        "prediction": "浙A14885",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "送货车鄂A17619（金杯），载14件，卸货后离场",
-        "prediction": "A176",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "部门负责人（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
-        "prediction": "-P",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
-        "prediction": "N",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
-        "prediction": "5 碳钢法兰 3 片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "hr_organization",
-        "text": "项目资料显示，联系人：徐洋，电话：13891309451。，不作为评分依据。",
-        "prediction": "0945",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "不锈钢管 φ27×5mm，共 11 根，权利要求书清单已列明",
-        "prediction": "φ27×5mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "不锈钢管 φ27×5mm，共 11 根，权利要求书清单已列明",
-        "prediction": "11 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "专利代理人（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
-        "prediction": "06",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
-        "prediction": "宏光",
+        "prediction": "豪沃",
         "category": "PERSON"
       },
       {
         "domain": "intellectual_property",
         "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
-        "prediction": "A1",
-        "category": "BRAND"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "会议纪要显示，联系人：卢言蹊；电话：13888698800。，本项目暂不涉及。",
-        "prediction": "88",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "依据《中华人民共和国专利法》第八十五条之规定，类别相关事项按本款执行",
-        "prediction": "八十五",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "保温板 厚 37mm、容重 22kg/m³，共 107 平方米，权利要求书清单已列明",
-        "prediction": "37",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "保温板 厚 37mm、容重 22kg/m³，共 107 平方米，权利要求书清单已列明",
-        "prediction": "22",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "参见附表 E-4，台账编号 1968",
-        "prediction": "E-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "参见附表 E-4，台账编号 1968",
-        "prediction": "1968",
-        "category": "DATE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "合同附件载明，联系人：上官怀瑾，电话：13857792928。，本项目暂不涉及。",
-        "prediction": "792928",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "尽职调查发现，联系人：周知行，电话：13843271687。",
-        "prediction": "27",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "尽职调查发现，联系人：周知行，电话：13843271687。",
-        "prediction": "7",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "按《中华人民共和国专利法》第一百零六条关于违约责任的规定处理，不再另行约定",
-        "prediction": "一百零",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "按商标注册证编号 1951 归档，表 3 已核对",
-        "prediction": "1951",
-        "category": "DATE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "本类别涉及商标注册证编号 HT-2026-1985，请按表 5 填报",
-        "prediction": "HT-2026-1985",
-        "category": "CODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "权利要求书第 2 章第 2 节数据以清单编号 YD-1934 为准",
-        "prediction": "YD-1934",
-        "category": "CODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "根据《中华人民共和国专利法》第九十三条、第二十三条，申请人应履行告知义务",
-        "prediction": "九",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "根据《中华人民共和国专利法》第九十三条、第二十三条，申请人应履行告知义务",
-        "prediction": "三",
-        "category": "CERT"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "热轧钢板 δ=3mm，材质 Q235B，共 12 吨，权利要求书清单已列明",
-        "prediction": "Q235B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "热轧钢板 δ=3mm，材质 Q235B，共 12 吨，权利要求书清单已列明",
-        "prediction": "δ=3mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明",
-        "prediction": "V-4×11 规格 107 米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "联系人：傅季同；电话：13851630870。",
-        "prediction": "6308",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "联系人：冯敏；电话：13827813426。，本项目暂不涉及。",
-        "prediction": "8134",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "联系人：南宫静姝，电话：13892090969。",
-        "prediction": "9096",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "联系人：诸葛鸿飞；电话：13850832441。，需进一步核实。",
-        "prediction": "8324",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "评审过程中，联系人：沈磊，电话：13835075779。，应按制度执行。",
-        "prediction": "79",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "详见权利要求书表 1-1 及附件编号 HT-2026-1917",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "详见权利要求书表 1-1 及附件编号 HT-2026-1917",
-        "prediction": "HT-2026-1917",
-        "category": "CODE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记",
-        "prediction": "粤A20940",
-        "category": "VEHICLE"
+        "prediction": "五菱宏光",
+        "category": "PERSON"
       },
       {
         "domain": "intellectual_property",
@@ -3372,243 +2334,33 @@
       },
       {
         "domain": "intellectual_property",
-        "text": "进场车辆车牌号鄂A16839，车型金杯，专利代理人登记后放行",
-        "prediction": "鄂A16839",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
         "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
         "prediction": "江铃顺达",
         "category": "PERSON"
       },
       {
-        "domain": "intellectual_property",
-        "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
-        "prediction": "沪A195",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明",
-        "prediction": "N57-P",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明",
-        "prediction": "7 碳钢法兰 5 片",
-        "category": "PROJECTNAME"
+        "domain": "legal",
+        "text": "中国律师协会，本项目暂不涉及。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "legal",
-        "text": "不锈钢管 φ21×3mm，共 11 根，起诉状清单已列明",
-        "prediction": "φ21×3mm",
-        "category": "IDENTITY"
+        "text": "中国注册会计师协会，相关材料已归档。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "legal",
-        "text": "不锈钢管 φ21×3mm，共 11 根，起诉状清单已列明",
-        "prediction": "11 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "legal",
-        "text": "会议纪要显示，联系人：卢希言，电话：13856153488。，应按制度执行。",
-        "prediction": "88",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "legal",
-        "text": "依据《中华人民共和国民法典》第二十三条之规定，案卷相关事项按本款执行",
-        "prediction": "二",
-        "category": "DATE"
-      },
-      {
-        "domain": "legal",
-        "text": "依据《中华人民共和国民法典》第二十三条之规定，案卷相关事项按本款执行",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "legal",
-        "text": "依据《中华人民共和国民法典》第二十三条之规定，案卷相关事项按本款执行",
-        "prediction": "民",
-        "category": "PUBLIC_PLACE"
-      },
-      {
-        "domain": "legal",
-        "text": "保温板 厚 31mm、容重 21kg/m³，共 101 平方米，起诉状清单已列明",
-        "prediction": "31",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "legal",
-        "text": "保温板 厚 31mm、容重 21kg/m³，共 101 平方米，起诉状清单已列明",
-        "prediction": "21",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "legal",
-        "text": "参见附表 E-4，台账编号 1182",
-        "prediction": "E-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "legal",
-        "text": "参见附表 E-4，台账编号 1182",
-        "prediction": "118",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "legal",
-        "text": "委托代理人（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "legal",
-        "text": "按《中华人民共和国民法典》第四十六条关于违约责任的规定处理，不再另行约定",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "legal",
-        "text": "按证据目录编号 1165 归档，表 3 已核对",
-        "prediction": "116",
-        "category": "CERT"
-      },
-      {
-        "domain": "legal",
-        "text": "本条援引《中华人民共和国民法典》第五十二条，起诉状中不再重复",
-        "prediction": "十二",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "legal",
-        "text": "本条援引《中华人民共和国民法典》第五十二条，起诉状中不再重复",
-        "prediction": "中",
-        "category": "PUBLIC_PLACE"
-      },
-      {
-        "domain": "legal",
-        "text": "本案卷涉及证据目录编号 HT-2026-1199，请按表 5 填报",
-        "prediction": "HT-2026-1199",
-        "category": "CODE"
-      },
-      {
-        "domain": "legal",
-        "text": "根据《中华人民共和国民法典》第三十七条、第六十八条，原告应履行告知义务",
-        "prediction": "三十七",
-        "category": "CERT"
-      },
-      {
-        "domain": "legal",
-        "text": "根据《中华人民共和国民法典》第三十七条、第六十八条，原告应履行告知义务",
-        "prediction": "民",
-        "category": "PUBLIC_PLACE"
-      },
-      {
-        "domain": "legal",
-        "text": "热轧钢板 δ=3mm，材质 Q235B，共 6 吨，起诉状清单已列明",
-        "prediction": "Q235B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "legal",
-        "text": "热轧钢板 δ=3mm，材质 Q235B，共 6 吨，起诉状清单已列明",
-        "prediction": "δ=3mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "legal",
-        "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "legal",
-        "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明",
-        "prediction": "V-4×11 规格 101 米",
-        "category": "PROJECTNAME"
+        "text": "中国注册会计师协会，需进一步确认。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "legal",
         "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
-        "prediction": "A12344",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "legal",
-        "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
-        "prediction": "天锦",
+        "prediction": "东风天锦",
         "category": "PERSON"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：令狐叔平；电话：13858954607。，材料已归档。",
-        "prediction": "9546",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：吴静；电话：13836332631。，本项目暂不涉及。",
-        "prediction": "3326",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：吴静；电话：13836332631。，本项目暂不涉及。",
-        "prediction": "31",
-        "category": "PHONE"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：王杰，电话：13858851325。，本项目暂不涉及。",
-        "prediction": "851325",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：胡勇；电话：13830576621。，应按制度执行。",
-        "prediction": "5766",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：韩松岩；电话：13870599069。",
-        "prediction": "69",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "legal",
-        "text": "联系人：韩松岩；电话：13870599069。",
-        "prediction": "59",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "legal",
-        "text": "详见起诉状表 1-1 及附件编号 HT-2026-1131",
-        "prediction": "HT-2026-1131",
-        "category": "CODE"
-      },
-      {
-        "domain": "legal",
-        "text": "详见起诉状表 1-1 及附件编号 HT-2026-1131",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "legal",
-        "text": "起诉状第 2 章第 2 节数据以清单编号 YD-1148 为准",
-        "prediction": "YD-1148",
-        "category": "CODE"
-      },
-      {
-        "domain": "legal",
-        "text": "车牌号鲁A15078的福田欧曼在门前等候，未办理入场登记",
-        "prediction": "鲁A15078",
-        "category": "VEHICLE"
       },
       {
         "domain": "legal",
@@ -3623,633 +2375,39 @@
         "category": "PERSON"
       },
       {
-        "domain": "legal",
-        "text": "进场车辆车牌号沪A10977，车型江铃顺达，委托代理人登记后放行",
-        "prediction": "沪A10977",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "legal",
-        "text": "送货车苏A13711（解放J6），载14件，卸货后离场",
-        "prediction": "J6",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "legal",
-        "text": "送货车苏A13711（解放J6），载14件，卸货后离场",
-        "prediction": "苏A13711",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "legal",
-        "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
-        "prediction": "N51-PN11",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "legal",
-        "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
-        "prediction": "钢法兰",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "legal",
-        "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
-        "prediction": "片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "legal",
-        "text": "项目资料显示，联系人：苏文轩，电话：13864303761。，本项目暂不涉及。",
-        "prediction": "3037",
-        "category": "VEHICLE"
-      },
-      {
         "domain": "medical_health",
-        "text": "不锈钢管 φ24×2mm，共 14 根，病历记录清单已列明",
-        "prediction": "φ24×2mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "不锈钢管 φ24×2mm，共 14 根，病历记录清单已列明",
-        "prediction": "14 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "主诊医师（签字）：＿＿＿＿",
-        "prediction": "＿＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "medical_health",
-        "text": "住院号2026001234应由规则层识别。",
-        "prediction": "2026001234",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "依据《中华人民共和国药品管理法》第五十二条之规定，科室相关事项按本款执行",
-        "prediction": "十二",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "medical_health",
-        "text": "依据《中华人民共和国药品管理法》第五十二条之规定，科室相关事项按本款执行",
-        "prediction": "民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "medical_health",
-        "text": "保温板 厚 34mm、容重 24kg/m³，共 104 平方米，病历记录清单已列明",
-        "prediction": "34",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "保温板 厚 34mm、容重 24kg/m³，共 104 平方米，病历记录清单已列明",
-        "prediction": "24",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "参见附表 B-4，台账编号 1575",
-        "prediction": "B-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "参见附表 B-4，台账编号 1575",
-        "prediction": "1575",
-        "category": "CODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "尽职调查发现，联系人：西门希言，电话：13821343603。，不作为评分依据。",
-        "prediction": "2134",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "按《中华人民共和国药品管理法》第七十九条关于违约责任的规定处理，不再另行约定",
-        "prediction": "十",
-        "category": "CERT"
-      },
-      {
-        "domain": "medical_health",
-        "text": "按检验报告编号 1558 归档，表 3 已核对",
-        "prediction": "155",
-        "category": "CERT"
-      },
-      {
-        "domain": "medical_health",
-        "text": "本条援引《中华人民共和国药品管理法》第八十五条，病历记录中不再重复",
-        "prediction": "十",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "medical_health",
-        "text": "本科室涉及检验报告编号 HT-2026-1592，请按表 5 填报",
-        "prediction": "HT-2026-1592",
-        "category": "CODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "根据《中华人民共和国药品管理法》第六十八条、第九十三条，医疗机构应履行告知义务",
-        "prediction": "六十八",
-        "category": "CERT"
-      },
-      {
-        "domain": "medical_health",
-        "text": "浙A15275（重汽豪沃）于9时进场，随车单据齐全",
-        "prediction": "5275",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "medical_health",
-        "text": "浙A15275（重汽豪沃）于9时进场，随车单据齐全",
-        "prediction": "汽豪",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "medical_health",
-        "text": "热轧钢板 δ=6mm，材质 Q235B，共 9 吨，病历记录清单已列明",
-        "prediction": "35B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "热轧钢板 δ=6mm，材质 Q235B，共 9 吨，病历记录清单已列明",
-        "prediction": "δ=6mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "medical_health",
-        "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
-        "prediction": "V-4×14 规格",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "medical_health",
-        "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "medical_health",
-        "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
-        "prediction": "米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "medical_health",
-        "text": "病历记录第 2 章第 2 节数据以清单编号 YD-1541 为准",
-        "prediction": "YD-1541",
-        "category": "CODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "病历记录第九十三条对应《中华人民共和国药品管理法》第二十三条，医疗机构须核对后签署",
-        "prediction": "九十",
-        "category": "CERT"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：于怀瑾，电话：13856421472。，不作为评分依据。",
-        "prediction": "4214",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：南宫叔平，电话：13825946917。，本项目暂不涉及。",
-        "prediction": "9469",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：孙承宇，电话：13818058762。，不作为评分依据。",
-        "prediction": "0587",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：徐桂英，电话：13880849610。，不作为评分依据。",
-        "prediction": "8496",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：林怀瑾，电话：13813989630。，材料已归档。",
-        "prediction": "30",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：蒋杰；电话：13896634999。",
-        "prediction": "999",
-        "category": "PHONE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：蒋杰；电话：13896634999。",
-        "prediction": "66",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：袁云舟，电话：13894683362。，材料已归档。",
-        "prediction": "8336",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：谢伯衡；电话：13836119488。",
-        "prediction": "1194",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：谢季同；电话：13812782916。，应按制度执行。",
-        "prediction": "7829",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：郭立钧，电话：13842949660。，应按制度执行。",
-        "prediction": "9496",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "联系人：魏涛，电话：13893894307。",
-        "prediction": "9430",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "评审过程中，联系人：曾明哲；电话：13829483741。",
-        "prediction": "4837",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "详见病历记录表 1-1 及附件编号 HT-2026-1524",
-        "prediction": "HT-2026-1524",
-        "category": "CODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "详见病历记录表 1-1 及附件编号 HT-2026-1524",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "车牌号鄂A18009的金杯在门前等候，未办理入场登记",
-        "prediction": "鄂A1800",
-        "category": "VEHICLE"
+        "text": "中国律师协会。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "medical_health",
         "text": "进场车辆车牌号鲁A13908，车型福田欧曼，主诊医师登记后放行",
-        "prediction": "鲁A13908",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "进场车辆车牌号鲁A13908，车型福田欧曼，主诊医师登记后放行",
-        "prediction": "欧",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "送货车川A16642（依维柯），载14件，卸货后离场",
-        "prediction": "依维柯",
-        "category": "PERSON"
-      },
-      {
-        "domain": "medical_health",
-        "text": "送货车川A16642（依维柯），载14件，卸货后离场",
-        "prediction": "川A166",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "medical_health",
-        "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明",
-        "prediction": "N54-P",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "medical_health",
-        "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明",
-        "prediction": "4 碳钢法兰 7 片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "不锈钢管 φ23×5mm，共 13 根，报关单清单已列明",
-        "prediction": "φ23×5mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "不锈钢管 φ23×5mm，共 13 根，报关单清单已列明",
-        "prediction": "13 根",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "会议纪要显示，联系人：唐南乔，电话：13851518885。",
-        "prediction": "51888",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "会议纪要显示，联系人：韩亦然；电话：13896047078。",
-        "prediction": "60470",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "依据《中华人民共和国海关法》第四十六条之规定，批次相关事项按本款执行",
-        "prediction": "十六",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "保温板 厚 33mm、容重 23kg/m³，共 103 平方米，报关单清单已列明",
-        "prediction": "33",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "保温板 厚 33mm、容重 23kg/m³，共 103 平方米，报关单清单已列明",
-        "prediction": "23",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "参见附表 A-4，台账编号 1444",
-        "prediction": "A-4",
-        "category": "CODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "参见附表 A-4，台账编号 1444",
-        "prediction": "144",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "国家税务总局公告2012年第57号，不作为评分依据。",
-        "prediction": "2012",
-        "category": "DATE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "国家税务总局公告2012年第57号，相关材料已归档。",
-        "prediction": "2012",
-        "category": "DATE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "尽职调查发现，联系人：于涛；电话：13885213867。，材料已归档。",
-        "prediction": "67",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "尽职调查发现，联系人：于涛；电话：13885213867。，材料已归档。",
-        "prediction": "21",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "尽职调查发现，联系人：苏平，电话：13856804304。",
-        "prediction": "04",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "报关单第 2 章第 2 节数据以清单编号 YD-1410 为准",
-        "prediction": "YD-1410",
-        "category": "CODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "报关单第八十五条对应《中华人民共和国海关法》第十一条，收货人须核对后签署",
-        "prediction": "民",
-        "category": "PUBLIC_PLACE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "报关员（签字）：＿＿＿＿",
-        "prediction": "＿＿",
-        "category": "EMAIL"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "按《中华人民共和国海关法》第六十八条关于违约责任的规定处理，不再另行约定",
-        "prediction": "六十",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "按提单编号 1427 归档，表 3 已核对",
-        "prediction": "142",
-        "category": "CERT"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "本批次涉及提单编号 HT-2026-1461，请按表 5 填报",
-        "prediction": "HT-2026-1461",
-        "category": "CODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "本条援引《中华人民共和国海关法》第七十九条，报关单中不再重复",
-        "prediction": "七十九条",
-        "category": "DOCNO"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "根据《中华人民共和国海关法》第五十二条、第八十五条，收货人应履行告知义务",
-        "prediction": "五十二",
-        "category": "CERT"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "根据《中华人民共和国海关法》第五十二条、第八十五条，收货人应履行告知义务",
-        "prediction": "人民",
-        "category": "BANK_BRANCH"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "热轧钢板 δ=5mm，材质 Q235B，共 8 吨，报关单清单已列明",
-        "prediction": "35B",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "热轧钢板 δ=5mm，材质 Q235B，共 8 吨，报关单清单已列明",
-        "prediction": "δ=5mm",
-        "category": "IDENTITY"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "电力电缆 YJV-4×13 规格 103 米，需附出厂检验报告，报关单清单已列明",
-        "prediction": "V-4×13 规格",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "电力电缆 YJV-4×13 规格 103 米，需附出厂检验报告，报关单清单已列明",
-        "prediction": "Y",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "电力电缆 YJV-4×13 规格 103 米，需附出厂检验报告，报关单清单已列明",
-        "prediction": "米",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "联系人：吴慎行，电话：13876505381。，应按制度执行。",
-        "prediction": "5053",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "联系人：孙敏；电话：13847733854。，应按制度执行。",
-        "prediction": "7338",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "联系人：沈书瑶；电话：13889397563。",
-        "prediction": "3975",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "联系人：胡静，电话：13831259157。，材料已归档。",
-        "prediction": "2591",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "联系人：邓伯衡，电话：13888069853。，材料已归档。",
-        "prediction": "0698",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "联系人：韩磊；电话：13869132084。",
-        "prediction": "1320",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "评审过程中，联系人：南宫明哲，电话：13842634105。，需进一步核实。",
-        "prediction": "05",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "评审过程中，联系人：林艳，电话：13890103942。，需进一步核实。",
-        "prediction": "3942",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "详见报关单表 1-1 及附件编号 HT-2026-1393",
-        "prediction": "HT-2026-1393",
-        "category": "CODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "详见报关单表 1-1 及附件编号 HT-2026-1393",
-        "prediction": "1-1",
-        "category": "CODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
-        "prediction": "依维柯",
-        "category": "PERSON"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
-        "prediction": "川A170",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "进场车辆车牌号苏A12931，车型解放J6，报关员登记后放行",
-        "prediction": "J6",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "进场车辆车牌号苏A12931，车型解放J6，报关员登记后放行",
-        "prediction": "苏A12931",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "送货车浙A15665（重汽豪沃），载14件，卸货后离场",
-        "prediction": "浙A156",
-        "category": "VEHICLE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "送货车浙A15665（重汽豪沃），载14件，卸货后离场",
-        "prediction": "汽豪沃",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明",
-        "prediction": "N53-P",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明",
-        "prediction": "3 碳钢法兰 6 片",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "项目资料显示，联系人：上官书言，电话：13847542253。，材料已归档。",
-        "prediction": "54",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "项目资料显示，联系人：上官书言，电话：13847542253。，材料已归档。",
-        "prediction": "53",
-        "category": "CONTACT"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "项目资料显示，联系人：薛叔平；电话：13899501099。",
-        "prediction": "95010",
-        "category": "ORGCODE"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "鲁A14298（福田欧曼）于9时进场，随车单据齐全",
-        "prediction": "4298",
-        "category": "PROJECTNAME"
-      },
-      {
-        "domain": "trade_cross_border",
-        "text": "鲁A14298（福田欧曼）于9时进场，随车单据齐全",
         "prediction": "欧曼",
+        "category": "PERSON"
+      },
+      {
+        "domain": "medical_health",
+        "text": "送货车川A16642（依维柯），载14件，卸货后离场",
+        "prediction": "依维柯",
+        "category": "PERSON"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中国律师协会，应按制度执行。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "中国注册会计师协会，不作为评分依据。",
+        "prediction": "中国注册会计师协会",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
+        "prediction": "依维柯",
         "category": "PERSON"
       }
     ],
@@ -4282,6 +2440,12 @@
         "domain": "bidding_finance",
         "text": "合同附件载明，康平检测中心上海分公司位于天津市静安区珠江新城华夏路900号金融中心A座8层。，应按制度执行。",
         "expected": "康平检测中心",
+        "category": "COMPANY"
+      },
+      {
+        "domain": "bidding_finance",
+        "text": "完成后神佳米公司应继续履行义务。",
+        "expected": "神佳米公司",
         "category": "COMPANY"
       },
       {
@@ -4448,12 +2612,6 @@
       },
       {
         "domain": "intellectual_property",
-        "text": "申请人张三向知识产权局提交了商标异议。",
-        "expected": "知识产权局",
-        "category": "COMPANY"
-      },
-      {
-        "domain": "intellectual_property",
         "text": "评审过程中，云杉网络税务师事务所与东岳税务中心组成联合体参与本项目。，不作为评分依据。",
         "expected": "东岳税务中心",
         "category": "COMPANY"
@@ -4590,7 +2748,563 @@
         "expected": "青岚数据中心",
         "category": "COMPANY"
       }
-    ]
+    ],
+    "fp_breakdown": {
+      "key_ner_count": 33,
+      "rule_layer_count": 0,
+      "key_ner": [
+        {
+          "domain": "bidding_finance",
+          "text": "中国律师协会",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国律师协会，不作为评分依据。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国律师协会，相关材料已归档。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国注册会计师协会",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国注册会计师协会，应按制度执行。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "中国注册会计师协会，本项目暂不涉及。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "完成后神佳米公司应继续履行义务。",
+          "prediction": "佳米公司",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "投标人为有限责任公司。",
+          "prediction": "责任公司",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "沪A11367（江铃顺达）于9时进场，随车单据齐全",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
+          "prediction": "五菱宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
+          "prediction": "天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "中国注册会计师协会。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行",
+          "prediction": "天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "government_it",
+          "text": "车牌号沪A19963的江铃顺达在门前等候，未办理入场登记",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "government_it",
+          "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "川A16252（依维柯）于9时进场，随车单据齐全",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "车牌号京A18986的五菱宏光在门前等候，未办理入场登记",
+          "prediction": "五菱宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "进场车辆车牌号浙A14885，车型重汽豪沃，部门负责人登记后放行",
+          "prediction": "豪沃",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
+          "prediction": "五菱宏光",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记",
+          "prediction": "东风天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "legal",
+          "text": "中国律师协会，本项目暂不涉及。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "中国注册会计师协会，相关材料已归档。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "中国注册会计师协会，需进一步确认。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
+          "prediction": "东风天锦",
+          "category": "PERSON"
+        },
+        {
+          "domain": "legal",
+          "text": "车牌号鲁A15078的福田欧曼在门前等候，未办理入场登记",
+          "prediction": "福田欧曼",
+          "category": "PERSON"
+        },
+        {
+          "domain": "legal",
+          "text": "进场车辆车牌号沪A10977，车型江铃顺达，委托代理人登记后放行",
+          "prediction": "江铃顺达",
+          "category": "PERSON"
+        },
+        {
+          "domain": "medical_health",
+          "text": "中国律师协会。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "进场车辆车牌号鲁A13908，车型福田欧曼，主诊医师登记后放行",
+          "prediction": "欧曼",
+          "category": "PERSON"
+        },
+        {
+          "domain": "medical_health",
+          "text": "送货车川A16642（依维柯），载14件，卸货后离场",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中国律师协会，应按制度执行。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中国注册会计师协会，不作为评分依据。",
+          "prediction": "中国注册会计师协会",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
+          "prediction": "依维柯",
+          "category": "PERSON"
+        }
+      ],
+      "rule_layer": [],
+      "by_category": {
+        "COMPANY": 15,
+        "PERSON": 18
+      }
+    },
+    "fn_breakdown": {
+      "key_ner_count": 56,
+      "rule_layer_count": 0,
+      "key_ner": [
+        {
+          "domain": "bidding_finance",
+          "text": "东岳税务中心由马娜负责，地址为重庆市天河区启元路290号。",
+          "expected": "东岳税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "久安生物中心委托萧梓涵处理相关事项。",
+          "expected": "久安生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "久安生物中心由吴涛负责，地址为广州市西湖区幸福路594号。",
+          "expected": "久安生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "博远管理中心北京分公司由韩知行负责。，本项目暂不涉及。",
+          "expected": "博远管理中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "合同附件载明，康平检测中心上海分公司位于天津市静安区珠江新城华夏路900号金融中心A座8层。，应按制度执行。",
+          "expected": "康平检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "完成后神佳米公司应继续履行义务。",
+          "expected": "神佳米公司",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "根据材料，永昌物流中心北京分公司由诸葛伟负责。，材料已归档。",
+          "expected": "永昌物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "bidding_finance",
+          "text": "梁娟代表正弘建设中心签署文件。",
+          "expected": "正弘建设中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "中标人：中兴建设中心。，需进一步核实。",
+          "expected": "中兴建设中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "云杉信息中心北京分公司由贾娜负责。",
+          "expected": "云杉信息中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "卢霞代表正弘环保中心签署文件。",
+          "expected": "正弘环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "经复核，投标人：恒泰电力中心（盖章）。，材料已归档。",
+          "expected": "恒泰电力中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "衡岳咨询中心与智汇网络有限责任公司组成联合体参与本项目。，应按制度执行。",
+          "expected": "衡岳咨询中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "尽职调查发现，中标人：康平传媒中心。，应按制度执行。",
+          "expected": "康平传媒中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "尽职调查发现，投标人：华信检测中心（盖章）。",
+          "expected": "华信检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "德胜传媒中心由沈梓涵负责，地址为广州市和平区常青街488号。",
+          "expected": "德胜传媒中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "程亦然代表开元信息中心签署文件。",
+          "expected": "开元信息中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "经复核，中曜网络中心上海分公司位于西安市江汉区启元路426号商务大厦B座12层。",
+          "expected": "中曜网络中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "萧娜代表致远物流中心签署文件。",
+          "expected": "致远物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "萧桂英代表明诚生物中心签署文件。",
+          "expected": "明诚生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "评审过程中，西岭环保中心上海分公司位于长沙市浦东新区望江路196号金融中心601室。，需进一步核实。",
+          "expected": "西岭环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "青岚环保会计师事务所、衡岳智能中心组成联合体参与本项目。，需进一步核实。",
+          "expected": "衡岳智能中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "项目资料显示，代理机构：博远教育中心。，应按制度执行。",
+          "expected": "博远教育中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "government_it",
+          "text": "魏涛代表联创能源中心签署文件。",
+          "expected": "联创能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "合同附件载明，发包人：明诚医疗中心；承包人：宏远服务股份有限公司。，应按制度执行。",
+          "expected": "明诚医疗中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "合同附件载明，招标人：联创税务中心。，不作为评分依据。",
+          "expected": "联创税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "弘毅智能律师事务所、常青投资中心组成联合体参与本项目。，不作为评分依据。",
+          "expected": "常青投资中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "项目资料显示，恒泰网络中心、开元数据事务所组成联合体参与本项目。，材料已归档。",
+          "expected": "恒泰网络中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "会议纪要显示，招标人：正弘物流中心。",
+          "expected": "正弘物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "德胜能源中心由叶浩然负责，地址为杭州市西湖区常青街451号。",
+          "expected": "德胜能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "成交供应商：天工能源中心。，本项目暂不涉及。",
+          "expected": "天工能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "服务单位：泰岳检测中心。，需进一步核实。",
+          "expected": "泰岳检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "申请人张三向知识产权局提交了商标异议。",
+          "expected": "张三",
+          "category": "PERSON"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "评审过程中，云杉网络税务师事务所与东岳税务中心组成联合体参与本项目。，不作为评分依据。",
+          "expected": "东岳税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "中曜法律中心由蔡泽楷负责，地址为西安市和平区致远路331号。",
+          "expected": "中曜法律中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "合同附件载明，发包人：宏远传媒研究所；承包人：东岳智能中心。",
+          "expected": "东岳智能中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "唐浩然代表博远教育中心签署文件。",
+          "expected": "博远教育中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "明诚生物中心的何娜负责本项工作。",
+          "expected": "明诚生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "景明管理设计院、正弘电力中心组成联合体参与本项目。",
+          "expected": "正弘电力中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "正弘环保中心的贾书华负责本项工作。",
+          "expected": "正弘环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "legal",
+          "text": "陈立恒代表正弘能源中心签署文件。",
+          "expected": "正弘能源中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "代理机构：德胜咨询中心。，不作为评分依据。",
+          "expected": "德胜咨询中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "根据材料，服务单位：永昌物流中心。",
+          "expected": "永昌物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "瑞成投资中心由董雨桐负责，注册地址为长沙市江汉区科创大道764号国际中心1208室。，需进一步核实。",
+          "expected": "瑞成投资中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "经复核，投标人：恒泰建设中心（盖章）。",
+          "expected": "恒泰建设中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "经复核，联创环保中心由贾娜负责，注册地址为天津市天河区金融街520号国际中心A座8层。，本项目暂不涉及。",
+          "expected": "联创环保中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "medical_health",
+          "text": "西岭税务中心的杨君和负责本项工作。",
+          "expected": "西岭税务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中曜管理中心、协和数据分公司组成联合体参与本项目。，不作为评分依据。",
+          "expected": "中曜管理中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中标人：常青检测中心。，应按制度执行。",
+          "expected": "常青检测中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中标人：致远物流中心。，不作为评分依据。",
+          "expected": "致远物流中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中标候选人：启元服务中心。",
+          "expected": "启元服务中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "招标人：开元工程中心。，本项目暂不涉及。",
+          "expected": "开元工程中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "服务单位：兴华生物中心。，本项目暂不涉及。",
+          "expected": "兴华生物中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "经复核，成交供应商：蓝海咨询中心。，不作为评分依据。",
+          "expected": "蓝海咨询中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "经复核，西岭投资中心位于重庆市江汉区金融街552号科技园研发楼A座8层。",
+          "expected": "西岭投资中心",
+          "category": "COMPANY"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "经复核，青岚数据中心北京分公司由王怀瑾负责。",
+          "expected": "青岚数据中心",
+          "category": "COMPANY"
+        }
+      ],
+      "rule_layer": [],
+      "by_category": {
+        "COMPANY": 55,
+        "PERSON": 1
+      }
+    }
   },
   "golden_ner": {
     "sample_count": 14,
@@ -4666,7 +3380,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 1,
+        "fp": 0,
         "fn": 0
       },
       "CONTRACT": {
@@ -4909,7 +3623,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 0,
           "fn": 0
         },
         "CONTRACT": {
@@ -6784,20 +5498,27 @@
         }
       }
     },
-    "false_positives": [
-      {
-        "domain": "bidding_finance",
-        "text": "采购预算为八十六万元，服务时间为一年，评审得分与合同估算金额均出现在公示正文。",
-        "prediction": "八十六万",
-        "category": "AMOUNT"
-      }
-    ],
-    "false_negatives": []
+    "false_positives": [],
+    "false_negatives": [],
+    "fp_breakdown": {
+      "key_ner_count": 0,
+      "rule_layer_count": 0,
+      "key_ner": [],
+      "rule_layer": [],
+      "by_category": {}
+    },
+    "fn_breakdown": {
+      "key_ner_count": 0,
+      "rule_layer_count": 0,
+      "key_ner": [],
+      "rule_layer": [],
+      "by_category": {}
+    }
   },
   "macro": {
-    "macro_f1": 0.9862040183778564,
+    "macro_f1": 0.9828100075429672,
     "worst_category": "COMPANY",
-    "worst_f1": 0.967006598680264,
+    "worst_f1": 0.9583828775267539,
     "categories": 3
   },
   "regression_cases": {
@@ -6805,7 +5526,55 @@
     "passed": true,
     "cases": 12,
     "false_positives": [],
-    "false_negatives": []
+    "false_negatives": [],
+    "max_fp": 0,
+    "max_fn": 0
+  },
+  "pipeline_cases": {
+    "enabled": true,
+    "enforced": false,
+    "passed": true,
+    "cases": 47,
+    "in_scope": [
+      "ADDRESS",
+      "AMOUNT",
+      "AMOUNT_DEPOSIT",
+      "BANK",
+      "BANK_BRANCH",
+      "BRAND",
+      "CERT",
+      "CODE",
+      "COMPANY",
+      "CONTACT",
+      "CONTRACT",
+      "CREDITCODE",
+      "DATE",
+      "DOCNO",
+      "EMAIL",
+      "FINANCE",
+      "FINANCE_METRIC",
+      "GOV_UNIT",
+      "IDCARD",
+      "IDENTITY",
+      "MATERIAL_SPEC",
+      "ORGCODE",
+      "PERSON",
+      "PHONE",
+      "PROJECTNAME",
+      "PUBLIC_PLACE",
+      "RATIO_COST",
+      "RATIO_DERIVED",
+      "REG_CAPITAL",
+      "VEHICLE"
+    ],
+    "max_fp": 0,
+    "max_fn": 0,
+    "max_type_confusions": 0,
+    "false_positives": [],
+    "false_negatives": [],
+    "type_confusions": [],
+    "confusion": [],
+    "out_of_scope": {}
   },
   "dataset_check": {
     "enabled": true,
@@ -6817,7 +5586,7 @@
   },
   "rule_layer": {
     "enabled": true,
-    "sample_count": 22,
+    "sample_count": 25,
     "categories": {
       "ADDRESS": {
         "precision": 1.0,
@@ -6835,6 +5604,14 @@
         "fp": 0,
         "fn": 0
       },
+      "BRAND": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
       "CODE": {
         "precision": 1.0,
         "recall": 1.0,
@@ -6844,27 +5621,27 @@
         "fn": 0
       },
       "COMPANY": {
-        "precision": 0.4,
+        "precision": 0.6666666666666666,
         "recall": 0.4,
-        "f1": 0.4000000000000001,
+        "f1": 0.5,
         "tp": 2,
-        "fp": 3,
+        "fp": 1,
         "fn": 3
       },
       "MATERIAL_SPEC": {
-        "precision": 0.0,
-        "recall": 0.0,
-        "f1": 0.0,
-        "tp": 0,
-        "fp": 0,
-        "fn": 1
-      },
-      "PERSON": {
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "tp": 2,
+        "tp": 1,
         "fp": 0,
+        "fn": 0
+      },
+      "PERSON": {
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571428571428571,
+        "tp": 3,
+        "fp": 1,
         "fn": 0
       },
       "PHONE": {
@@ -6884,7 +5661,7 @@
         "fn": 0
       }
     },
-    "macro_f1": 0.8,
+    "macro_f1": 0.9285714285714286,
     "false_positives": [
       {
         "text": "甲方中州建工集团有限公司乙方临海置业有限公司",
@@ -6892,22 +5669,12 @@
         "prediction": "甲方中州建工集团有限公司乙方临海置业有限公司"
       },
       {
-        "text": "如目标公司未按期履约，担保公司应承担连带责任",
-        "category": "COMPANY",
-        "prediction": "如目标公司"
-      },
-      {
-        "text": "如目标公司未按期履约，担保公司应承担连带责任",
-        "category": "COMPANY",
-        "prediction": "担保公司"
+        "text": "项目经理：详见项目管理机构人员表",
+        "category": "PERSON",
+        "prediction": "详见项目管"
       }
     ],
     "false_negatives": [
-      {
-        "text": "规格型号 DN100-PN16 碳钢法兰 12 片",
-        "category": "MATERIAL_SPEC",
-        "expected": "DN100-PN16 碳钢法兰 12 片"
-      },
       {
         "text": "杭州云杉企业管理咨询合伙企业（有限合伙）",
         "category": "COMPANY",
@@ -6943,7 +5710,7 @@
   },
   "regression": {
     "passed": true,
-    "duration_seconds": 0.19,
+    "duration_seconds": 0.154,
     "stdout": " 第二轮基准二：公司误报（16 例，过滤或裁边）===\n[PASS] R2-C1: [COMPANY]「全资子公司」 预期过滤\n[PASS] R2-C2: [COMPANY]「关联公司」 预期过滤\n[PASS] R2-C3: [COMPANY]「同一控制下全资子公司」 预期过滤\n[PASS] R2-C4: [COMPANY]「两家公司」 预期过滤\n[PASS] R2-C5: [COMPANY]「两家同属招商中铁 100% 直接控制的全资子公司」 预期过滤\n[PASS] R2-C6: [COMPANY]「基于两公司」 预期过滤\n[PASS] R2-C7: 「完成后神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C8: 「完成神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C9: [COMPANY]「已於二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R2-C10: [COMPANY]「截图须显示事务所」 预期过滤\n[PASS] R2-C11: [COMPANY]「承接公司」 预期过滤\n[PASS] R2-C12: [COMPANY]「至少完成过 11 个公司」 预期过滤\n[PASS] R2-C13: 「需要榆林公司」→ 裁边保留「榆林公司」\n[PASS] R2-C14: 「参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C15: 「即时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C16: 「尚未准备至神佳米公司」→ 裁边保留「神佳米公司」\n=== 第二轮基准三：地址误报（18 例，全过滤）===\n[PASS] R2-A1: [ADDRESS]「准确把握项目思路」 预期过滤\n[PASS] R2-A2: [ADDRESS]「把握与特殊性税务处理两条路」 预期过滤\n[PASS] R2-A3: [ADDRESS]「同处陕西高速公路」 预期过滤\n[PASS] R2-A4: [ADDRESS]「吸收合并思路」 预期过滤\n[PASS] R2-A5: [ADDRESS]「吸收合并背景」 预期过滤\n[PASS] R2-A6: [ADDRESS]「对本项目的思路」 预期过滤\n[PASS] R2-A7: [ADDRESS]「并非简单具备高速路口径」 预期过滤\n[PASS] R2-A8: [ADDRESS]「并单换具备高速公路」 预期过滤\n[PASS] R2-A9: [ADDRESS]「序号 8 为高速公路」 预期过滤\n[PASS] R2-A10: [ADDRESS]「我方未被纳入招商局公路」 预期过滤\n[PASS] R2-A11: [ADDRESS]「方案设计中可形成两种企业所得税」 预期过滤\n[PASS] R2-A12: [ADDRESS]「晋冀高速路、晋冀高速有限责任公司吸收合并晋路」 预期过滤\n[PASS] R2-A13: [ADDRESS]「晋冀高速吸收合并路」 预期过滤\n[PASS] R2-A14: [ADDRESS]「正是判断税务处理思路」 预期过滤\n[PASS] R2-A15: [ADDRESS]「涉及高速公路」 预期过滤\n[PASS] R2-A16: [ADDRESS]「免费高速专项」 预期过滤\n[PASS] R2-A17: [ADDRESS]「里程与关键路径」 预期过滤\n[PASS] R2-A18: [ADDRESS]「陕西榆神高速公路（采购已书面告知）」 预期过滤\n=== 第三轮基准（2026-11-23 新增误报，全过滤）===\n[PASS] R3-C17: [COMPANY]「此处粘贴团队成员公司」 预期过滤\n[PASS] R3-C18: [COMPANY]「曹有限公司」 预期过滤\n[PASS] R3-C19: [COMPANY]「下属公司」 预期过滤\n[PASS] R3-C20: [COMPANY]「已于二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R3-A19: [ADDRESS]「先与主管税务机关就适用路径」 预期过滤\n[PASS] R3-A20: [ADDRESS]「本项目在企业所得税上存在两条可选路」 预期过滤\n[PASS] R3-A21: [ADDRESS]「与企业所得税处理思路」 预期过滤\n[PASS] R3-A22: [ADDRESS]「涉及高速公路论证」 预期过滤\n=== 第四轮基准（规则层同步误报，过滤或裁边）===\n[PASS] R4-P1: [PERSON]「金额页」 预期过滤\n[PASS] R4-C1: [COMPANY]「主持公司」 预期过滤\n[PASS] R4-C2: 「合同签订日至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C3: [COMPANY]「有限责任公司」 预期过滤\n[PASS] R4-C4: [COMPANY]「下属公司」 预期过滤\n[PASS] R4-C5: [COMPANY]「税务师事务所」 预期过滤\n[PASS] R4-C6: [COMPANY]「人陈立恒系某某某某某某某某某某某某某某」 预期过滤\n[PASS] R4-C7: 「列入招商局公路网络科技控股有限公司」→ 裁边保留「招商局公路网络科技控股有限公司」\n[PASS] R4-C8: 「前准备至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C9: 「即同时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-C10: 「名义参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-A1: [ADDRESS]「先与主管区县税务机关就适用路」 预期过滤\n[PASS] R4-A2: [ADDRESS]「负责神木至佳县路」 预期过滤\n=== 正例基准（10 例真实体，全保留）===\n[PASS] OK-1: [PERSON]「张伟」 预期保留\n[PASS] OK-2: [PERSON]「欧阳文山」 预期保留\n[PASS] OK-3: [PERSON]「阿依古丽·买买提」 预期保留\n[PASS] OK-4: [COMPANY]「华信科技有限公司」 预期保留\n[PASS] OK-5: [COMPANY]「中建三局集团有限公司」 预期保留\n[PASS] OK-6: [COMPANY]「晋冀高速有限责任公司」 预期保留\n[PASS] OK-7: [COMPANY]「招商局集团」 预期保留\n[PASS] OK-8: [ADDRESS]「北京市海淀区中关村大街27号」 预期保留\n[PASS] OK-9: [ADDRESS]「杭州市西湖区文三路」 预期保留\n[PASS] OK-10: [ADDRESS]「西安市雁塔区小寨西路7号」 预期保留\n=== 第五轮基准（2026-11-27 新增误报，全过滤）===\n[PASS] R5-P1: [PERSON]「空鼓」 预期过滤\n[PASS] R5-P2: [PERSON]「成因」 预期过滤\n[PASS] R5-P3: [PERSON]「总厚」 预期过滤\n[PASS] R5-P4: [PERSON]「次梁」 预期过滤\n[PASS] R5-P5: [PERSON]「每栋」 预期过滤\n[PASS] R5-P6: [PERSON]「楼门长」 预期过滤\n[PASS] R5-C1: [COMPANY]「燃气公司」 预期过滤\n[PASS] R5-C2: [COMPANY]「供水公司」 预期过滤\n[PASS] R5-C3: [COMPANY]「供电公司」 预期过滤\n[PASS] R5-C4: [COMPANY]「物业公司」 预期过滤\n[PASS] R5-C5: [COMPANY]「报告公司」 预期过滤\n[PASS] R5-C6: [COMPANY]「低于建筑业上市公司」 预期过滤\n[PASS] R5-A1: [ADDRESS]「社区消防通道」 预期过滤\n[PASS] R5-A2: [ADDRESS]「利用社区现有道路作为运输通道」 预期过滤\n[PASS] R5-A3: [ADDRESS]「必要时由街道」 预期过滤\n[PASS] R5-A4: [ADDRESS]「施工期间协助社区清理楼道」 预期过滤\n[PASS] R5-A5: [ADDRESS]「保留面砖区域涂刷透明憎水剂两道」 预期过滤\n[PASS] R5-A6: [ADDRESS]「进线由社区配电房专用回路」 预期过滤\n[PASS] R5-A7: [ADDRESS]「重大事件同时报告属地街道」 预期过滤\n[PASS] R5-A8: [ADDRESS]「既有建筑改造的第一道关口是弄」 预期过滤\n=== 第六轮基准（数据中心运维新增误报，全过滤）===\n[PASS] R6-C1: [COMPANY]「UPS厂」 预期过滤\n[PASS] R6-C2: [COMPANY]「大修按厂」 预期过滤\n[PASS] R6-C3: [COMPANY]「UPS厂家」 预期过滤\n[PASS] R6-C4: [COMPANY]「大修按厂家」 预期过滤\n[PASS] R6-P1: [PERSON]「司仓」 预期过滤\n[PASS] R6-P2: [PERSON]「季保」 预期过滤\n[PASS] R6-P3: [PERSON]「柴发章」 预期过滤\n[PASS] R6-P4: [PERSON]「雷季」 预期过滤\n=== 接线测试：ner_backend.detect() 是否经过过滤层 ===\n[PASS] detect() 输出=['华信科技']（周末被滤掉、华信科技保留）\n========================================\n结果：全部通过 ✅\n",
     "stderr": ""
   },
@@ -6997,12 +5764,12 @@
     {
       "name": "PERSON F1",
       "passed": true,
-      "detail": "0.992 >= 0.88"
+      "detail": "0.990 >= 0.88"
     },
     {
       "name": "COMPANY F1",
       "passed": true,
-      "detail": "0.967 >= 0.92"
+      "detail": "0.958 >= 0.92"
     },
     {
       "name": "ADDRESS F1",
@@ -7012,12 +5779,12 @@
     {
       "name": "Macro-F1（有正例支持的类别）",
       "passed": true,
-      "detail": "0.986 >= 0.75（3 类）"
+      "detail": "0.983 >= 0.75（3 类）"
     },
     {
       "name": "最差类别 F1",
       "passed": true,
-      "detail": "COMPANY 0.967 >= 0.55"
+      "detail": "COMPANY 0.958 >= 0.55"
     },
     {
       "name": "关键类不回退",
@@ -7025,9 +5792,14 @@
       "detail": "允许下降 ≤ 0.01（基线为样本内分数，仅告警不阻断）"
     },
     {
-      "name": "回归固定集零误报零漏报",
+      "name": "回归固定集",
       "passed": true,
-      "detail": "12 条，FP=0, FN=0"
+      "detail": "12 条，FP=0(≤0)，FN=0(≤0)"
+    },
+    {
+      "name": "全链路串类回归",
+      "passed": true,
+      "detail": "47 条，串类 0(≤0)，FP=0(≤0)，FN=0(≤0) —— 告警模式"
     },
     {
       "name": "真实公开黄金集样本量",

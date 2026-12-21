@@ -60,8 +60,9 @@ def group_discrepancies(items: list[dict],
 
 
 def metrics_for(expected: set, predicted: set, category: str) -> dict:
-    category_expected = {item for item in expected if item[2] == category}
-    category_predicted = {item for item in predicted if item[2] == category}
+    """逐类 P/R/F1。键的最后一个元素是类别，前面可以带文本序号（规则层用）。"""
+    category_expected = {item for item in expected if item[-1] == category}
+    category_predicted = {item for item in predicted if item[-1] == category}
     tp = len(category_expected & category_predicted)
     fp = len(category_predicted - category_expected)
     fn = len(category_expected - category_predicted)
@@ -118,6 +119,92 @@ def evaluate_cases(model_dir: Path, cases_path: Path, max_fp: int = 0, max_fn: i
     }
 
 
+def evaluate_pipeline_cases(cases_path: Path, max_fp: int = 0, max_fn: int = 0,
+                            max_type_confusions: int = 0,
+                            enforced: bool = False) -> dict:
+    """全链路（规则层 + NER + 过滤层）串类回归。
+
+    evaluate_cases 只跑模型输出，看不到规则层的串类（金额判成信用代码、
+    证照判成项目代号）——那些错误在它那里永远是 0。这里跑 redactor.detect()
+    完整链路，并把「同一片段被判成另一个类别」单独记成 type_confusion，
+    避免同片段的错类被 FP/FN 两条互相抵消后看不出根因。
+
+    只统计用例文件里出现过的 gold 类别（in_scope）；跨层多输出的其他类别
+    （例如 holdout 里未标注的 IDENTITY）单独计数，不进门槛。
+    """
+    if not cases_path.exists():
+        return {"enabled": False, "passed": True, "enforced": enforced, "cases": 0,
+                "in_scope": [], "false_positives": [], "false_negatives": [],
+                "type_confusions": [], "confusion": [], "out_of_scope": {},
+                "max_fp": max_fp, "max_fn": max_fn,
+                "max_type_confusions": max_type_confusions}
+    rows = [json.loads(line) for line in cases_path.open(encoding="utf-8") if line.strip()]
+    in_scope = sorted({str(span["label"]) for row in rows for span in row.get("spans", [])})
+    scope = set(in_scope) or set(NER_CATEGORIES)
+    false_positives: list[dict] = []
+    false_negatives: list[dict] = []
+    type_confusions: list[dict] = []
+    out_of_scope: dict[str, int] = {}
+    confusion: dict[tuple[str, str], int] = {}
+
+    for row in rows:
+        text = row["text"]
+        gold = {
+            (int(span["start"]), int(span["end"]), str(span["label"])):
+                span.get("entity", text[int(span["start"]):int(span["end"])])
+            for span in row.get("spans", [])
+        }
+        predicted: dict[tuple[int, int, str], str] = {}
+        for hit in redactor.detect(text):
+            if hit.category not in scope:
+                out_of_scope[hit.category] = out_of_scope.get(hit.category, 0) + 1
+                continue
+            predicted[(hit.start, hit.end, hit.category)] = hit.text
+
+        gold_by_span = {(start, end): label for (start, end, label) in gold}
+        predicted_by_span = {(start, end): label for (start, end, label) in predicted}
+        confused_spans: set[tuple[int, int]] = set()
+        for span, label in gold_by_span.items():
+            other = predicted_by_span.get(span)
+            if other and other != label:
+                confused_spans.add(span)
+                confusion[(label, other)] = confusion.get((label, other), 0) + 1
+                type_confusions.append({
+                    "text": text, "category": label, "predicted": other,
+                    "entity": gold.get((*span, label), ""),
+                })
+        gold_left = {key: value for key, value in gold.items()
+                     if (key[0], key[1]) not in confused_spans}
+        predicted_left = {key: value for key, value in predicted.items()
+                          if (key[0], key[1]) not in confused_spans}
+        for key in sorted(set(predicted_left) - set(gold_left)):
+            false_positives.append({"text": text, "category": key[2],
+                                    "prediction": predicted_left[key]})
+        for key in sorted(set(gold_left) - set(predicted_left)):
+            false_negatives.append({"text": text, "category": key[2],
+                                    "expected": gold_left[key]})
+
+    passed = (len(false_positives) <= max_fp and len(false_negatives) <= max_fn
+              and len(type_confusions) <= max_type_confusions)
+    return {
+        "enabled": True,
+        "enforced": enforced,
+        "passed": passed,
+        "cases": len(rows),
+        "in_scope": in_scope,
+        "max_fp": max_fp,
+        "max_fn": max_fn,
+        "max_type_confusions": max_type_confusions,
+        "false_positives": false_positives,
+        "false_negatives": false_negatives,
+        "type_confusions": type_confusions,
+        "confusion": [{"gold": gold, "predicted": pred, "count": count}
+                      for (gold, pred), count in
+                      sorted(confusion.items(), key=lambda kv: (-kv[1], kv[0]))],
+        "out_of_scope": out_of_scope,
+    }
+
+
 def compare_with_baseline(current: dict, baseline: dict, key_categories: tuple[str, ...],
                           max_drop: float, enforced: bool = True) -> dict:
     """关键类不允许回退；基线为样本内分数时只告警，不阻断发版。"""
@@ -150,28 +237,28 @@ def evaluate_rule_layer(path: Path) -> dict:
     predicted: set = set()
     false_positives: list[dict] = []
     false_negatives: list[dict] = []
-    for row in rows:
+    for row_index, row in enumerate(rows):
         text = row["text"]
         row_expected: set = set()
         ner_only: set[tuple[int, int]] = set()
         for span in row.get("spans") or []:
-            key = (int(span["start"]), int(span["end"]), str(span["label"]))
+            key = (row_index, int(span["start"]), int(span["end"]), str(span["label"]))
             if str(span.get("layer") or "rule").lower() == "ner":
-                ner_only.add((key[0], key[1]))
+                ner_only.add((key[1], key[2]))
                 continue
             row_expected.add(key)
-        row_predicted = {(hit.start, hit.end, hit.category)
+        row_predicted = {(row_index, hit.start, hit.end, hit.category)
                          for hit in redactor.detect(text, use_smart=False)}
-        row_predicted = {key for key in row_predicted if (key[0], key[1]) not in ner_only}
+        row_predicted = {key for key in row_predicted if (key[1], key[2]) not in ner_only}
         expected |= row_expected
         predicted |= row_predicted
         for key in sorted(row_predicted - row_expected):
-            false_positives.append({"text": text, "category": key[2],
-                                    "prediction": text[key[0]:key[1]]})
+            false_positives.append({"text": text, "category": key[3],
+                                    "prediction": text[key[1]:key[2]]})
         for key in sorted(row_expected - row_predicted):
-            false_negatives.append({"text": text, "category": key[2],
-                                    "expected": text[key[0]:key[1]]})
-    categories = sorted({item[2] for item in expected} | {item[2] for item in predicted})
+            false_negatives.append({"text": text, "category": key[3],
+                                    "expected": text[key[1]:key[2]]})
+    categories = sorted({item[-1] for item in expected} | {item[-1] for item in predicted})
     metrics = {category: metrics_for(expected, predicted, category) for category in categories}
     scored = [item["f1"] for item in metrics.values() if (item["tp"] + item["fn"]) > 0]
     return {
@@ -471,6 +558,45 @@ def write_markdown(report: dict, output_path: Path) -> None:
                           "| 类别 | 期望切片 | 原文 |", "|---|---|---|"])
             for item in sorted(fns, key=lambda it: (it["category"], it["expected"]))[:20]:
                 lines.append(f"| {item['category']} | {item['expected']} | {item['text'][:60]} |")
+    pipeline = report.get("pipeline_cases") or {}
+    lines.extend(["", "## 全链路串类回归（规则层 + NER）", ""])
+    if not pipeline.get("enabled"):
+        lines.append("- 未配置：`datasets/ner/regression_pipeline.jsonl`")
+    else:
+        lines.extend([
+            f"- 用例数：{pipeline['cases']}，口径：{'硬门禁' if pipeline.get('enforced') else '告警模式（不进 checks）'}",
+            f"- 串类错误：{len(pipeline['type_confusions'])}（阈值 ≤{pipeline['max_type_confusions']}）",
+            f"- 误报：{len(pipeline['false_positives'])}（阈值 ≤{pipeline['max_fp']}），"
+            f"漏报：{len(pipeline['false_negatives'])}（阈值 ≤{pipeline['max_fn']}）",
+            f"- 覆盖类别：{'、'.join(pipeline['in_scope'])}",
+        ])
+        if pipeline["confusion"]:
+            lines.extend(["", "| 期望类别 | 实际判成 | 条数 |", "|---|---|---:|"])
+            for item in pipeline["confusion"]:
+                lines.append(f"| {item['gold']} | {item['predicted']} | {item['count']} |")
+        if pipeline["type_confusions"]:
+            shown = pipeline["type_confusions"][:20]
+            lines.extend(["", f"串类明细前 {len(shown)} 条（共 {len(pipeline['type_confusions'])} 条）：", "",
+                          "| 期望 | 实际 | 片段 | 原文 |", "|---|---|---|---|"])
+            for item in shown:
+                lines.append(f"| {item['category']} | {item['predicted']} | "
+                             f"{item['entity']} | {item['text'][:60]} |")
+        if pipeline["false_negatives"]:
+            shown = pipeline["false_negatives"][:20]
+            lines.extend(["", f"漏报前 {len(shown)} 条（共 {len(pipeline['false_negatives'])} 条）：", "",
+                          "| 类别 | 期望切片 | 原文 |", "|---|---|---|"])
+            for item in shown:
+                lines.append(f"| {item['category']} | {item['expected']} | {item['text'][:60]} |")
+        if pipeline["false_positives"]:
+            shown = pipeline["false_positives"][:20]
+            lines.extend(["", f"误报前 {len(shown)} 条（共 {len(pipeline['false_positives'])} 条）：", "",
+                          "| 类别 | 预测切片 | 原文 |", "|---|---|---|"])
+            for item in shown:
+                lines.append(f"| {item['category']} | {item['prediction']} | {item['text'][:60]} |")
+        if pipeline["out_of_scope"]:
+            detail = "、".join(f"{cat}×{cnt}" for cat, cnt in
+                               sorted(pipeline["out_of_scope"].items(), key=lambda kv: -kv[1]))
+            lines.append(f"- 跨层多输出（不计门槛）：{detail}")
     lines.extend([
         "",
         "## 领域覆盖",
@@ -571,6 +697,17 @@ def main() -> None:
                         help="回归固定集允许的最大误报数，默认 0（零容忍）")
     parser.add_argument("--max-regression-fn", type=int, default=0,
                         help="回归固定集允许的最大漏报数，默认 0（零容忍）")
+    parser.add_argument("--pipeline-cases", type=Path,
+                        default=ROOT / "datasets" / "ner" / "regression_pipeline.jsonl",
+                        help="全链路（规则层 + NER）串类回归用例；默认只告警不阻断")
+    parser.add_argument("--max-pipeline-fp", type=int, default=0,
+                        help="全链路串类回归允许的最大误报数")
+    parser.add_argument("--max-pipeline-fn", type=int, default=0,
+                        help="全链路串类回归允许的最大漏报数")
+    parser.add_argument("--max-pipeline-type-confusions", type=int, default=0,
+                        help="全链路串类回归允许的最大串类数（同片段判成别的类别）")
+    parser.add_argument("--enforce-pipeline", action="store_true",
+                        help="把全链路串类回归升为硬门禁（规则层整改完成后启用）")
     parser.add_argument("--baseline-report", type=Path,
                         default=ROOT / "datasets" / "ner" / "baseline-release-gate.json",
                         help="冻结的基线报告；只在确认换基线时手动更新")
@@ -621,6 +758,13 @@ def main() -> None:
     recall_gate = evaluate_recall_gate()
     cases = evaluate_cases(args.model, args.regression_cases,
                            max_fp=args.max_regression_fp, max_fn=args.max_regression_fn)
+    pipeline = evaluate_pipeline_cases(
+        args.pipeline_cases,
+        max_fp=args.max_pipeline_fp,
+        max_fn=args.max_pipeline_fn,
+        max_type_confusions=args.max_pipeline_type_confusions,
+        enforced=args.enforce_pipeline,
+    )
     macro = macro_summary(ner["metrics"])
     dataset_check = validate_dataset(args.dataset)
     rule_layer = evaluate_rule_layer(args.rule_eval)
@@ -717,6 +861,16 @@ def main() -> None:
                       f"FN={len(cases['false_negatives'])}(≤{cases['max_fn']})",
         },
         {
+            "name": "全链路串类回归",
+            "passed": pipeline["passed"] or not pipeline.get("enforced"),
+            "detail": "未配置" if not pipeline["enabled"] else (
+                f"{pipeline['cases']} 条，串类 {len(pipeline['type_confusions'])}"
+                f"(≤{pipeline['max_type_confusions']})，"
+                f"FP={len(pipeline['false_positives'])}(≤{pipeline['max_fp']})，"
+                f"FN={len(pipeline['false_negatives'])}(≤{pipeline['max_fn']})"
+                + ("" if pipeline.get("enforced") else " —— 告警模式")),
+        },
+        {
             "name": "真实公开黄金集样本量",
             "passed": golden["sample_count"] >= args.min_golden_samples,
             "detail": f"{golden['sample_count']} >= {args.min_golden_samples}",
@@ -782,6 +936,7 @@ def main() -> None:
         "golden_ner": golden,
         "macro": macro,
         "regression_cases": cases,
+        "pipeline_cases": pipeline,
         "dataset_check": dataset_check,
         "rule_layer": rule_layer,
         "baseline_kind": baseline_kind,

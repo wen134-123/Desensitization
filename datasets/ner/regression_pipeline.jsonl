@@ -1,0 +1,47 @@
+{"domain": "bidding_finance", "text": "身份证号：110101199003074514，请核对。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 23, "label": "IDCARD", "entity": "110101199003074514"}]}
+{"domain": "bidding_finance", "text": "统一社会信用代码：91310000MA1FL4KJ3T", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 9, "end": 27, "label": "CREDITCODE", "entity": "91310000MA1FL4KJ3T"}]}
+{"domain": "bidding_finance", "text": "证书编号：沪建安B(2023)0012345", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 22, "label": "CERT", "entity": "沪建安B(2023)0012345"}]}
+{"domain": "bidding_finance", "text": "中标通知书编号：ZTB-2026-0117", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 8, "end": 21, "label": "DOCNO", "entity": "ZTB-2026-0117"}]}
+{"domain": "bidding_finance", "text": "项目编号：ZC-CG-2026-0428-P1", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 23, "label": "CODE", "entity": "ZC-CG-2026-0428-P1"}]}
+{"domain": "bidding_finance", "text": "招标公告编号：ZBGG-2026-0032", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 7, "end": 21, "label": "DOCNO", "entity": "ZBGG-2026-0032"}]}
+{"domain": "bidding_finance", "text": "项目总预算：1,280,000.00元。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 19, "label": "AMOUNT", "entity": "1,280,000.00元"}]}
+{"domain": "bidding_finance", "text": "采购合同价款：8,600,000.00元。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 7, "end": 20, "label": "CONTRACT", "entity": "8,600,000.00元"}]}
+{"domain": "bidding_finance", "text": "注册资本：5,000,000.00元。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 18, "label": "REG_CAPITAL", "entity": "5,000,000.00元"}]}
+{"domain": "bidding_finance", "text": "投标保证金：50,000.00元。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 16, "label": "AMOUNT_DEPOSIT", "entity": "50,000.00元"}]}
+{"domain": "bidding_finance", "text": "履约保证金：100,000.00元。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 17, "label": "AMOUNT_DEPOSIT", "entity": "100,000.00元"}]}
+{"domain": "bidding_finance", "text": "投标报价：1,280,000.00元；中标价：1,250,000.00元。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 18, "label": "AMOUNT", "entity": "1,280,000.00元"}, {"start": 23, "end": 36, "label": "AMOUNT", "entity": "1,250,000.00元"}]}
+{"domain": "bidding_finance", "text": "预算执行率：98.75%", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 12, "label": "RATIO_DERIVED", "entity": "98.75%"}]}
+{"domain": "bidding_finance", "text": "报价下浮比例：5.00%", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 7, "end": 12, "label": "RATIO_DERIVED", "entity": "5.00%"}]}
+{"domain": "bidding_finance", "text": "中标价占限价比例：100.00%", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 9, "end": 16, "label": "RATIO_DERIVED", "entity": "100.00%"}]}
+{"domain": "bidding_finance", "text": "设备购置费占比：45.00%", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 8, "end": 14, "label": "RATIO_COST", "entity": "45.00%"}]}
+{"domain": "bidding_finance", "text": "节约率：3.20%", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 4, "end": 9, "label": "FINANCE_METRIC", "entity": "3.20%"}]}
+{"domain": "bidding_finance", "text": "包件P1、P2、P3分别报价。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "包件碎片不得识别为占比或金额"}
+{"domain": "bidding_finance", "text": "本项目共分3个包件，详见采购需求。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "数量描述不是编号"}
+{"domain": "bidding_finance", "text": "联系电话：0571-88886666", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 18, "label": "PHONE", "entity": "0571-88886666"}]}
+{"domain": "bidding_finance", "text": "电子邮箱：zhaobiao@example.com", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 25, "label": "EMAIL", "entity": "zhaobiao@example.com"}]}
+{"domain": "bidding_finance", "text": "车牌号：浙A12345", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 4, "end": 11, "label": "VEHICLE", "entity": "浙A12345"}]}
+{"domain": "bidding_finance", "text": "银行账号：6222021001112223334", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 24, "label": "BANK", "entity": "6222021001112223334"}]}
+{"domain": "bidding_finance", "text": "联系地址：杭州市余杭区文一西路969号", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 19, "label": "ADDRESS", "entity": "杭州市余杭区文一西路969号"}]}
+{"domain": "bidding_finance", "text": "采购人：杭州市余杭区教育局", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 4, "end": 13, "label": "GOV_UNIT", "entity": "杭州市余杭区教育局"}]}
+{"domain": "bidding_finance", "text": "代理机构：杭州华信招标代理有限公司", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 17, "label": "COMPANY", "entity": "杭州华信招标代理有限公司"}]}
+{"domain": "bidding_finance", "text": "项目联系人：张伟", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 8, "label": "PERSON", "entity": "张伟"}]}
+{"domain": "bidding_finance", "text": "开户银行：中国工商银行杭州分行", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 15, "label": "BANK_BRANCH", "entity": "中国工商银行杭州分行"}]}
+{"domain": "bidding_finance", "text": "项目位于文一西路与良睦路交叉口", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 4, "end": 15, "label": "PUBLIC_PLACE", "entity": "文一西路与良睦路交叉口"}]}
+{"domain": "bidding_finance", "text": "产品品牌：海康威视", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 9, "label": "BRAND", "entity": "海康威视"}]}
+{"domain": "bidding_finance", "text": "管径：DN300", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "材料规格按现行门禁口径不作实体（test_v8）"}
+{"domain": "bidding_finance", "text": "项目名称：智慧园区信息化建设项目", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 16, "label": "PROJECTNAME", "entity": "智慧园区信息化建设项目"}]}
+{"domain": "bidding_finance", "text": "签订日期：2026年1月17日", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 15, "label": "DATE", "entity": "2026年1月17日"}]}
+{"domain": "bidding_finance", "text": "评分办法采用综合评分法，技术分60分，商务分40分。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "得分不是金额或财务指标"}
+{"domain": "bidding_finance", "text": "供货期为90日历天，质保期3年。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "周期不是日期实体"}
+{"domain": "bidding_finance", "text": "依据《中华人民共和国招标投标法》第四十六条之规定处理", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "法条名称与条款号不得识别"}
+{"domain": "bidding_finance", "text": "如目标公司未按期履约，担保公司应承担连带责任", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "泛指主体不得识别为公司名"}
+{"domain": "bidding_finance", "text": "投标文件正本一份、副本四份，密封递交。", "review_status": "confirmed", "source": "pipeline_regression", "spans": [], "hard_negative_reason": "份数不是数量类敏感信息"}
+{"domain": "bidding_finance", "text": "邮政编码：310000", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 11, "label": "CONTACT", "entity": "310000"}]}
+{"domain": "bidding_finance", "text": "投标文件网址：https://www.zhaobiao.gov.cn/notice", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 7, "end": 41, "label": "CONTACT", "entity": "https://www.zhaobiao.gov.cn/notice"}]}
+{"domain": "bidding_finance", "text": "微信号：zb_2026_abc", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 4, "end": 15, "label": "CONTACT", "entity": "zb_2026_abc"}]}
+{"domain": "bidding_finance", "text": "护照号：E12345678", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 4, "end": 13, "label": "IDENTITY", "entity": "E12345678"}]}
+{"domain": "bidding_finance", "text": "年龄：58岁", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 3, "end": 6, "label": "IDENTITY", "entity": "58岁"}]}
+{"domain": "bidding_finance", "text": "发票号码：04512369", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 13, "label": "FINANCE", "entity": "04512369"}]}
+{"domain": "bidding_finance", "text": "证券账户号：A1234567890", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 17, "label": "FINANCE", "entity": "A1234567890"}]}
+{"domain": "bidding_finance", "text": "邓白氏编码：12-345-6789", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 6, "end": 17, "label": "ORGCODE", "entity": "12-345-6789"}]}
+{"domain": "bidding_finance", "text": "规格型号：DN100-PN16 碳钢法兰 12 片", "review_status": "confirmed", "source": "pipeline_regression", "spans": [{"start": 5, "end": 25, "label": "MATERIAL_SPEC", "entity": "DN100-PN16 碳钢法兰 12 片"}]}

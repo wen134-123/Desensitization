@@ -79,21 +79,19 @@ def _user_model_dir() -> Path:
 def _select_user_model_dir(model_dir: Path) -> Path:
     candidates = [model_dir] + list(model_dir.glob("v*"))
     valid = [path for path in candidates if _has_model(path)]
-    return max(valid, key=_model_version) if valid else model_dir
+    return max(valid, key=_model_mtime) if valid else model_dir
 
 
 def _has_model(path: Path) -> bool:
     return path.is_dir() and all((path / name).is_file() for name in MODEL_FILES)
 
 
-def _model_version(path: Path) -> tuple[int, ...]:
-    """返回模型版本号；缺少或损坏 meta 的旧模型视为 0。"""
+def _model_mtime(path: Path) -> float:
+    """按模型文件修改时间判断新旧；发版版本号后缀是随机数，不能用于比较大小。"""
     try:
-        meta = json.loads((path / MODEL_META_FILE).read_text(encoding="utf-8"))
-        numbers = re.findall(r"\d+", str(meta.get("version", "")))
-        return tuple(int(value) for value in numbers) if numbers else (0,)
-    except (OSError, ValueError, AttributeError):
-        return (0,)
+        return max((path / name).stat().st_mtime for name in ("model.onnx", MODEL_META_FILE))
+    except OSError:
+        return 0.0
 
 
 def _model_version_name(path: Path) -> str:
@@ -118,7 +116,7 @@ def ensure_model() -> Optional[Path]:
     bundled = _bundled_model_dir()
     if _has_model(user_dir) and not _has_model(bundled):
         return user_dir
-    if _has_model(user_dir) and _has_model(bundled) and _model_version(bundled) <= _model_version(user_dir):
+    if _has_model(user_dir) and _has_model(bundled) and _model_mtime(bundled) <= _model_mtime(user_dir):
         return user_dir
     if not _has_model(bundled):
         return None

@@ -237,6 +237,7 @@ def default_eval_files(holdout: Path) -> dict[str, Path]:
         "holdout": holdout,
         "golden_real": ROOT / "datasets" / "ner" / "eval" / "golden_real.jsonl",
         "regression_cases": ROOT / "datasets" / "ner" / "regression_cases.jsonl",
+        "regression_pipeline": ROOT / "datasets" / "ner" / "regression_pipeline.jsonl",
         "known_gaps": ROOT / "datasets" / "ner" / "known_gaps.jsonl",
         "rule_eval": ROOT / "datasets" / "ner" / "rule_eval.jsonl",
     }

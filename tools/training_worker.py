@@ -236,6 +236,9 @@ def run_gate(candidate: Path, app_version: str) -> tuple[str, str]:
     训练 worker 默认放行回归固定集各 1 条 FP/FN——训练是迭代过程，小退化可接受；
     正式发版（release_worker）会用零容忍阈值再跑一次门禁。"""
     report_path = candidate / "gate_report.json"
+    # 全链路串类硬门禁：规则层 30 类 + NER 三类都由 regression_pipeline.jsonl 覆盖。
+    # 需要临时放宽时设 BIDREACT_GATE_PIPELINE=warn，属于审计事件，必须留下日志。
+    soft = os.environ.get("BIDREACT_GATE_PIPELINE", "").strip().lower() == "warn"
     command = [
         str(sys.executable), str(ROOT / "tools" / "release_gate.py"),
         "--model", str(candidate),
@@ -244,7 +247,14 @@ def run_gate(candidate: Path, app_version: str) -> tuple[str, str]:
         "--markdown", str(candidate / "GATE.md"),
         "--max-regression-fp", "1",
         "--max-regression-fn", "1",
+        "--max-pipeline-fp", "0",
+        "--max-pipeline-fn", "0",
+        "--max-pipeline-type-confusions", "0",
     ]
+    if soft:
+        print("[gate] 审计：全链路串类硬门禁临时关闭（BIDREACT_GATE_PIPELINE=warn）", flush=True)
+    else:
+        command.append("--enforce-pipeline")
     completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=3600)
     output = (completed.stdout or "").strip().splitlines()
     summary = output[-1] if output else ""

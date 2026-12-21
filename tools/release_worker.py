@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -305,6 +306,39 @@ def fail_release(base_url: str, token: str, release_no: str, note: str) -> None:
         print(f"[{release_no}] 上报失败状态出错：{exc}", flush=True)
 
 
+def run_release_gate(model_dir: Path, release_no: str) -> str:
+    """发版前零容忍门禁：规则层 30 类 + NER 三类 + 回归固定集。
+
+    与训练 worker 的区别：训练期允许回归固定集各 1 条 FP/FN，发版期不允许。
+    需要临时放宽时设 BIDREACT_GATE_PIPELINE=warn；这是审计事件，报告里会留
+    enforced=false，且终端必须打印告警，不允许静默放行。
+    """
+    soft = os.environ.get("BIDREACT_GATE_PIPELINE", "").strip().lower() == "warn"
+    command = [
+        sys.executable, str(ROOT / "tools" / "release_gate.py"),
+        "--model", str(model_dir),
+        "--output", str(model_dir / "gate_report.json"),
+        "--markdown", str(model_dir / "GATE.md"),
+        "--max-regression-fp", "0",
+        "--max-regression-fn", "0",
+        "--max-pipeline-fp", "0",
+        "--max-pipeline-fn", "0",
+        "--max-pipeline-type-confusions", "0",
+    ]
+    if soft:
+        print(f"[{release_no}] 审计：全链路串类硬门禁临时关闭"
+              f"（BIDREACT_GATE_PIPELINE=warn），报告记录 enforced=false", flush=True)
+    else:
+        command.append("--enforce-pipeline")
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=3600)
+    summary = (done.stdout or "").strip().splitlines()
+    summary = summary[-1] if summary else ""
+    if done.returncode != 0:
+        detail = (done.stderr or "")[-1500:] or summary
+        raise RuntimeError(f"发版门禁未通过：{detail}")
+    return summary
+
+
 def run_release(base_url: str, token: str, release: dict) -> None:
     release_no = str(release["release_no"])
     version = str(release["version"])
@@ -319,6 +353,9 @@ def run_release(base_url: str, token: str, release: dict) -> None:
         meter.report(8.5, "安装候选模型…")
         install_model(source, backup_dir)
         model_installed = True
+        meter.report(9.0, "运行发版门禁（规则层 30 类 + NER 三类）…")
+        gate_summary = run_release_gate(ROOT / "models" / "ner", release_no)
+        print(f"[{release_no}] 门禁通过：{gate_summary}", flush=True)
         meter.report(10.0, "更新版本号，准备打包…")
         webapp_original, spec_original = bump_version(version)
         meter.begin(22.0, step=0.2, interval=2.0)

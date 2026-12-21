@@ -29,7 +29,7 @@ import logging
 import re
 
 LOGGER = logging.getLogger(__name__)
-FILTER_VERSION = "v5"
+FILTER_VERSION = "v6"
 
 # =====================================================================
 # 词表（持续补充区——发现新误报先来这里加词）
@@ -72,6 +72,7 @@ PERSON_BLACKLIST = {
     "联系人", "经办人", "审核人", "批准人", "中国", "国家", "全国", "全球",
     "楼门长", "单栋", "成因", "总厚", "次梁", "每栋", "空鼓", "全覆盖",
     "勾缝", "危大", "支架",
+    "邓白氏",
     "国内", "国外", "上述", "以下",
     # 园林/绿化领域高频普通词：新领域冷启动兜底
     "乌桕", "叶女贞", "叶尖枯", "叶石楠", "叶蝉", "国槐", "夏轻剪",
@@ -89,8 +90,10 @@ COMPANY_BLACKLIST = {
     "全资子公司", "关联公司", "承接公司", "两家公司", "子公司", "母公司", "总公司",
     "该公司", "本公司", "各公司", "该集团", "本集团", "各集团",
     "有关公司", "相关公司", "有关单位", "相关单位", "各单位", "上述单位",
+    "合作银行", "授信银行", "开户银行", "开户行", "合作授信银行",
+    "被担保企业", "担保方", "反担保方", "合作方", "授信方",
     "本单位", "所属单位", "下属单位", "下属公司", "主持公司", "目标公司",
-    "标的公司", "存续公司", "新设公司", "有限责任公司", "股份有限公司",
+    "标的公司", "担保公司", "存续公司", "新设公司", "有限责任公司", "股份有限公司",
     "税务师事务所", "会计师事务所", "律师事务所",
     "燃气公司", "供水公司", "供电公司", "物业公司", "报告公司",
     "反馈至公司", "单笔超过5万元报公司", "方主动邀请公司",
@@ -103,6 +106,9 @@ COMPANY_BLACKLIST = {
     "调试需专业厂", "通知燃气公司", "部配合保险公司",
     "部驻地租用沿线闲置厂", "采用集中厂",
     "UPS厂", "大修按厂", "UPS厂家", "大修按厂家",
+    # 泛称动作短语（金融担保文档："下游设备厂""直接获得银行"——非实体泛词）
+    "下游设备厂", "上游设备厂", "下游厂商", "直接获得银行", "难以获得银行",
+    "直接取得银行", "向银行",
 }
 
 # 机构后缀（公司命中必须以此收尾——主动用少量召回换大量误报）
@@ -112,6 +118,9 @@ COMPANY_SUFFIX_ENDS = (
     "设计院", "支行", "分所", "分公司", "营业部",
     "妇幼保健院", "卫生院", "急救中心", "血站", "养老院",
     "厂", "矿", "场", "站", "队", "社", "馆", "园", "局", "委",
+    # 公共服务机构（招标人/交易平台常以「XX运营中心/XX交易中心」出现）；
+    # 泛称单字格（如「服务中心」）仍由 _valid_company_core 的长度校验拦掉
+    "运营中心", "交易中心", "管理中心", "服务中心",
     # 行业特征收尾词
     "科技", "咨询", "传媒", "物流", "贸易", "实业", "控股", "置业", "地产", "环保",
     "能源", "通信", "电子", "网络", "软件", "数据", "智能", "文化", "教育", "广告",
@@ -206,6 +215,17 @@ PERSON_ETHNIC_PAT = re.compile(r"^[\u4e00-\u9fa5·]{2,10}$")
 # PERSON 末尾序号（"路径一/路径二"——真人名极少以序号收尾）
 PERSON_TAIL_NUM_PAT = re.compile(r"[一二三四五六七八九十\d]$")
 
+# 模型会在数字串内部切碎片："23,000个"→"23"、"LC-004"→"004"、"低于45%"→"45"。
+# 数值类与编号类实体必须带单位/百分号/字母前缀才算完整形态；裸数字一律不单独成实体。
+NUMERIC_CATEGORIES = {
+    "AMOUNT", "CONTRACT", "REG_CAPITAL", "AMOUNT_DEPOSIT",
+    "RATIO_DERIVED", "RATIO_COST", "FINANCE_METRIC", "DATE",
+    "CODE", "DOCNO", "CERT", "FINANCE", "ORGCODE",
+}
+BARE_NUMBER_PAT = re.compile(r"^[\d.,，]+$")
+# 泛指主体带连词前缀（"如目标公司"）：剥掉连词后再查黑名单
+GENERIC_LEAD_CHARS = "如若该本对向由与和及将等经"
+
 
 # =====================================================================
 # 校验规则
@@ -281,6 +301,11 @@ def _keep_company(hit: dict) -> dict | None:
         return None
     if COMPANY_PHRASE_PAT.match(t):
         return None
+    core = t.lstrip(GENERIC_LEAD_CHARS)
+    if t in COMPANY_BLACKLIST or t in COMMON_BLACKLIST:
+        return None
+    if core != t and (core in COMPANY_BLACKLIST or core in COMMON_BLACKLIST):
+        return None
     linked = COMPANY_CONTEXT_LINK_PAT.match(t)
     if linked:
         trimmed = t[linked.end():]
@@ -334,6 +359,48 @@ def _keep_address(t: str) -> bool:
 # =====================================================================
 # 对外接口
 # =====================================================================
+def _is_number_fragment(hit: dict) -> bool:
+    """数值类命中是否只是数字串碎片（裸数字一律丢弃）。"""
+    if hit.get("category") not in NUMERIC_CATEGORIES:
+        return False
+    return bool(BARE_NUMBER_PAT.fullmatch((hit.get("text") or "").strip()))
+
+
+def _ascii_alnum(ch: str) -> bool:
+    return ch.isascii() and ch.isalnum()
+
+
+EMBEDDED_PAT = re.compile(r"^[A-Za-z0-9.,%％]+$")
+
+
+def _is_embedded_fragment(text: str, hit: dict) -> bool:
+    """命中是否被从更长的字母数字串里切开（"DN400"→"N400"、"2,000"→"000"）。
+
+    只判断纯字母数字形态；带中文的命中不参与，避免误砍真实主体。
+    """
+    t = (hit.get("text") or "").strip()
+    if not EMBEDDED_PAT.fullmatch(t):
+        return False
+    start, end = int(hit.get("start", -1)), int(hit.get("end", -1))
+    if start < 0 or end > len(text):
+        return False
+    left = text[start - 1] if start else ""
+    right = text[end] if end < len(text) else ""
+    if left and _ascii_alnum(left):
+        return True
+    if right and _ascii_alnum(right):
+        return True
+    if (left and left in "%％") or (right and right in "%％"):
+        return True
+    if (left and left in "-_/－—") or (right and right in "-_/－—"):
+        return True
+    if left and left in ",，." and start >= 2 and text[start - 2].isdigit():
+        return True
+    if right and right in ",，." and end + 1 < len(text) and text[end + 1].isdigit():
+        return True
+    return False
+
+
 def filter_hits(text: str, hits: list[dict]) -> list[dict]:
     """过滤 NER 命中。
 
@@ -351,6 +418,9 @@ def filter_hits(text: str, hits: list[dict]) -> list[dict]:
         if len(t) < 2:
             # 单字不构成完整实体（工作台账里的「路」「民」「目」等高频误报），全类别统一丢弃
             LOGGER.debug("NER 误报过滤: [%s] %s（单字）", cat, t)
+            continue
+        if _is_number_fragment(hit) or _is_embedded_fragment(text, hit):
+            LOGGER.debug("NER 误报过滤: [%s] %s（数字碎片）", cat, t)
             continue
         if cat == "COMPANY":
             fixed = _keep_company(hit)
