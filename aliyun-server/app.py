@@ -13,6 +13,7 @@ import random
 import re
 import secrets
 import sqlite3
+import urllib.error
 import urllib.request
 import uuid
 from contextlib import asynccontextmanager
@@ -3701,7 +3702,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!response.ok) { await noticeDialog({ title: "提交发版失败", message: payload.error || payload.detail || "提交发版失败", tone: "error" }); return; }
       await noticeDialog({
         title: "发版任务已创建",
-        message: `已创建发版任务：${(payload.release_nos || []).map((item) => `${item.platform === "windows" ? "Windows" : "macOS"} ${item.release_no}`).join("、") || payload.release_no}（版本 ${payload.version}）。${(payload.release_nos || []).length > 1 ? "两个平台各自打包上传，完成后客户端按自身平台检查更新。" : "该平台打包上传完成后，对应平台的官网入口与客户端即可更新。"}`,
+        message: `已创建发版任务：${(payload.release_nos || []).map((item) => `${item.platform === "windows" ? "Windows" : "macOS"} ${item.release_no}`).join("、") || payload.release_no}（版本 ${payload.version}）。${(payload.release_nos || []).length > 1 ? "macOS 用 release_worker 本地打包上传；Windows 已自动触发 GitHub 构建，完成后自动上传。" : "该平台打包上传完成后，对应平台的官网入口与客户端即可更新。"}`,
         tone: "success"
       });
       activeTable = "release_jobs";
@@ -5815,6 +5816,48 @@ def version_tuple(value: str) -> tuple[int, ...]:
     return tuple(int(number) for number in numbers) if numbers else (0,)
 
 
+GITHUB_DISPATCH_REPO = os.environ.get("GITHUB_DISPATCH_REPO", "wen134-123/Desensitization")
+GITHUB_DISPATCH_WORKFLOW = os.environ.get("GITHUB_DISPATCH_WORKFLOW", "windows-release.yml")
+GITHUB_DISPATCH_REF = os.environ.get("GITHUB_DISPATCH_REF", "main")
+
+
+def trigger_windows_build(version: str) -> tuple[bool, str]:
+    """触发 GitHub Actions 构建 Windows 安装包。
+
+    未配置 GITHUB_DISPATCH_TOKEN 或调用失败时只记录原因，不阻断发版任务创建。
+    """
+    token = os.environ.get("GITHUB_DISPATCH_TOKEN", "").strip()
+    if not token:
+        return False, "未配置 GITHUB_DISPATCH_TOKEN，请到 GitHub Actions 手动触发构建"
+    payload = json.dumps({
+        "ref": GITHUB_DISPATCH_REF,
+        "inputs": {"version": version, "upload": "true"},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{GITHUB_DISPATCH_REPO}"
+        f"/actions/workflows/{GITHUB_DISPATCH_WORKFLOW}/dispatches",
+        data=payload,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "bidredact-release",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            if response.status in (201, 204):
+                return True, f"已触发 GitHub 构建 Windows {version}"
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:160]
+        return False, f"触发 GitHub 构建失败：HTTP {exc.code} {detail}"
+    except Exception as exc:  # 网络异常只记录，发版任务保持可用
+        return False, f"触发 GitHub 构建失败：{exc}"
+    return False, "触发 GitHub 构建失败：未知响应"
+
+
 @app.post("/api/v1/admin/training/jobs/{job_no}/release")
 def create_release_job(
     job_no: str,
@@ -5842,11 +5885,6 @@ def create_release_job(
                WHERE job_no = ? AND status != 'failed'""",
             (normalized,),
         ).fetchall()
-        if any(row["status"] in ("pending", "running") for row in existing):
-            raise HTTPException(
-                status_code=409,
-                detail=f"该训练任务已有进行中的发版任务：{next(r['release_no'] for r in existing if r['status'] in ('pending', 'running'))}",
-            )
         requested = list(dict.fromkeys(platform for platform in payload.platforms if platform in RELEASE_PLATFORMS))
         if payload.platforms and not requested:
             raise HTTPException(status_code=400, detail="无效的平台，仅支持 macos / windows")
@@ -5908,6 +5946,14 @@ def create_release_job(
                      compact(payload.notes, 1000) or None, job["model_output"], timestamp),
                 )
                 release_nos.append({"release_no": release_no, "platform": platform})
+            windows_task = next((item for item in release_nos if item["platform"] == "windows"), None)
+            if windows_task is not None:
+                # 自动触发 GitHub Actions 构建 Windows 安装包，后台点一次即可双平台发版
+                dispatched, dispatch_note = trigger_windows_build(payload.version)
+                connection.execute(
+                    "UPDATE release_jobs SET progress_note = ? WHERE release_no = ?",
+                    (dispatch_note, windows_task["release_no"]),
+                )
     finally:
         connection.close()
     return {
