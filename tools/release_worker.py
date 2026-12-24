@@ -458,6 +458,28 @@ def run_release(base_url: str, token: str, release: dict) -> None:
             (ARTIFACT_ROOT / f"{job_no}.zip").unlink(missing_ok=True)
 
 
+def run_upload_prebuilt(base_url: str, token: str, release: dict, package: Path) -> None:
+    """安装包已在别处构建好（例如 GitHub Actions）时：跳过下载/门禁/打包，直接上传。"""
+    release_no = str(release["release_no"])
+    platform = str(release.get("platform") or default_platform())
+    meter = ReleaseProgress(base_url, token, release_no)
+    try:
+        if not package.is_file():
+            raise RuntimeError(f"安装包不存在：{package}")
+        print(f"[{release_no}] 使用已有构建产物 {package.name}", flush=True)
+        meter.report(10.0, "使用已有构建产物…")
+        release["sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
+        meter.report(96.0, f"上传安装包 {package.name}…")
+        meter.raise_ceiling(99.5)
+        upload_release(base_url, token, release, package, platform, meter)
+        print(f"[{release_no}] 发版完成：{release['version']}（{platform}）", flush=True)
+    except Exception as exc:
+        fail_release(base_url, token, release_no, str(exc))
+        print(f"[{release_no}] 发版失败：{exc}", flush=True)
+    finally:
+        meter.stop()
+
+
 def default_platform() -> str:
     if sys.platform == "darwin":
         return "macos"
@@ -471,6 +493,8 @@ def main() -> None:
     parser.add_argument("--base-url", default=os.environ.get("BIDREACT_TRAINING_URL", ""))
     parser.add_argument("--token", default=os.environ.get("BIDREACT_TRAINING_TOKEN", ""))
     parser.add_argument("--platform", choices=("macos", "windows"), default=default_platform())
+    parser.add_argument("--package", default="",
+                        help="直接上传已构建好的安装包（跳过门禁与打包），供 CI 使用")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
@@ -509,10 +533,12 @@ def main() -> None:
                 return
             time.sleep(args.interval)
             continue
-        run_release(base_url, token, release)
+        if args.package:
+            run_upload_prebuilt(base_url, token, release, Path(args.package))
+        else:
+            run_release(base_url, token, release)
         if args.once:
             return
-
 
 if __name__ == "__main__":
     main()

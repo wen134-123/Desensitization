@@ -1,0 +1,98 @@
+name: Windows 客户端发版
+
+# 用 GitHub 的 windows 运行器构建 Windows 安装包，无需本地 Windows 电脑。
+#
+# 用法（推荐）：
+#   1. 后台「模型训练」页点「提交发版」/「补发 Windows」，生成待领取的 Windows 发版任务
+#   2. 本仓库 Actions → 「Windows 客户端发版」→ Run workflow → 填版本号（与发版任务一致）
+#   3. 构建完成后自动上传到发版服务，官网与 Windows 客户端随即更新
+#
+# 也可以推 tag 触发：git tag v1.0.63 && git push Desensitization v1.0.63
+#
+# 需要配置的仓库 Secret：
+#   BIDREACT_TRAINING_TOKEN  服务端 .env 里的 TRAINING_WORKER_TOKEN（不上传可留空）
+# 可选 Repository variable：
+#   BIDREACT_TRAINING_URL    默认 https://sxwork.top
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（例如 1.0.63，需与后台发版任务一致）"
+        required: true
+        type: string
+      upload:
+        description: "构建后自动上传到发版服务"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 构建 Windows 安装包
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      BIDREACT_TRAINING_URL: ${{ vars.BIDREACT_TRAINING_URL || 'https://sxwork.top' }}
+      BIDREACT_TRAINING_TOKEN: ${{ secrets.BIDREACT_TRAINING_TOKEN }}
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: 安装 Inno Setup 6
+        run: choco install innosetup --no-progress -y
+
+      - name: 安装构建依赖
+        shell: pwsh
+        run: |
+          python -m venv .venv-build
+          .\.venv-build\Scripts\python.exe -m pip install -U pip wheel
+          .\.venv-build\Scripts\python.exe -m pip install -r requirements.txt -r requirements-build.txt pillow
+
+      - name: 解析版本号
+        id: version
+        shell: pwsh
+        run: |
+          $v = "${{ inputs.version }}"
+          if (-not $v) { $v = "${{ github.ref_name }}" -replace '^v', '' }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "版本号格式错误：$v（应为 x.y.z）" }
+          "value=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "BIDREACT_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: PyInstaller + Inno Setup 打包
+        shell: pwsh
+        run: ./build_windows.ps1 -Version $env:BIDREACT_VERSION -SkipDeps
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: BidRedact-Setup-${{ steps.version.outputs.value }}
+          path: dist/BidRedact-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 上传到发版服务（官网与客户端同步）
+        if: ${{ env.BIDREACT_TRAINING_TOKEN != '' && (github.event_name == 'push' || inputs.upload) }}
+        shell: pwsh
+        run: |
+          python tools/release_worker.py --once --platform windows --package "dist/BidRedact-Setup-$env:BIDREACT_VERSION.exe"
+
+      - name: 未配置 token 时的提示
+        if: ${{ env.BIDREACT_TRAINING_TOKEN == '' }}
+        shell: pwsh
+        run: |
+          Write-Host "未配置 BIDREACT_TRAINING_TOKEN，本次只产出安装包，不上传。"
+          Write-Host "在仓库 Settings → Secrets and variables → Actions 添加该 secret 后即可自动上传。"
