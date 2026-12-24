@@ -458,7 +458,7 @@ def run_release(base_url: str, token: str, release: dict) -> None:
             (ARTIFACT_ROOT / f"{job_no}.zip").unlink(missing_ok=True)
 
 
-def run_upload_prebuilt(base_url: str, token: str, release: dict, package: Path) -> None:
+def run_upload_prebuilt(base_url: str, token: str, release: dict, package: Path) -> bool:
     """安装包已在别处构建好（例如 GitHub Actions）时：跳过下载/门禁/打包，直接上传。"""
     release_no = str(release["release_no"])
     platform = str(release.get("platform") or default_platform())
@@ -473,9 +473,11 @@ def run_upload_prebuilt(base_url: str, token: str, release: dict, package: Path)
         meter.raise_ceiling(99.5)
         upload_release(base_url, token, release, package, platform, meter)
         print(f"[{release_no}] 发版完成：{release['version']}（{platform}）", flush=True)
+        return True
     except Exception as exc:
         fail_release(base_url, token, release_no, str(exc))
         print(f"[{release_no}] 发版失败：{exc}", flush=True)
+        return False
     finally:
         meter.stop()
 
@@ -534,7 +536,8 @@ def main() -> None:
             time.sleep(args.interval)
             continue
         if args.package:
-            run_upload_prebuilt(base_url, token, release, Path(args.package))
+            if not run_upload_prebuilt(base_url, token, release, Path(args.package)):
+                raise SystemExit(1)
         else:
             run_release(base_url, token, release)
         if args.once:
