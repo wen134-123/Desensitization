@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-18T18:38:08",
+  "generated_at": "2026-12-24T14:54:53",
   "app_version": "1.0.20",
-  "model_version": "v-TR-20261218-791301",
+  "model_version": "v-TR-20261224-218452",
   "filter_version": "v6",
   "dataset": "datasets/ner/holdout.jsonl",
   "golden_dataset": "datasets/ner/eval/golden_real.jsonl",
@@ -33,19 +33,19 @@
     },
     "metrics": {
       "COMPANY": {
-        "precision": 0.9865525672371638,
+        "precision": 0.9841463414634146,
         "recall": 0.9372822299651568,
-        "f1": 0.9612864800476474,
+        "f1": 0.9601427721594289,
         "tp": 807,
-        "fp": 11,
+        "fp": 13,
         "fn": 54
       },
       "PERSON": {
-        "precision": 0.9802904564315352,
+        "precision": 0.984375,
         "recall": 0.9989429175475687,
-        "f1": 0.9895287958115183,
+        "f1": 0.9916054564533054,
         "tp": 945,
-        "fp": 19,
+        "fp": 15,
         "fn": 1
       },
       "PHONE": {
@@ -149,7 +149,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 9,
+        "fp": 12,
         "fn": 0
       },
       "GOV_UNIT": {
@@ -213,7 +213,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 0,
+        "fp": 3,
         "fn": 0
       },
       "PROJECTNAME": {
@@ -284,11 +284,11 @@
           "fn": 7
         },
         "PERSON": {
-          "precision": 0.9739130434782609,
+          "precision": 0.9824561403508771,
           "recall": 1.0,
-          "f1": 0.986784140969163,
+          "f1": 0.9911504424778761,
           "tp": 112,
-          "fp": 3,
+          "fp": 2,
           "fn": 0
         },
         "PHONE": {
@@ -392,7 +392,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 2,
+          "fp": 1,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -634,7 +634,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 2,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -768,11 +768,11 @@
           "fn": 5
         },
         "PERSON": {
-          "precision": 0.9824561403508771,
+          "precision": 0.9911504424778761,
           "recall": 1.0,
-          "f1": 0.9911504424778761,
+          "f1": 0.9955555555555555,
           "tp": 112,
-          "fp": 2,
+          "fp": 1,
           "fn": 0
         },
         "PHONE": {
@@ -940,7 +940,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 0,
+          "fp": 1,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1002,19 +1002,19 @@
       },
       "trade_cross_border": {
         "COMPANY": {
-          "precision": 0.9907407407407407,
+          "precision": 0.981651376146789,
           "recall": 0.9224137931034483,
-          "f1": 0.9553571428571429,
+          "f1": 0.951111111111111,
           "tp": 107,
-          "fp": 1,
+          "fp": 2,
           "fn": 9
         },
         "PERSON": {
-          "precision": 0.9914529914529915,
+          "precision": 0.9830508474576272,
           "recall": 1.0,
-          "f1": 0.9957081545064378,
+          "f1": 0.9914529914529915,
           "tp": 116,
-          "fp": 1,
+          "fp": 2,
           "fn": 0
         },
         "PHONE": {
@@ -1182,7 +1182,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 0,
+          "fp": 1,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1360,7 +1360,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 2,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1424,7 +1424,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 0,
+          "fp": 1,
           "fn": 0
         },
         "PROJECTNAME": {
@@ -1494,11 +1494,11 @@
           "fn": 4
         },
         "PERSON": {
-          "precision": 0.984375,
+          "precision": 0.9767441860465116,
           "recall": 1.0,
-          "f1": 0.9921259842519685,
+          "f1": 0.988235294117647,
           "tp": 126,
-          "fp": 2,
+          "fp": 3,
           "fn": 0
         },
         "PHONE": {
@@ -1602,7 +1602,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 2,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1736,11 +1736,11 @@
           "fn": 5
         },
         "PERSON": {
-          "precision": 0.9629629629629629,
+          "precision": 0.9811320754716981,
           "recall": 0.9904761904761905,
-          "f1": 0.9765258215962442,
+          "f1": 0.9857819905213271,
           "tp": 104,
-          "fp": 4,
+          "fp": 2,
           "fn": 1
         },
         "PHONE": {
@@ -1844,7 +1844,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 1,
+          "fp": 2,
           "fn": 0
         },
         "GOV_UNIT": {
@@ -1970,19 +1970,19 @@
       },
       "government_it": {
         "COMPANY": {
-          "precision": 1.0,
+          "precision": 0.9888888888888889,
           "recall": 0.89,
-          "f1": 0.9417989417989417,
+          "f1": 0.9368421052631579,
           "tp": 89,
-          "fp": 0,
+          "fp": 1,
           "fn": 11
         },
         "PERSON": {
-          "precision": 0.9798657718120806,
+          "precision": 0.9931972789115646,
           "recall": 1.0,
-          "f1": 0.9898305084745762,
+          "f1": 0.9965870307167235,
           "tp": 146,
-          "fp": 3,
+          "fp": 1,
           "fn": 0
         },
         "PHONE": {
@@ -2256,27 +2256,15 @@
       },
       {
         "domain": "bidding_finance",
+        "text": "电力电缆 YJV-4×10 规格 100 米，需附出厂检验报告，投标文件清单已列明",
+        "prediction": "YJV-4×10",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "bidding_finance",
         "text": "进场车辆车牌号京A10000，车型五菱宏光，项目经理登记后放行",
         "prediction": "五菱宏光",
         "category": "PERSON"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
-        "prediction": "天锦",
-        "category": "PERSON"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
-        "prediction": "兰 3",
-        "category": "MATERIAL_SPEC"
-      },
-      {
-        "domain": "bidding_finance",
-        "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
-        "prediction": "N50-PN10",
-        "category": "MATERIAL_SPEC"
       },
       {
         "domain": "finance_audit",
@@ -2286,20 +2274,32 @@
       },
       {
         "domain": "finance_audit",
+        "text": "本科目涉及记账凭证编号 HT-2026-1330，请按表 5 填报",
+        "prediction": "6-",
+        "category": "DOCNO"
+      },
+      {
+        "domain": "finance_audit",
+        "text": "电力电缆 YJV-4×12 规格 102 米，需附出厂检验报告，审计工作底稿清单已列明",
+        "prediction": "YJV-4×12 规格",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "finance_audit",
         "text": "进场车辆车牌号粤A11954，车型东风天锦，财务负责人登记后放行",
         "prediction": "东风天锦",
         "category": "PERSON"
       },
       {
-        "domain": "finance_audit",
-        "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场",
-        "prediction": "欧曼",
-        "category": "PERSON"
+        "domain": "government_it",
+        "text": "国家知识产权局，相关材料已归档。",
+        "prediction": "国家知识产权局",
+        "category": "COMPANY"
       },
       {
-        "domain": "finance_audit",
-        "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明",
-        "prediction": "N52-PN12",
+        "domain": "government_it",
+        "text": "电力电缆 YJV-4×10 规格 106 米，需附出厂检验报告，运维手册清单已列明",
+        "prediction": "YJV-4×10",
         "category": "MATERIAL_SPEC"
       },
       {
@@ -2309,28 +2309,22 @@
         "category": "PERSON"
       },
       {
-        "domain": "government_it",
-        "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
-        "prediction": "依维柯",
-        "category": "PERSON"
-      },
-      {
-        "domain": "government_it",
-        "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
-        "prediction": "宏光",
-        "category": "PERSON"
-      },
-      {
-        "domain": "government_it",
-        "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明",
-        "prediction": "N56-PN16",
-        "category": "MATERIAL_SPEC"
-      },
-      {
         "domain": "hr_organization",
         "text": "川A16252（依维柯）于9时进场，随车单据齐全",
         "prediction": "依维柯",
         "category": "PERSON"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
+        "prediction": "YJV-4×15",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "hr_organization",
+        "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
+        "prediction": "105",
+        "category": "MATERIAL_SPEC"
       },
       {
         "domain": "hr_organization",
@@ -2340,9 +2334,9 @@
       },
       {
         "domain": "hr_organization",
-        "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
-        "prediction": "N55-PN15",
-        "category": "MATERIAL_SPEC"
+        "text": "进场车辆车牌号浙A14885，车型重汽豪沃，部门负责人登记后放行",
+        "prediction": "豪沃",
+        "category": "PERSON"
       },
       {
         "domain": "intellectual_property",
@@ -2352,27 +2346,21 @@
       },
       {
         "domain": "intellectual_property",
-        "text": "本条适用于申请人、许可方及其他相关主体",
-        "prediction": "许可方",
-        "category": "PERSON"
+        "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明",
+        "prediction": "YJV-4×11",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "intellectual_property",
+        "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明",
+        "prediction": "107",
+        "category": "MATERIAL_SPEC"
       },
       {
         "domain": "intellectual_property",
         "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记",
         "prediction": "东风天锦",
         "category": "PERSON"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
-        "prediction": "江铃顺达",
-        "category": "PERSON"
-      },
-      {
-        "domain": "intellectual_property",
-        "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明",
-        "prediction": "N57-PN17",
-        "category": "MATERIAL_SPEC"
       },
       {
         "domain": "legal",
@@ -2394,8 +2382,20 @@
       },
       {
         "domain": "legal",
+        "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明",
+        "prediction": "101",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "legal",
+        "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明",
+        "prediction": "JV-4×11",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "legal",
         "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
-        "prediction": "天锦",
+        "prediction": "风天锦",
         "category": "PERSON"
       },
       {
@@ -2411,22 +2411,34 @@
         "category": "PERSON"
       },
       {
-        "domain": "legal",
-        "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
-        "prediction": "N51-PN11",
+        "domain": "medical_health",
+        "text": "本科室涉及检验报告编号 HT-2026-1592，请按表 5 填报",
+        "prediction": "-2026-",
+        "category": "DOCNO"
+      },
+      {
+        "domain": "medical_health",
+        "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
+        "prediction": "104",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "medical_health",
+        "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
+        "prediction": "JV-4×14",
         "category": "MATERIAL_SPEC"
       },
       {
         "domain": "medical_health",
         "text": "送货车川A16642（依维柯），载14件，卸货后离场",
-        "prediction": "依维柯",
+        "prediction": "维柯",
         "category": "PERSON"
       },
       {
-        "domain": "medical_health",
-        "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明",
-        "prediction": "N54-PN14",
-        "category": "MATERIAL_SPEC"
+        "domain": "trade_cross_border",
+        "text": "中国律师协会，应按制度执行。",
+        "prediction": "中国律师协会",
+        "category": "COMPANY"
       },
       {
         "domain": "trade_cross_border",
@@ -2436,15 +2448,27 @@
       },
       {
         "domain": "trade_cross_border",
+        "text": "本批次涉及提单编号 HT-2026-1461，请按表 5 填报",
+        "prediction": "6-",
+        "category": "DOCNO"
+      },
+      {
+        "domain": "trade_cross_border",
+        "text": "电力电缆 YJV-4×13 规格 103 米，需附出厂检验报告，报关单清单已列明",
+        "prediction": "YJV-4×13",
+        "category": "MATERIAL_SPEC"
+      },
+      {
+        "domain": "trade_cross_border",
         "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
         "prediction": "依维柯",
         "category": "PERSON"
       },
       {
         "domain": "trade_cross_border",
-        "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明",
-        "prediction": "N53-PN13",
-        "category": "MATERIAL_SPEC"
+        "text": "鲁A14298（福田欧曼）于9时进场，随车单据齐全",
+        "prediction": "欧曼",
+        "category": "PERSON"
       }
     ],
     "false_negatives": [
@@ -2780,8 +2804,8 @@
       }
     ],
     "fp_breakdown": {
-      "key_ner_count": 30,
-      "rule_layer_count": 9,
+      "key_ner_count": 28,
+      "rule_layer_count": 15,
       "key_ner": [
         {
           "domain": "bidding_finance",
@@ -2832,12 +2856,6 @@
           "category": "PERSON"
         },
         {
-          "domain": "bidding_finance",
-          "text": "送货车粤A12734（东风天锦），载14件，卸货后离场",
-          "prediction": "天锦",
-          "category": "PERSON"
-        },
-        {
           "domain": "finance_audit",
           "text": "中国注册会计师协会。",
           "prediction": "中国注册会计师协会",
@@ -2850,27 +2868,15 @@
           "category": "PERSON"
         },
         {
-          "domain": "finance_audit",
-          "text": "送货车鲁A14688（福田欧曼），载14件，卸货后离场",
-          "prediction": "欧曼",
-          "category": "PERSON"
+          "domain": "government_it",
+          "text": "国家知识产权局，相关材料已归档。",
+          "prediction": "国家知识产权局",
+          "category": "COMPANY"
         },
         {
           "domain": "government_it",
           "text": "车牌号沪A19963的江铃顺达在门前等候，未办理入场登记",
           "prediction": "江铃顺达",
-          "category": "PERSON"
-        },
-        {
-          "domain": "government_it",
-          "text": "进场车辆车牌号川A15862，车型依维柯，系统管理员登记后放行",
-          "prediction": "依维柯",
-          "category": "PERSON"
-        },
-        {
-          "domain": "government_it",
-          "text": "送货车京A18596（五菱宏光），载14件，卸货后离场",
-          "prediction": "宏光",
           "category": "PERSON"
         },
         {
@@ -2886,6 +2892,12 @@
           "category": "PERSON"
         },
         {
+          "domain": "hr_organization",
+          "text": "进场车辆车牌号浙A14885，车型重汽豪沃，部门负责人登记后放行",
+          "prediction": "豪沃",
+          "category": "PERSON"
+        },
+        {
           "domain": "intellectual_property",
           "text": "京A18206（五菱宏光）于9时进场，随车单据齐全",
           "prediction": "宏光",
@@ -2893,20 +2905,8 @@
         },
         {
           "domain": "intellectual_property",
-          "text": "本条适用于申请人、许可方及其他相关主体",
-          "prediction": "许可方",
-          "category": "PERSON"
-        },
-        {
-          "domain": "intellectual_property",
           "text": "车牌号粤A20940的东风天锦在门前等候，未办理入场登记",
           "prediction": "东风天锦",
-          "category": "PERSON"
-        },
-        {
-          "domain": "intellectual_property",
-          "text": "送货车沪A19573（江铃顺达），载14件，卸货后离场",
-          "prediction": "江铃顺达",
           "category": "PERSON"
         },
         {
@@ -2930,7 +2930,7 @@
         {
           "domain": "legal",
           "text": "粤A12344（东风天锦）于9时进场，随车单据齐全",
-          "prediction": "天锦",
+          "prediction": "风天锦",
           "category": "PERSON"
         },
         {
@@ -2948,8 +2948,14 @@
         {
           "domain": "medical_health",
           "text": "送货车川A16642（依维柯），载14件，卸货后离场",
-          "prediction": "依维柯",
+          "prediction": "维柯",
           "category": "PERSON"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "中国律师协会，应按制度执行。",
+          "prediction": "中国律师协会",
+          "category": "COMPANY"
         },
         {
           "domain": "trade_cross_border",
@@ -2962,68 +2968,111 @@
           "text": "车牌号川A17032的依维柯在门前等候，未办理入场登记",
           "prediction": "依维柯",
           "category": "PERSON"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "鲁A14298（福田欧曼）于9时进场，随车单据齐全",
+          "prediction": "欧曼",
+          "category": "PERSON"
         }
       ],
       "rule_layer": [
         {
           "domain": "bidding_finance",
-          "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
-          "prediction": "兰 3",
-          "category": "MATERIAL_SPEC"
-        },
-        {
-          "domain": "bidding_finance",
-          "text": "采购 DN50-PN10 碳钢法兰 3 片，随货提供合格证，投标文件清单已列明",
-          "prediction": "N50-PN10",
+          "text": "电力电缆 YJV-4×10 规格 100 米，需附出厂检验报告，投标文件清单已列明",
+          "prediction": "YJV-4×10",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "finance_audit",
-          "text": "采购 DN52-PN12 碳钢法兰 5 片，随货提供合格证，审计工作底稿清单已列明",
-          "prediction": "N52-PN12",
+          "text": "本科目涉及记账凭证编号 HT-2026-1330，请按表 5 填报",
+          "prediction": "6-",
+          "category": "DOCNO"
+        },
+        {
+          "domain": "finance_audit",
+          "text": "电力电缆 YJV-4×12 规格 102 米，需附出厂检验报告，审计工作底稿清单已列明",
+          "prediction": "YJV-4×12 规格",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "government_it",
-          "text": "采购 DN56-PN16 碳钢法兰 4 片，随货提供合格证，运维手册清单已列明",
-          "prediction": "N56-PN16",
+          "text": "电力电缆 YJV-4×10 规格 106 米，需附出厂检验报告，运维手册清单已列明",
+          "prediction": "YJV-4×10",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "hr_organization",
-          "text": "采购 DN55-PN15 碳钢法兰 3 片，随货提供合格证，考勤记录清单已列明",
-          "prediction": "N55-PN15",
+          "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
+          "prediction": "YJV-4×15",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "hr_organization",
+          "text": "电力电缆 YJV-4×15 规格 105 米，需附出厂检验报告，考勤记录清单已列明",
+          "prediction": "105",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "intellectual_property",
-          "text": "采购 DN57-PN17 碳钢法兰 5 片，随货提供合格证，权利要求书清单已列明",
-          "prediction": "N57-PN17",
+          "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明",
+          "prediction": "YJV-4×11",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "intellectual_property",
+          "text": "电力电缆 YJV-4×11 规格 107 米，需附出厂检验报告，权利要求书清单已列明",
+          "prediction": "107",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "legal",
-          "text": "采购 DN51-PN11 碳钢法兰 4 片，随货提供合格证，起诉状清单已列明",
-          "prediction": "N51-PN11",
+          "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明",
+          "prediction": "101",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "legal",
+          "text": "电力电缆 YJV-4×11 规格 101 米，需附出厂检验报告，起诉状清单已列明",
+          "prediction": "JV-4×11",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "medical_health",
-          "text": "采购 DN54-PN14 碳钢法兰 7 片，随货提供合格证，病历记录清单已列明",
-          "prediction": "N54-PN14",
+          "text": "本科室涉及检验报告编号 HT-2026-1592，请按表 5 填报",
+          "prediction": "-2026-",
+          "category": "DOCNO"
+        },
+        {
+          "domain": "medical_health",
+          "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
+          "prediction": "104",
+          "category": "MATERIAL_SPEC"
+        },
+        {
+          "domain": "medical_health",
+          "text": "电力电缆 YJV-4×14 规格 104 米，需附出厂检验报告，病历记录清单已列明",
+          "prediction": "JV-4×14",
           "category": "MATERIAL_SPEC"
         },
         {
           "domain": "trade_cross_border",
-          "text": "采购 DN53-PN13 碳钢法兰 6 片，随货提供合格证，报关单清单已列明",
-          "prediction": "N53-PN13",
+          "text": "本批次涉及提单编号 HT-2026-1461，请按表 5 填报",
+          "prediction": "6-",
+          "category": "DOCNO"
+        },
+        {
+          "domain": "trade_cross_border",
+          "text": "电力电缆 YJV-4×13 规格 103 米，需附出厂检验报告，报关单清单已列明",
+          "prediction": "YJV-4×13",
           "category": "MATERIAL_SPEC"
         }
       ],
       "by_category": {
-        "COMPANY": 11,
-        "PERSON": 19,
-        "MATERIAL_SPEC": 9
+        "COMPANY": 13,
+        "PERSON": 15,
+        "MATERIAL_SPEC": 12,
+        "DOCNO": 3
       }
     },
     "fn_breakdown": {
@@ -3482,7 +3531,7 @@
         "recall": 0.0,
         "f1": 0.0,
         "tp": 0,
-        "fp": 0,
+        "fp": 1,
         "fn": 0
       },
       "AMOUNT_DEPOSIT": {
@@ -3725,7 +3774,7 @@
           "recall": 0.0,
           "f1": 0.0,
           "tp": 0,
-          "fp": 0,
+          "fp": 1,
           "fn": 0
         },
         "AMOUNT_DEPOSIT": {
@@ -5560,14 +5609,30 @@
         }
       }
     },
-    "false_positives": [],
+    "false_positives": [
+      {
+        "domain": "bidding_finance",
+        "text": "采购预算为八十六万元，服务时间为一年，评审得分与合同估算金额均出现在公示正文。",
+        "prediction": "六万",
+        "category": "REG_CAPITAL"
+      }
+    ],
     "false_negatives": [],
     "fp_breakdown": {
       "key_ner_count": 0,
-      "rule_layer_count": 0,
+      "rule_layer_count": 1,
       "key_ner": [],
-      "rule_layer": [],
-      "by_category": {}
+      "rule_layer": [
+        {
+          "domain": "bidding_finance",
+          "text": "采购预算为八十六万元，服务时间为一年，评审得分与合同估算金额均出现在公示正文。",
+          "prediction": "六万",
+          "category": "REG_CAPITAL"
+        }
+      ],
+      "by_category": {
+        "REG_CAPITAL": 1
+      }
     },
     "fn_breakdown": {
       "key_ner_count": 0,
@@ -5578,9 +5643,9 @@
     }
   },
   "macro": {
-    "macro_f1": 0.9836050919530552,
+    "macro_f1": 0.9839160762042448,
     "worst_category": "COMPANY",
-    "worst_f1": 0.9612864800476474,
+    "worst_f1": 0.9601427721594289,
     "categories": 3
   },
   "regression_cases": {
@@ -5772,8 +5837,8 @@
   },
   "regression": {
     "passed": true,
-    "duration_seconds": 0.148,
-    "stdout": " 第二轮基准二：公司误报（16 例，过滤或裁边）===\n[PASS] R2-C1: [COMPANY]「全资子公司」 预期过滤\n[PASS] R2-C2: [COMPANY]「关联公司」 预期过滤\n[PASS] R2-C3: [COMPANY]「同一控制下全资子公司」 预期过滤\n[PASS] R2-C4: [COMPANY]「两家公司」 预期过滤\n[PASS] R2-C5: [COMPANY]「两家同属招商中铁 100% 直接控制的全资子公司」 预期过滤\n[PASS] R2-C6: [COMPANY]「基于两公司」 预期过滤\n[PASS] R2-C7: 「完成后神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C8: 「完成神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C9: [COMPANY]「已於二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R2-C10: [COMPANY]「截图须显示事务所」 预期过滤\n[PASS] R2-C11: [COMPANY]「承接公司」 预期过滤\n[PASS] R2-C12: [COMPANY]「至少完成过 11 个公司」 预期过滤\n[PASS] R2-C13: 「需要榆林公司」→ 裁边保留「榆林公司」\n[PASS] R2-C14: 「参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C15: 「即时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C16: 「尚未准备至神佳米公司」→ 裁边保留「神佳米公司」\n=== 第二轮基准三：地址误报（18 例，全过滤）===\n[PASS] R2-A1: [ADDRESS]「准确把握项目思路」 预期过滤\n[PASS] R2-A2: [ADDRESS]「把握与特殊性税务处理两条路」 预期过滤\n[PASS] R2-A3: [ADDRESS]「同处陕西高速公路」 预期过滤\n[PASS] R2-A4: [ADDRESS]「吸收合并思路」 预期过滤\n[PASS] R2-A5: [ADDRESS]「吸收合并背景」 预期过滤\n[PASS] R2-A6: [ADDRESS]「对本项目的思路」 预期过滤\n[PASS] R2-A7: [ADDRESS]「并非简单具备高速路口径」 预期过滤\n[PASS] R2-A8: [ADDRESS]「并单换具备高速公路」 预期过滤\n[PASS] R2-A9: [ADDRESS]「序号 8 为高速公路」 预期过滤\n[PASS] R2-A10: [ADDRESS]「我方未被纳入招商局公路」 预期过滤\n[PASS] R2-A11: [ADDRESS]「方案设计中可形成两种企业所得税」 预期过滤\n[PASS] R2-A12: [ADDRESS]「晋冀高速路、晋冀高速有限责任公司吸收合并晋路」 预期过滤\n[PASS] R2-A13: [ADDRESS]「晋冀高速吸收合并路」 预期过滤\n[PASS] R2-A14: [ADDRESS]「正是判断税务处理思路」 预期过滤\n[PASS] R2-A15: [ADDRESS]「涉及高速公路」 预期过滤\n[PASS] R2-A16: [ADDRESS]「免费高速专项」 预期过滤\n[PASS] R2-A17: [ADDRESS]「里程与关键路径」 预期过滤\n[PASS] R2-A18: [ADDRESS]「陕西榆神高速公路（采购已书面告知）」 预期过滤\n=== 第三轮基准（2026-11-23 新增误报，全过滤）===\n[PASS] R3-C17: [COMPANY]「此处粘贴团队成员公司」 预期过滤\n[PASS] R3-C18: [COMPANY]「曹有限公司」 预期过滤\n[PASS] R3-C19: [COMPANY]「下属公司」 预期过滤\n[PASS] R3-C20: [COMPANY]「已于二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R3-A19: [ADDRESS]「先与主管税务机关就适用路径」 预期过滤\n[PASS] R3-A20: [ADDRESS]「本项目在企业所得税上存在两条可选路」 预期过滤\n[PASS] R3-A21: [ADDRESS]「与企业所得税处理思路」 预期过滤\n[PASS] R3-A22: [ADDRESS]「涉及高速公路论证」 预期过滤\n=== 第四轮基准（规则层同步误报，过滤或裁边）===\n[PASS] R4-P1: [PERSON]「金额页」 预期过滤\n[PASS] R4-C1: [COMPANY]「主持公司」 预期过滤\n[PASS] R4-C2: 「合同签订日至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C3: [COMPANY]「有限责任公司」 预期过滤\n[PASS] R4-C4: [COMPANY]「下属公司」 预期过滤\n[PASS] R4-C5: [COMPANY]「税务师事务所」 预期过滤\n[PASS] R4-C6: [COMPANY]「人陈立恒系某某某某某某某某某某某某某某」 预期过滤\n[PASS] R4-C7: 「列入招商局公路网络科技控股有限公司」→ 裁边保留「招商局公路网络科技控股有限公司」\n[PASS] R4-C8: 「前准备至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C9: 「即同时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-C10: 「名义参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-A1: [ADDRESS]「先与主管区县税务机关就适用路」 预期过滤\n[PASS] R4-A2: [ADDRESS]「负责神木至佳县路」 预期过滤\n=== 正例基准（10 例真实体，全保留）===\n[PASS] OK-1: [PERSON]「张伟」 预期保留\n[PASS] OK-2: [PERSON]「欧阳文山」 预期保留\n[PASS] OK-3: [PERSON]「阿依古丽·买买提」 预期保留\n[PASS] OK-4: [COMPANY]「华信科技有限公司」 预期保留\n[PASS] OK-5: [COMPANY]「中建三局集团有限公司」 预期保留\n[PASS] OK-6: [COMPANY]「晋冀高速有限责任公司」 预期保留\n[PASS] OK-7: [COMPANY]「招商局集团」 预期保留\n[PASS] OK-8: [ADDRESS]「北京市海淀区中关村大街27号」 预期保留\n[PASS] OK-9: [ADDRESS]「杭州市西湖区文三路」 预期保留\n[PASS] OK-10: [ADDRESS]「西安市雁塔区小寨西路7号」 预期保留\n=== 第五轮基准（2026-11-27 新增误报，全过滤）===\n[PASS] R5-P1: [PERSON]「空鼓」 预期过滤\n[PASS] R5-P2: [PERSON]「成因」 预期过滤\n[PASS] R5-P3: [PERSON]「总厚」 预期过滤\n[PASS] R5-P4: [PERSON]「次梁」 预期过滤\n[PASS] R5-P5: [PERSON]「每栋」 预期过滤\n[PASS] R5-P6: [PERSON]「楼门长」 预期过滤\n[PASS] R5-C1: [COMPANY]「燃气公司」 预期过滤\n[PASS] R5-C2: [COMPANY]「供水公司」 预期过滤\n[PASS] R5-C3: [COMPANY]「供电公司」 预期过滤\n[PASS] R5-C4: [COMPANY]「物业公司」 预期过滤\n[PASS] R5-C5: [COMPANY]「报告公司」 预期过滤\n[PASS] R5-C6: [COMPANY]「低于建筑业上市公司」 预期过滤\n[PASS] R5-A1: [ADDRESS]「社区消防通道」 预期过滤\n[PASS] R5-A2: [ADDRESS]「利用社区现有道路作为运输通道」 预期过滤\n[PASS] R5-A3: [ADDRESS]「必要时由街道」 预期过滤\n[PASS] R5-A4: [ADDRESS]「施工期间协助社区清理楼道」 预期过滤\n[PASS] R5-A5: [ADDRESS]「保留面砖区域涂刷透明憎水剂两道」 预期过滤\n[PASS] R5-A6: [ADDRESS]「进线由社区配电房专用回路」 预期过滤\n[PASS] R5-A7: [ADDRESS]「重大事件同时报告属地街道」 预期过滤\n[PASS] R5-A8: [ADDRESS]「既有建筑改造的第一道关口是弄」 预期过滤\n=== 第六轮基准（数据中心运维新增误报，全过滤）===\n[PASS] R6-C1: [COMPANY]「UPS厂」 预期过滤\n[PASS] R6-C2: [COMPANY]「大修按厂」 预期过滤\n[PASS] R6-C3: [COMPANY]「UPS厂家」 预期过滤\n[PASS] R6-C4: [COMPANY]「大修按厂家」 预期过滤\n[PASS] R6-P1: [PERSON]「司仓」 预期过滤\n[PASS] R6-P2: [PERSON]「季保」 预期过滤\n[PASS] R6-P3: [PERSON]「柴发章」 预期过滤\n[PASS] R6-P4: [PERSON]「雷季」 预期过滤\n=== 接线测试：ner_backend.detect() 是否经过过滤层 ===\n[PASS] detect() 输出=['华信科技']（周末被滤掉、华信科技保留）\n========================================\n结果：全部通过 ✅\n",
+    "duration_seconds": 0.195,
+    "stdout": "同一控制下全资子公司」 预期过滤\n[PASS] R2-C4: [COMPANY]「两家公司」 预期过滤\n[PASS] R2-C5: [COMPANY]「两家同属招商中铁 100% 直接控制的全资子公司」 预期过滤\n[PASS] R2-C6: [COMPANY]「基于两公司」 预期过滤\n[PASS] R2-C7: 「完成后神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C8: 「完成神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R2-C9: [COMPANY]「已於二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R2-C10: [COMPANY]「截图须显示事务所」 预期过滤\n[PASS] R2-C11: [COMPANY]「承接公司」 预期过滤\n[PASS] R2-C12: [COMPANY]「至少完成过 11 个公司」 预期过滤\n[PASS] R2-C13: 「需要榆林公司」→ 裁边保留「榆林公司」\n[PASS] R2-C14: 「参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C15: 「即时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R2-C16: 「尚未准备至神佳米公司」→ 裁边保留「神佳米公司」\n=== 第二轮基准三：地址误报（18 例，全过滤）===\n[PASS] R2-A1: [ADDRESS]「准确把握项目思路」 预期过滤\n[PASS] R2-A2: [ADDRESS]「把握与特殊性税务处理两条路」 预期过滤\n[PASS] R2-A3: [ADDRESS]「同处陕西高速公路」 预期过滤\n[PASS] R2-A4: [ADDRESS]「吸收合并思路」 预期过滤\n[PASS] R2-A5: [ADDRESS]「吸收合并背景」 预期过滤\n[PASS] R2-A6: [ADDRESS]「对本项目的思路」 预期过滤\n[PASS] R2-A7: [ADDRESS]「并非简单具备高速路口径」 预期过滤\n[PASS] R2-A8: [ADDRESS]「并单换具备高速公路」 预期过滤\n[PASS] R2-A9: [ADDRESS]「序号 8 为高速公路」 预期过滤\n[PASS] R2-A10: [ADDRESS]「我方未被纳入招商局公路」 预期过滤\n[PASS] R2-A11: [ADDRESS]「方案设计中可形成两种企业所得税」 预期过滤\n[PASS] R2-A12: [ADDRESS]「晋冀高速路、晋冀高速有限责任公司吸收合并晋路」 预期过滤\n[PASS] R2-A13: [ADDRESS]「晋冀高速吸收合并路」 预期过滤\n[PASS] R2-A14: [ADDRESS]「正是判断税务处理思路」 预期过滤\n[PASS] R2-A15: [ADDRESS]「涉及高速公路」 预期过滤\n[PASS] R2-A16: [ADDRESS]「免费高速专项」 预期过滤\n[PASS] R2-A17: [ADDRESS]「里程与关键路径」 预期过滤\n[PASS] R2-A18: [ADDRESS]「陕西榆神高速公路（采购已书面告知）」 预期过滤\n=== 第三轮基准（2026-11-23 新增误报，全过滤）===\n[PASS] R3-C17: [COMPANY]「此处粘贴团队成员公司」 预期过滤\n[PASS] R3-C18: [COMPANY]「曹有限公司」 预期过滤\n[PASS] R3-C19: [COMPANY]「下属公司」 预期过滤\n[PASS] R3-C20: [COMPANY]「已于二〇二四年八月十四日十六时三十分通过招商局集团」 预期过滤\n[PASS] R3-A19: [ADDRESS]「先与主管税务机关就适用路径」 预期过滤\n[PASS] R3-A20: [ADDRESS]「本项目在企业所得税上存在两条可选路」 预期过滤\n[PASS] R3-A21: [ADDRESS]「与企业所得税处理思路」 预期过滤\n[PASS] R3-A22: [ADDRESS]「涉及高速公路论证」 预期过滤\n=== 第四轮基准（规则层同步误报，过滤或裁边）===\n[PASS] R4-P1: [PERSON]「金额页」 预期过滤\n[PASS] R4-C1: [COMPANY]「主持公司」 预期过滤\n[PASS] R4-C2: 「合同签订日至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C3: [COMPANY]「有限责任公司」 预期过滤\n[PASS] R4-C4: [COMPANY]「下属公司」 预期过滤\n[PASS] R4-C5: [COMPANY]「税务师事务所」 预期过滤\n[PASS] R4-C6: [COMPANY]「人陈立恒系某某某某某某某某某某某某某某」 预期过滤\n[PASS] R4-C7: 「列入招商局公路网络科技控股有限公司」→ 裁边保留「招商局公路网络科技控股有限公司」\n[PASS] R4-C8: 「前准备至神佳米公司」→ 裁边保留「神佳米公司」\n[PASS] R4-C9: 「即同时服务榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-C10: 「名义参加榆神公司」→ 裁边保留「榆神公司」\n[PASS] R4-A1: [ADDRESS]「先与主管区县税务机关就适用路」 预期过滤\n[PASS] R4-A2: [ADDRESS]「负责神木至佳县路」 预期过滤\n=== 正例基准（10 例真实体，全保留）===\n[PASS] OK-1: [PERSON]「张伟」 预期保留\n[PASS] OK-2: [PERSON]「欧阳文山」 预期保留\n[PASS] OK-3: [PERSON]「阿依古丽·买买提」 预期保留\n[PASS] OK-4: [COMPANY]「华信科技有限公司」 预期保留\n[PASS] OK-5: [COMPANY]「中建三局集团有限公司」 预期保留\n[PASS] OK-6: [COMPANY]「晋冀高速有限责任公司」 预期保留\n[PASS] OK-7: [COMPANY]「招商局集团」 预期保留\n[PASS] OK-8: [ADDRESS]「北京市海淀区中关村大街27号」 预期保留\n[PASS] OK-9: [ADDRESS]「杭州市西湖区文三路」 预期保留\n[PASS] OK-10: [ADDRESS]「西安市雁塔区小寨西路7号」 预期保留\n=== 第五轮基准（2026-11-27 新增误报，全过滤）===\n[PASS] R5-P1: [PERSON]「空鼓」 预期过滤\n[PASS] R5-P2: [PERSON]「成因」 预期过滤\n[PASS] R5-P3: [PERSON]「总厚」 预期过滤\n[PASS] R5-P4: [PERSON]「次梁」 预期过滤\n[PASS] R5-P5: [PERSON]「每栋」 预期过滤\n[PASS] R5-P6: [PERSON]「楼门长」 预期过滤\n[PASS] R5-C1: [COMPANY]「燃气公司」 预期过滤\n[PASS] R5-C2: [COMPANY]「供水公司」 预期过滤\n[PASS] R5-C3: [COMPANY]「供电公司」 预期过滤\n[PASS] R5-C4: [COMPANY]「物业公司」 预期过滤\n[PASS] R5-C5: [COMPANY]「报告公司」 预期过滤\n[PASS] R5-C6: [COMPANY]「低于建筑业上市公司」 预期过滤\n[PASS] R5-A1: [ADDRESS]「社区消防通道」 预期过滤\n[PASS] R5-A2: [ADDRESS]「利用社区现有道路作为运输通道」 预期过滤\n[PASS] R5-A3: [ADDRESS]「必要时由街道」 预期过滤\n[PASS] R5-A4: [ADDRESS]「施工期间协助社区清理楼道」 预期过滤\n[PASS] R5-A5: [ADDRESS]「保留面砖区域涂刷透明憎水剂两道」 预期过滤\n[PASS] R5-A6: [ADDRESS]「进线由社区配电房专用回路」 预期过滤\n[PASS] R5-A7: [ADDRESS]「重大事件同时报告属地街道」 预期过滤\n[PASS] R5-A8: [ADDRESS]「既有建筑改造的第一道关口是弄」 预期过滤\n=== 第六轮基准（数据中心运维新增误报，全过滤）===\n[PASS] R6-C1: [COMPANY]「UPS厂」 预期过滤\n[PASS] R6-C2: [COMPANY]「大修按厂」 预期过滤\n[PASS] R6-C3: [COMPANY]「UPS厂家」 预期过滤\n[PASS] R6-C4: [COMPANY]「大修按厂家」 预期过滤\n[PASS] R6-P1: [PERSON]「司仓」 预期过滤\n[PASS] R6-P2: [PERSON]「季保」 预期过滤\n[PASS] R6-P3: [PERSON]「柴发章」 预期过滤\n[PASS] R6-P4: [PERSON]「雷季」 预期过滤\n=== 第七轮基准（2026-12-22 门禁失败：人名截断，上下文过滤）===\n[PASS] R7-P1: 「邓白」在「邓白氏编码：12-345-6789」中 预期过滤\n[PASS] R7-P2: 「邓白」在「由邓白签署本合同。」中 预期保留\n=== 接线测试：ner_backend.detect() 是否经过过滤层 ===\n[PASS] detect() 输出=['华信科技']（周末被滤掉、华信科技保留）\n========================================\n结果：全部通过 ✅\n",
     "stderr": ""
   },
   "recall_gate": {
@@ -5826,12 +5891,12 @@
     {
       "name": "PERSON F1",
       "passed": true,
-      "detail": "0.990 >= 0.88"
+      "detail": "0.992 >= 0.88"
     },
     {
       "name": "COMPANY F1",
       "passed": true,
-      "detail": "0.961 >= 0.92"
+      "detail": "0.960 >= 0.92"
     },
     {
       "name": "ADDRESS F1",
@@ -5846,7 +5911,7 @@
     {
       "name": "最差类别 F1",
       "passed": true,
-      "detail": "COMPANY 0.961 >= 0.55"
+      "detail": "COMPANY 0.960 >= 0.55"
     },
     {
       "name": "关键类不回退",

@@ -976,8 +976,11 @@ async def app_update_check():
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(502, f"无法读取更新信息：{exc}") from exc
 
-    latest_version = str(manifest.get("version") or "")
-    download_url = str(manifest.get("url") or manifest.get("download_url") or "")
+    entry = _select_manifest_entry(manifest)
+    if not entry:
+        raise HTTPException(404, f"当前系统（{_platform_key()}）暂无可用的安装包")
+    latest_version = str(entry.get("version") or "")
+    download_url = str(entry.get("url") or entry.get("download_url") or "")
     if not latest_version or not download_url:
         raise HTTPException(502, "更新清单缺少 version 或 url")
     if not _secure_endpoint(download_url):
@@ -986,8 +989,8 @@ async def app_update_check():
         "current_version": APP_VERSION,
         "latest_version": latest_version,
         "update_available": _version_tuple(latest_version) > _version_tuple(APP_VERSION),
-        "notes": str(manifest.get("notes") or ""),
-        "published_at": str(manifest.get("published_at") or ""),
+        "notes": str(entry.get("notes") or ""),
+        "published_at": str(entry.get("published_at") or ""),
         "download_url": download_url,
     }
 
@@ -1142,6 +1145,25 @@ def _update_package_name(download_url: str) -> str:
     return filename
 
 
+def _platform_key() -> str:
+    if sys.platform == "darwin":
+        return "macos"
+    if os.name == "nt":
+        return "windows"
+    return "linux"
+
+
+def _select_manifest_entry(manifest: dict) -> dict:
+    """按当前操作系统取安装包节点；只有老清单（无 platforms 字段）才按 macOS 兼容。"""
+    platforms = manifest.get("platforms")
+    if isinstance(platforms, dict):
+        entry = platforms.get(_platform_key())
+        return entry if isinstance(entry, dict) and entry.get("download_key") else {}
+    if _platform_key() == "macos" and manifest.get("download_key"):
+        return manifest
+    return {}
+
+
 def _resolve_update_package() -> tuple[str, str, str, str, int]:
     """读取配置与清单并校验，返回 (download_url, version, filename, sha256, size)。"""
     raw_config, _ = _update_config()
@@ -1160,19 +1182,22 @@ def _resolve_update_package() -> tuple[str, str, str, str, int]:
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(502, f"无法读取更新信息：{exc}") from exc
 
-    latest_version = str(manifest.get("version") or "")
-    download_url = str(manifest.get("url") or manifest.get("download_url") or "")
+    entry = _select_manifest_entry(manifest)
+    if not entry:
+        raise HTTPException(404, f"当前系统（{_platform_key()}）暂无可用的安装包")
+    latest_version = str(entry.get("version") or "")
+    download_url = str(entry.get("url") or entry.get("download_url") or "")
     if not latest_version or not download_url:
         raise HTTPException(502, "更新清单缺少 version 或 url")
     if not _secure_endpoint(download_url):
         raise HTTPException(502, "更新下载地址必须使用 HTTPS")
     if _version_tuple(latest_version) <= _version_tuple(APP_VERSION):
         raise HTTPException(400, "当前已是最新版本，无需下载")
-    sha256 = str(manifest.get("sha256") or "").strip().lower()
+    sha256 = str(entry.get("sha256") or "").strip().lower()
     if sha256 and not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise HTTPException(502, "更新清单中的 sha256 格式不正确")
     try:
-        size = int(manifest.get("size") or 0)
+        size = int(entry.get("size") or 0)
     except (TypeError, ValueError):
         size = 0
     # 只使用清单里的地址，忽略客户端传入的任何 URL（防 SSRF）

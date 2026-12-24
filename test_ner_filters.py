@@ -45,6 +45,19 @@ def run_trim_case(name, raw, expect_trimmed):
         print(f"[PASS] {name}: 「{raw}」→ 裁边保留「{expect_trimmed}」")
 
 
+def run_context_case(name, text, span, expect_keep):
+    """上下文用例：命中位置取自真实段落，验证依赖前后文的过滤规则"""
+    idx = text.find(span)
+    hit = {"start": idx, "end": idx + len(span), "category": "PERSON", "text": span}
+    kept = filter_hits(text, [hit])
+    ok = bool(kept) == expect_keep
+    if not ok:
+        FAILED.append(name)
+    mark = "PASS" if ok else "FAIL"
+    action = "保留" if expect_keep else "过滤"
+    print(f"[{mark}] {name}: 「{span}」在「{text}」中 预期{action}")
+
+
 print("=== 第一轮基准（9 例误报，全过滤）===")
 run_case("R1-1", "PERSON", "周末", False)
 run_case("R1-2", "PERSON", "印花税", False)
@@ -174,6 +187,10 @@ run_case("R6-P1", "PERSON", "司仓", False)
 run_case("R6-P2", "PERSON", "季保", False)
 run_case("R6-P3", "PERSON", "柴发章", False)
 run_case("R6-P4", "PERSON", "雷季", False)
+
+print("=== 第七轮基准（2026-12-22 门禁失败：人名截断，上下文过滤）===")
+run_context_case("R7-P1", "邓白氏编码：12-345-6789", "邓白", False)
+run_context_case("R7-P2", "由邓白签署本合同。", "邓白", True)
 
 print("=== 接线测试：ner_backend.detect() 是否经过过滤层 ===")
 saved_backend, saved_flag = ner_backend._BACKEND, ner_backend._BACKEND_LOADED

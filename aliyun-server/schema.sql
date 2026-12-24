@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS training_jobs (
   status TEXT NOT NULL DEFAULT 'pending',
   requested_by TEXT,
   submission_ids TEXT NOT NULL,
+  sample_ids TEXT NOT NULL DEFAULT '[]',
   sample_count INTEGER NOT NULL DEFAULT 0,
   model_output TEXT,
   metrics TEXT,
@@ -53,6 +54,8 @@ CREATE TABLE IF NOT EXISTS training_jobs (
   artifact_key TEXT,
   progress INTEGER NOT NULL DEFAULT 0,
   progress_note TEXT,
+  preview_at TEXT,
+  preview_note TEXT,
   source_job_nos TEXT NOT NULL DEFAULT '[]',
   note TEXT,
   created_at TEXT NOT NULL,
@@ -76,6 +79,8 @@ CREATE TABLE IF NOT EXISTS release_jobs (
   release_no TEXT NOT NULL UNIQUE,
   job_no TEXT NOT NULL,
   version TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'macos',
+  group_no TEXT,
   notes TEXT,
   model_output TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
@@ -91,6 +96,21 @@ CREATE TABLE IF NOT EXISTS release_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_release_jobs_status ON release_jobs(status, id);
+
+-- 候选模型浏览器预览任务：训练完成后由后台创建，本机 preview_worker 领取并起预览服务
+CREATE TABLE IF NOT EXISTS preview_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_no TEXT NOT NULL UNIQUE,
+  job_no TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  port INTEGER,
+  note TEXT,
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_preview_tasks_status ON preview_tasks(status, id);
 
 -- 手动导入的训练样本池：管理员在后台上传的已标注样本，导入即视为已确认，直接参与训练
 CREATE TABLE IF NOT EXISTS training_samples (

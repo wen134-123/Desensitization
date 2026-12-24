@@ -25,6 +25,8 @@ import os
 import re
 import shutil
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -333,31 +335,71 @@ def _merge_adjacent(hits: list[dict]) -> list[dict]:
 # =====================================================================
 _BACKEND = None
 _BACKEND_LOADED = False
+_BACKEND_SIGNATURE: Optional[tuple[str, float]] = None
+_BACKEND_LOCK = threading.Lock()
+_LAST_MODEL_CHECK = 0.0
+# 发版替换模型后，进程内的旧 ONNX 会话需要自动让位，按秒级节流检查文件变化
+MODEL_CHECK_INTERVAL = 3.0
 
 
 def _preferred() -> str:
     return (os.environ.get("REDACT_NER_BACKEND") or "auto").strip().lower()
 
 
-def _load_backend():
-    global _BACKEND, _BACKEND_LOADED
-    if _BACKEND_LOADED:
-        return _BACKEND
-    _BACKEND_LOADED = True
-    preferred = _preferred()
+def _current_signature() -> Optional[tuple[str, float]]:
+    model_dir = ensure_model()
+    if not model_dir:
+        return None
+    return str(model_dir), _model_mtime(model_dir)
 
+
+def _signature_differs() -> bool:
+    return _current_signature() != _BACKEND_SIGNATURE
+
+
+def _signature_changed() -> bool:
+    """模型文件被发版流程替换时，重新加载后端，浏览器端无需重启服务。"""
+    global _LAST_MODEL_CHECK
+    now = time.monotonic()
+    if now - _LAST_MODEL_CHECK < MODEL_CHECK_INTERVAL:
+        return False
+    _LAST_MODEL_CHECK = now
+    return _signature_differs()
+
+
+def _create_backend():
+    preferred = _preferred()
     if preferred != "jieba" and OnnxNer.available():
         model_dir = ensure_model()
         if model_dir:
             try:
-                _BACKEND = OnnxNer(model_dir)
-                return _BACKEND
+                return OnnxNer(model_dir)
             except Exception:
-                _BACKEND = None
+                LOGGER.exception("加载 ONNX 模型失败：%s", model_dir)
     if preferred != "onnx" and JiebaNer.available():
-        _BACKEND = JiebaNer()
-    else:
-        _BACKEND = _Unavailable()
+        return JiebaNer()
+    return _Unavailable()
+
+
+def _init_backend() -> None:
+    global _BACKEND, _BACKEND_LOADED, _BACKEND_SIGNATURE, _LAST_MODEL_CHECK
+    _BACKEND = _create_backend()
+    _BACKEND_SIGNATURE = _current_signature()
+    _BACKEND_LOADED = True
+    _LAST_MODEL_CHECK = time.monotonic()
+
+
+def _load_backend():
+    if not _BACKEND_LOADED:
+        with _BACKEND_LOCK:
+            if not _BACKEND_LOADED:
+                _init_backend()
+        return _BACKEND
+    if isinstance(_BACKEND, OnnxNer) and _signature_changed():
+        with _BACKEND_LOCK:
+            if _signature_differs():
+                LOGGER.info("检测到本地模型已更新，重新加载：%s", _current_signature())
+                _init_backend()
     return _BACKEND
 
 

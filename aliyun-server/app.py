@@ -575,6 +575,9 @@ def init_db() -> None:
             ("progress", "REAL NOT NULL DEFAULT 0"),
             ("progress_note", "TEXT"),
             ("source_job_nos", "TEXT NOT NULL DEFAULT '[]'"),
+            ("sample_ids", "TEXT NOT NULL DEFAULT '[]'"),
+            ("preview_at", "TEXT"),
+            ("preview_note", "TEXT"),
         ):
             if training_columns and column not in training_columns:
                 connection.execute(f"ALTER TABLE training_jobs ADD COLUMN {column} {ddl}")
@@ -584,9 +587,27 @@ def init_db() -> None:
         for column, ddl in (
             ("progress", "REAL NOT NULL DEFAULT 0"),
             ("progress_note", "TEXT"),
+            ("platform", "TEXT NOT NULL DEFAULT 'macos'"),
+            ("group_no", "TEXT"),
         ):
             if release_columns and column not in release_columns:
                 connection.execute(f"ALTER TABLE release_jobs ADD COLUMN {column} {ddl}")
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS preview_tasks (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   task_no TEXT NOT NULL UNIQUE,
+                   job_no TEXT NOT NULL,
+                   status TEXT NOT NULL DEFAULT 'pending',
+                   port INTEGER,
+                   note TEXT,
+                   created_at TEXT NOT NULL,
+                   started_at TEXT,
+                   finished_at TEXT
+               )"""
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_preview_tasks_status ON preview_tasks(status, id)"
+        )
         sample_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(training_samples)").fetchall()
         }
@@ -1201,6 +1222,16 @@ class TrainingJobMergeRequest(BaseModel):
 class ReleaseRequest(BaseModel):
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     notes: str = Field(default="", max_length=1000)
+    # 指定平台（macos / windows）。不填则自动补发尚未发布的平台
+    platforms: list[str] = Field(default_factory=list)
+
+
+class PreviewStatusRequest(BaseModel):
+    """preview_worker 上报候选模型预览状态：running 起服务中，completed 已就绪。"""
+
+    status: Literal["running", "completed", "failed"]
+    port: int | None = Field(default=None, ge=1, le=65535)
+    note: str = Field(default="", max_length=1000)
 
 
 class ReleaseFailRequest(BaseModel):
@@ -1448,6 +1479,12 @@ ADMIN_COLUMN_LABELS = {
         "slot": "设备序号", "device_limit": "可绑定设备数", "created_at": "创建时间",
         "revoked_at": "退款作废时间", "refund_no": "退款编号",
     },
+    "activations": {
+        "id": "记录 ID", "order_id": "订单 ID", "order_no": "订单号",
+        "activation_code": "激活码", "machine_id": "设备机器码", "version": "客户端版本",
+        "created_at": "激活时间", "duration_days": "授权时长", "expires_at": "到期时间",
+        "remaining_days": "剩余时间",
+    },
     "device_transfer_requests": {
         "id": "记录 ID", "transfer_no": "申请编号", "order_no": "订单号",
         "activation_code": "激活码", "email": "下单邮箱", "old_machines": "原设备机器码",
@@ -1492,9 +1529,11 @@ ADMIN_COLUMN_LABELS = {
         "artifact_key": "模型产物", "progress": "训练进度", "progress_note": "进度说明",
         "source_job_nos": "合并来源", "note": "备注", "created_at": "创建时间",
         "started_at": "开始时间", "finished_at": "完成时间",
+        "preview_at": "最近预览", "preview_note": "预览地址",
     },
     "release_jobs": {
         "id": "记录 ID", "release_no": "发版编号", "job_no": "训练任务", "version": "版本号",
+        "platform": "平台", "group_no": "发版批次",
         "notes": "更新说明", "status": "状态", "model_output": "模型目录", "package_key": "安装包", "sha256": "SHA256",
         "size": "大小（字节）", "progress": "发版进度", "progress_note": "进度说明", "note": "备注", "created_at": "创建时间",
         "started_at": "开始时间", "finished_at": "完成时间",
@@ -1917,6 +1956,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       const sampleDesc = (summary.samples_total || 0)
         ? `样本池 ${summary.samples_total} 条${summary.pending_reviews ? ` · 待审 ${summary.pending_reviews}` : ""}`
         : "等待导入样本";
+      const previewAt = job && job.preview_at ? String(job.preview_at).replace("T", " ").slice(0, 16) : "";
       const steps = [
         { table: "training_samples", title: "导入训练样本", state: samplesReady ? "done" : "current", desc: sampleDesc },
         {
@@ -1932,11 +1972,16 @@ ADMIN_UI_HTML = r"""<!doctype html>
           desc: !job ? "待训练" : ({ passed: "门禁通过", failed: "门禁未通过", skipped: "未执行门禁", pending: "待执行" }[gate] || "待执行")
         },
         {
+          table: "training_jobs", title: "浏览器验证",
+          state: !job ? "todo" : (previewAt ? "done" : (jStatus === "completed" && gate === "passed" ? "current" : "todo")),
+          desc: previewAt ? `最近验证 ${previewAt}` : "用候选模型在浏览器试用，可多次验证"
+        },
+        {
           table: "release_jobs", title: "提交发版",
           state: rel ? (rel.status === "completed" ? "done" : "current") : (jStatus === "completed" && gate === "passed" ? "current" : "todo"),
           desc: rel ? (rel.status === "running"
             ? `打包中 ${Number(rel.progress || 0).toFixed(1)}%`
-            : ({ pending: "待发版", completed: "已发布", failed: "发版失败" }[rel.status] || rel.status)) : "训练通过后可发版"
+            : ({ pending: "待发版", completed: "已发布", failed: "发版失败" }[rel.status] || rel.status)) : "验证满意后提交发版"
         },
         {
           table: "release_jobs", title: "客户端更新",
@@ -2388,7 +2433,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
           trade_cross_border: "跨境贸易", medical_health: "医疗健康",
           hr_organization: "人力资源", intellectual_property: "知识产权", government_it: "政府信息化",
         },
-        platform: { darwin: "macOS", win32: "Windows", linux: "Linux" },
+        platform: { darwin: "macOS", win32: "Windows", linux: "Linux", macos: "macOS", windows: "Windows" },
         email_verified: { 1: "是", 0: "否" },
       };
       const isDateColumn = (column) => /(_at|expires_at|starts_at)$/.test(column);
@@ -2448,15 +2493,33 @@ ADMIN_UI_HTML = r"""<!doctype html>
                       return reset + cancel;
                     }
                     if (row.gate_status !== "passed") return `<span class="muted">门禁未通过</span>`;
-                    if (row.release_status === "completed") {
-                      return `<span class="muted">已发版 ${escapeHtml(row.release_no)}${row.release_version ? " · v" + escapeHtml(row.release_version) : ""}</span>`;
+                    const releases = (() => { try { return JSON.parse(row.release_platforms || "[]"); } catch (err) { return []; } })();
+                    const platformName = (value) => (value === "windows" ? "Windows" : "macOS");
+                    const usableReleases = releases.filter((item) => item.status !== "failed");
+                    const doneReleases = usableReleases.filter((item) => item.status === "completed");
+                    const activeReleases = usableReleases.filter((item) => item.status === "pending" || item.status === "running");
+                    const doneNames = [...new Set(doneReleases.map((item) => platformName(item.platform)))];
+                    const activeNames = [...new Set(activeReleases.map((item) => platformName(item.platform)))];
+                    const missingNames = ["macos", "windows"]
+                      .filter((platform) => !doneReleases.some((item) => item.platform === platform))
+                      .map(platformName);
+                    const releasedHint = doneNames.length
+                      ? `<span class="muted">已发版 ${doneNames.join("、")} · v${escapeHtml(String(doneReleases[0].version || ""))}</span> `
+                      : "";
+                    if (activeReleases.length) {
+                      const running = activeReleases.some((item) => item.status === "running");
+                      return `${releasedHint}<span class="muted">${activeNames.join("、")} 发版${running ? "打包中" : "排队中"}</span>`;
                     }
-                    if (row.release_status === "pending" || row.release_status === "running") {
-                      return `<span class="muted">${row.release_status === "pending" ? "发版排队中" : "发版打包中"}</span>`;
+                    if (!missingNames.length) {
+                      return `<span class="muted">已发版 ${doneNames.join("、")} · v${escapeHtml(String(doneReleases[0].version || ""))}</span>`;
                     }
-                    const retryHint = row.release_status === "failed" ? `<span class="muted">上次发版失败，可重新提交</span> ` : "";
+                    const retryHint = usableReleases.length && !doneReleases.length ? `<span class="muted">上次发版失败，可重新提交</span> ` : "";
+                    const actionLabel = doneNames.length ? `补发 ${missingNames.join("、")}` : "提交发版";
                     const restore = row.requested_by === "admin_merge" ? "" : `<button class="link-btn" onclick="restoreJobSamples('${row.job_no}')">恢复样本</button>`;
-                    return `${retryHint}<button class="link-btn" onclick="submitRelease('${row.job_no}')">提交发版</button> ${restore}`;
+                    const previewHint = row.preview_at
+                      ? `<span class="muted">已预览 ${escapeHtml(String(row.preview_at).replace("T", " ").slice(0, 16))}</span> `
+                      : "";
+                    return `${releasedHint}${retryHint}${previewHint}<button class="link-btn" onclick="startPreview('${row.job_no}')">浏览器预览</button> <button class="link-btn" onclick="submitRelease('${row.job_no}')">${actionLabel}</button> ${restore}`;
                   })()}</td>`
                 : isReleaseJob
                   ? `<td class="actions">${row.status === "running" || row.status === "failed"
@@ -3583,6 +3646,25 @@ ADMIN_UI_HTML = r"""<!doctype html>
       });
     }
 
+    async function startPreview(jobNo) {
+      const response = await fetch(`/api/v1/admin/training/jobs/${encodeURIComponent(jobNo)}/preview`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("bidredact_admin_token") || ""}` }
+      });
+      if (response.status === 401) { sessionStorage.removeItem("bidredact_admin_token"); location.reload(); return; }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        await noticeDialog({ title: "预览任务创建失败", message: payload.error || payload.detail || "创建失败", tone: "error" });
+        return;
+      }
+      await noticeDialog({
+        title: "预览任务已创建",
+        message: `任务 ${payload.task_no} 已排队。\n本机 preview_worker 领取后会下载候选模型，并自动打开 http://127.0.0.1:8767 供你在浏览器验证。\n可以反复点击，每次都以最新候选模型为准。`,
+        tone: "success"
+      });
+      refresh();
+    }
+
     async function submitRelease(jobNo) {
       const version = await promptDialog({
         title: "提交发版",
@@ -3619,7 +3701,7 @@ ADMIN_UI_HTML = r"""<!doctype html>
       if (!response.ok) { await noticeDialog({ title: "提交发版失败", message: payload.error || payload.detail || "提交发版失败", tone: "error" }); return; }
       await noticeDialog({
         title: "发版任务已创建",
-        message: `已创建发版任务 ${payload.release_no}（版本 ${payload.version}）。\n发版 worker 打包并上传后，客户端即可看到更新。`,
+        message: `已创建发版任务：${(payload.release_nos || []).map((item) => `${item.platform === "windows" ? "Windows" : "macOS"} ${item.release_no}`).join("、") || payload.release_no}（版本 ${payload.version}）。${(payload.release_nos || []).length > 1 ? "两个平台各自打包上传，完成后客户端按自身平台检查更新。" : "该平台打包上传完成后，对应平台的官网入口与客户端即可更新。"}`,
         tone: "success"
       });
       activeTable = "release_jobs";
@@ -5283,11 +5365,11 @@ def flywheel_summary(_: None = Depends(require_admin_token)) -> dict[str, Any]:
         ).fetchone()["c"]
         job = connection.execute(
             """SELECT job_no, status, gate_status, sample_count, note, created_at, finished_at,
-                      progress, progress_note
+                      progress, progress_note, preview_at, preview_note
                FROM training_jobs ORDER BY id DESC LIMIT 1"""
         ).fetchone()
         release = connection.execute(
-            """SELECT release_no, version, status, progress, progress_note, created_at, finished_at
+            """SELECT release_no, version, platform, status, progress, progress_note, created_at, finished_at
                FROM release_jobs ORDER BY id DESC LIMIT 1"""
         ).fetchone()
     finally:
@@ -5375,11 +5457,21 @@ def create_training_job(_: None = Depends(require_admin_token)) -> dict[str, Any
         job_no = f"TR-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
         timestamp = now_iso()
         with connection:
+            # 记录本次占用的手动样本 id：任务失败时服务端会解绑样本，
+            # 后台「重置」需要靠这份快照把样本重新绑定回来，否则重领会因无样本秒失败
+            manual_ids = [
+                row["id"] for row in connection.execute(
+                    """SELECT id FROM training_samples
+                       WHERE training_job_no IS NULL AND deleted_at IS NULL ORDER BY id ASC"""
+                ).fetchall()
+            ]
             connection.execute(
                 """INSERT INTO training_jobs
-                   (job_no, status, requested_by, submission_ids, sample_count, progress, progress_note, created_at)
-                   VALUES (?, 'pending', ?, ?, ?, 0, '等待 worker 领取', ?)""",
-                (job_no, "admin", json.dumps(submission_ids), len(samples), timestamp),
+                   (job_no, status, requested_by, submission_ids, sample_ids, sample_count,
+                    progress, progress_note, created_at)
+                   VALUES (?, 'pending', ?, ?, ?, ?, 0, '等待 worker 领取', ?)""",
+                (job_no, "admin", json.dumps(submission_ids), json.dumps(manual_ids),
+                 len(samples), timestamp),
             )
             connection.executemany(
                 "UPDATE feedback_submissions SET training_job_no = ? WHERE submission_id = ?",
@@ -5500,6 +5592,12 @@ def reclaim_stale_jobs(connection: sqlite3.Connection) -> None:
                WHERE status = 'running' AND started_at IS NOT NULL AND started_at < ?""",
             (cutoff,),
         )
+        connection.execute(
+            """UPDATE preview_tasks SET status = 'failed', finished_at = ?,
+                      note = COALESCE(note, '') || '（超时自动回收）'
+               WHERE status = 'running' AND started_at IS NOT NULL AND started_at < ?""",
+            (now_iso(), cutoff),
+        )
 
 
 @app.get("/api/v1/training/jobs/next")
@@ -5618,7 +5716,11 @@ def report_training_progress(
 
 @app.post("/api/v1/admin/training/jobs/{job_no}/reset")
 def reset_training_job(job_no: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
-    """把卡住或失败的任务重置为待领取；样本绑定保留，避免重复建任务。"""
+    """把卡住或失败的任务重置为待领取，并把样本重新绑定回任务。
+
+    任务判定失败时服务端会把云端提交与手动样本退回样本池（training_job_no 置空）。
+    重置若不恢复绑定，worker 领取后会因「没有可训练样本」立刻再次失败。
+    """
     normalized = compact(job_no, 40)
     connection = connect_db()
     try:
@@ -5629,6 +5731,9 @@ def reset_training_job(job_no: str, _: None = Depends(require_admin_token)) -> d
             raise HTTPException(status_code=404, detail="training job not found")
         if job["status"] == "completed":
             raise HTTPException(status_code=400, detail="已完成的任务不能重置")
+        submission_ids = json.loads(job["submission_ids"] or "[]")
+        sample_ids = json.loads(job["sample_ids"] or "[]")
+        restored = 0
         with connection:
             connection.execute(
                 """UPDATE training_jobs SET status = 'pending', started_at = NULL, finished_at = NULL,
@@ -5636,19 +5741,73 @@ def reset_training_job(job_no: str, _: None = Depends(require_admin_token)) -> d
                    WHERE job_no = ?""",
                 (normalized,),
             )
+            # 只回绑已被退回样本池的记录，避免抢占其他任务正在使用的样本
+            for start in range(0, len(submission_ids), 400):
+                chunk = submission_ids[start:start + 400]
+                connection.execute(
+                    f"""UPDATE feedback_submissions SET training_job_no = ?
+                        WHERE training_job_no IS NULL
+                          AND submission_id IN ({','.join('?' * len(chunk))})""",
+                    (normalized, *chunk),
+                )
+            for start in range(0, len(sample_ids), 400):
+                chunk = sample_ids[start:start + 400]
+                cursor = connection.execute(
+                    f"""UPDATE training_samples SET training_job_no = ?
+                        WHERE training_job_no IS NULL AND deleted_at IS NULL
+                          AND id IN ({','.join('?' * len(chunk))})""",
+                    (normalized, *chunk),
+                )
+                restored += cursor.rowcount
     finally:
         connection.close()
-    return {"accepted": True, "job_no": normalized, "status": "pending"}
+    return {"accepted": True, "job_no": normalized, "status": "pending", "restored_samples": restored}
 
 
-def current_manifest_version() -> str:
+RELEASE_PLATFORMS = ("macos", "windows")
+
+
+def load_manifest() -> dict[str, Any]:
     path = RELEASE_DIR / "manifest.json"
     if not path.is_file():
-        return ""
+        return {}
     try:
-        return str(json.loads(path.read_text(encoding="utf-8")).get("version") or "")
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return ""
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def manifest_platform_entry(manifest: dict[str, Any], platform: str) -> dict[str, Any]:
+    """读取清单里某个平台的安装包信息；只有老清单（无 platforms 字段）才按 macOS 兼容。"""
+    platforms = manifest.get("platforms")
+    if isinstance(platforms, dict):
+        entry = platforms.get(platform)
+        return entry if isinstance(entry, dict) else {}
+    if platform == "macos" and manifest.get("download_key"):
+        return {
+            "version": manifest.get("version"),
+            "download_key": manifest.get("download_key"),
+            "sha256": manifest.get("sha256"),
+            "size": manifest.get("size"),
+            "notes": manifest.get("notes"),
+            "published_at": manifest.get("published_at"),
+        }
+    return {}
+
+
+def current_manifest_version(platform: str = "") -> str:
+    manifest = load_manifest()
+    if platform:
+        return str(manifest_platform_entry(manifest, platform).get("version") or "")
+    versions = [str(manifest_platform_entry(manifest, name).get("version") or "")
+                for name in RELEASE_PLATFORMS]
+    versions.append(str(manifest.get("version") or ""))
+    best = ""
+    for version in versions:
+        if version and version_tuple(version) > version_tuple(best):
+            best = version
+    return best
 
 
 def version_tuple(value: str) -> tuple[int, ...]:
@@ -5662,6 +5821,7 @@ def create_release_job(
     payload: ReleaseRequest,
     _: None = Depends(require_admin_token),
 ) -> dict[str, Any]:
+    """一次发版生成 macOS / Windows 两条任务，共用版本号与发版批次号。"""
     normalized = compact(job_no, 40)
     connection = connect_db()
     try:
@@ -5678,40 +5838,94 @@ def create_release_job(
                 detail="发布门禁未通过，禁止发版。请在训练任务里查看门禁报告",
             )
         existing = connection.execute(
-            "SELECT release_no FROM release_jobs WHERE job_no = ? AND status != 'failed'",
+            """SELECT release_no, platform, version, status FROM release_jobs
+               WHERE job_no = ? AND status != 'failed'""",
             (normalized,),
-        ).fetchone()
-        if existing is not None:
-            raise HTTPException(status_code=409, detail=f"该训练任务已有发版任务：{existing['release_no']}")
+        ).fetchall()
+        if any(row["status"] in ("pending", "running") for row in existing):
+            raise HTTPException(
+                status_code=409,
+                detail=f"该训练任务已有进行中的发版任务：{next(r['release_no'] for r in existing if r['status'] in ('pending', 'running'))}",
+            )
+        requested = list(dict.fromkeys(platform for platform in payload.platforms if platform in RELEASE_PLATFORMS))
+        if payload.platforms and not requested:
+            raise HTTPException(status_code=400, detail="无效的平台，仅支持 macos / windows")
+        if requested:
+            targets = requested
+        else:
+            published = {str(row["platform"] or "macos") for row in existing if row["status"] == "completed"}
+            targets = [platform for platform in RELEASE_PLATFORMS if platform not in published]
+            if not targets:
+                raise HTTPException(status_code=409, detail="该训练任务已在 macOS 与 Windows 两个平台发布")
+        in_progress = [row for row in existing if row["status"] in ("pending", "running")]
+        conflict = next(
+            (row for row in in_progress
+             if str(row["platform"] or "macos") in targets and row["version"] != payload.version),
+            None,
+        )
+        if conflict is not None:
+            raise HTTPException(status_code=409, detail=f"该训练任务已有进行中的发版任务：{conflict['release_no']}")
+        queued = {str(row["platform"] or "macos") for row in in_progress if row["version"] == payload.version}
+        targets = [platform for platform in targets if platform not in queued]
+        published_versions: dict[str, str] = {}
+        for row in existing:
+            if row["status"] != "completed":
+                continue
+            platform = str(row["platform"] or "macos")
+            previous = published_versions.get(platform)
+            if previous is None or version_tuple(row["version"]) > version_tuple(previous):
+                published_versions[platform] = row["version"]
         latest = current_manifest_version()
-        if latest and version_tuple(payload.version) <= version_tuple(latest):
+        if not requested and latest and version_tuple(payload.version) <= version_tuple(latest):
             raise HTTPException(
                 status_code=400,
                 detail=f"版本号必须高于线上当前版本 {latest}",
             )
-        pending_same_version = connection.execute(
-            "SELECT release_no FROM release_jobs WHERE version = ? AND status IN ('pending', 'running')",
-            (payload.version,),
-        ).fetchone()
-        if pending_same_version is not None:
-            raise HTTPException(status_code=409, detail=f"版本 {payload.version} 已有进行中的发版任务")
-        release_no = f"RL-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
-        timestamp = now_iso()
-        with connection:
-            connection.execute(
-                """INSERT INTO release_jobs
-                   (release_no, job_no, version, notes, model_output, status, progress, progress_note, created_at)
-                   VALUES (?, ?, ?, ?, ?, 'pending', 0, '等待 release_worker 领取', ?)""",
-                (release_no, normalized, payload.version, compact(payload.notes, 1000) or None,
-                 job["model_output"], timestamp),
+        for platform in targets:
+            previous = published_versions.get(platform)
+            if previous and version_tuple(payload.version) <= version_tuple(previous):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"{platform} 已发布 v{previous}，新版本号必须更高",
+                )
+        if not targets:
+            raise HTTPException(
+                status_code=409,
+                detail=f"版本 {payload.version} 已在所选平台排队或发布，无需重复提交",
             )
+        group_no = f"RG-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
+        timestamp = now_iso()
+        release_nos = []
+        with connection:
+            for platform in targets:
+                release_no = f"{group_no}-{'M' if platform == 'macos' else 'W'}"
+                connection.execute(
+                    """INSERT INTO release_jobs
+                       (release_no, job_no, version, platform, group_no, notes, model_output,
+                        status, progress, progress_note, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, '等待 release_worker 领取', ?)""",
+                    (release_no, normalized, payload.version, platform, group_no,
+                     compact(payload.notes, 1000) or None, job["model_output"], timestamp),
+                )
+                release_nos.append({"release_no": release_no, "platform": platform})
     finally:
         connection.close()
-    return {"release_no": release_no, "version": payload.version, "status": "pending"}
+    return {
+        "group_no": group_no,
+        "version": payload.version,
+        "release_no": release_nos[0]["release_no"],
+        "release_nos": release_nos,
+        "status": "pending",
+    }
 
 
 @app.get("/api/v1/training/releases/next")
-def next_release_job(_: None = Depends(require_training_worker)) -> dict[str, Any]:
+def next_release_job(
+    platform: str = "macos",
+    _: None = Depends(require_training_worker),
+) -> dict[str, Any]:
+    if platform not in RELEASE_PLATFORMS:
+        raise HTTPException(status_code=400, detail="invalid platform")
     connection = connect_db()
     try:
         reclaim_stale_jobs(connection)
@@ -5721,9 +5935,10 @@ def next_release_job(_: None = Depends(require_training_worker)) -> dict[str, An
                 """UPDATE release_jobs
                    SET status = 'running', started_at = ?, progress = 1,
                        progress_note = '已领取，准备下载候选模型'
-                   WHERE id = (SELECT id FROM release_jobs WHERE status = 'pending' ORDER BY id ASC LIMIT 1)
+                   WHERE id = (SELECT id FROM release_jobs
+                               WHERE status = 'pending' AND platform = ? ORDER BY id ASC LIMIT 1)
                    RETURNING *""",
-                (timestamp,),
+                (timestamp, platform),
             ).fetchone()
         if job is None:
             return {"job": None}
@@ -5762,6 +5977,7 @@ async def publish_release(
     release_no: str,
     file: UploadFile = File(...),
     version: str = Form(...),
+    platform: str = Form(default=""),
     notes: str = Form(default=""),
     sha256: str = Form(...),
     size: int = Form(...),
@@ -5775,7 +5991,7 @@ async def publish_release(
     if not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise HTTPException(status_code=400, detail="invalid sha256")
     suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in {".dmg", ".zip", ".pkg"}:
+    if suffix not in {".dmg", ".zip", ".pkg", ".exe", ".msi"}:
         raise HTTPException(status_code=400, detail="unsupported package type")
     connection = connect_db()
     try:
@@ -5788,10 +6004,15 @@ async def publish_release(
             raise HTTPException(status_code=409, detail="发版任务不在进行中，不能发布")
         if job["version"] != version:
             raise HTTPException(status_code=400, detail="version does not match release job")
-        latest = current_manifest_version()
+        job_platform = str(job["platform"] or "macos")
+        if platform and platform != job_platform:
+            raise HTTPException(status_code=400, detail="platform does not match release job")
+        platform = job_platform
+        latest = current_manifest_version(platform)
         if latest and version_tuple(version) <= version_tuple(latest):
             raise HTTPException(status_code=400, detail=f"版本号必须高于线上当前版本 {latest}")
-        package_key = f"BidRedact-{version}{suffix}"
+        package_key = (f"BidRedact-Setup-{version}{suffix}" if suffix in {".exe", ".msi"}
+                       else f"BidRedact-{version}{suffix}")
         releases_dir = RELEASE_DIR / "releases"
         releases_dir.mkdir(parents=True, exist_ok=True)
         target = releases_dir / package_key
@@ -5825,14 +6046,33 @@ async def publish_release(
             target.unlink(missing_ok=True)
             raise HTTPException(status_code=400, detail="sha256 mismatch")
         manifest_path = RELEASE_DIR / "manifest.json"
-        manifest = {
+        manifest = load_manifest()
+        platforms = manifest.get("platforms") if isinstance(manifest.get("platforms"), dict) else {}
+        published_at = datetime.now(timezone.utc).date().isoformat()
+        entry = {
             "version": version,
             "download_key": package_key,
             "notes": compact(notes, 1000) or "识别模型更新",
-            "published_at": datetime.now(timezone.utc).date().isoformat(),
-            "sha256": digest,
+            "published_at": published_at,
+            "sha256": actual_digest,
             "size": written,
         }
+        platforms[platform] = entry
+        manifest["platforms"] = platforms
+        newest = max(platforms.values(), key=lambda item: version_tuple(str(item.get("version") or "")))
+        # 顶层字段保持 macOS 语义，供旧版客户端使用；只有 Windows 发布时不覆盖
+        macos_entry = platforms.get("macos")
+        if isinstance(macos_entry, dict):
+            manifest["version"] = macos_entry.get("version")
+            manifest["notes"] = macos_entry.get("notes")
+            manifest["published_at"] = macos_entry.get("published_at")
+            manifest["download_key"] = macos_entry.get("download_key")
+            manifest["sha256"] = macos_entry.get("sha256")
+            manifest["size"] = macos_entry.get("size")
+        elif not manifest.get("version"):
+            manifest["version"] = newest.get("version")
+            manifest["notes"] = newest.get("notes")
+            manifest["published_at"] = newest.get("published_at")
         temp_manifest = manifest_path.with_suffix(".json.tmp")
         temp_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(temp_manifest, manifest_path)
@@ -5844,21 +6084,32 @@ async def publish_release(
                    WHERE release_no = ?""",
                 (package_key, actual_digest, written, now_iso(), normalized),
             )
-            # 发版成功后清理训练产物压缩包，避免长期占用磁盘
-            training = connection.execute(
-                "SELECT artifact_key FROM training_jobs WHERE job_no = ?", (job["job_no"],)
-            ).fetchone()
-            if training and training["artifact_key"]:
-                artifact_path = (RELEASE_DIR / "artifacts" / training["artifact_key"]).resolve()
-                if (RELEASE_DIR / "artifacts").resolve() in artifact_path.parents:
-                    artifact_path.unlink(missing_ok=True)
-                connection.execute(
-                    "UPDATE training_jobs SET artifact_key = NULL, progress_note = '训练完成（产物已随发版清理）' WHERE job_no = ?",
-                    (job["job_no"],),
-                )
+            # 同一批次两个平台都发完才清理训练产物，避免另一平台下载不到候选模型
+            group_no = str(job["group_no"] or "")
+            remaining = 0
+            if group_no:
+                remaining = connection.execute(
+                    """SELECT COUNT(*) AS c FROM release_jobs
+                       WHERE group_no = ? AND status IN ('pending', 'running')""",
+                    (group_no,),
+                ).fetchone()["c"]
+            if remaining == 0:
+                training = connection.execute(
+                    "SELECT artifact_key FROM training_jobs WHERE job_no = ?", (job["job_no"],)
+                ).fetchone()
+                if training and training["artifact_key"]:
+                    artifact_path = (RELEASE_DIR / "artifacts" / training["artifact_key"]).resolve()
+                    if (RELEASE_DIR / "artifacts").resolve() in artifact_path.parents:
+                        artifact_path.unlink(missing_ok=True)
+                    connection.execute(
+                        "UPDATE training_jobs SET artifact_key = NULL, progress_note = '训练完成（产物已随发版清理）' WHERE job_no = ?",
+                        (job["job_no"],),
+                    )
     finally:
         connection.close()
-    return {"accepted": True, "release_no": normalized, "version": version, "package_key": package_key}
+    return {"accepted": True, "release_no": normalized, "version": version,
+            "platform": platform, "package_key": package_key}
+
 
 
 @app.post("/api/v1/training/releases/{release_no}/fail")
@@ -5880,6 +6131,85 @@ def fail_release(
     finally:
         connection.close()
     return {"accepted": True, "release_no": normalized, "status": "failed"}
+
+
+@app.post("/api/v1/admin/training/jobs/{job_no}/preview")
+def create_preview_task(job_no: str, _: None = Depends(require_admin_token)) -> dict[str, Any]:
+    """创建候选模型浏览器预览任务，由本机 preview_worker 领取起预览服务。"""
+    normalized = compact(job_no, 40)
+    connection = connect_db()
+    try:
+        job = connection.execute(
+            "SELECT job_no, status, artifact_key FROM training_jobs WHERE job_no = ?", (normalized,)
+        ).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="training job not found")
+        if job["status"] != "completed":
+            raise HTTPException(status_code=400, detail="训练尚未完成，无法预览")
+        if not job["artifact_key"]:
+            raise HTTPException(status_code=400, detail="候选模型产物已清理，无法预览")
+        task_no = f"PX-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{random.randrange(1000000):06d}"
+        with connection:
+            connection.execute(
+                """INSERT INTO preview_tasks (task_no, job_no, status, created_at)
+                   VALUES (?, ?, 'pending', ?)""",
+                (task_no, normalized, now_iso()),
+            )
+    finally:
+        connection.close()
+    return {"task_no": task_no, "job_no": normalized, "status": "pending"}
+
+
+@app.get("/api/v1/training/previews/next")
+def next_preview_task(_: None = Depends(require_training_worker)) -> dict[str, Any]:
+    connection = connect_db()
+    try:
+        with connection:
+            task = connection.execute(
+                """UPDATE preview_tasks
+                   SET status = 'running', started_at = ?
+                   WHERE id = (SELECT id FROM preview_tasks WHERE status = 'pending' ORDER BY id ASC LIMIT 1)
+                   RETURNING *""",
+                (now_iso(),),
+            ).fetchone()
+        if task is None:
+            return {"task": None}
+    finally:
+        connection.close()
+    return {"task": dict(task)}
+
+
+@app.post("/api/v1/training/previews/{task_no}/status")
+def report_preview_status(
+    task_no: str,
+    payload: PreviewStatusRequest,
+    _: None = Depends(require_training_worker),
+) -> dict[str, Any]:
+    """预览服务就绪/失败上报；就绪时把预览时间写回训练任务，供后台展示最近验证。"""
+    normalized = compact(task_no, 40)
+    connection = connect_db()
+    try:
+        task = connection.execute(
+            "SELECT * FROM preview_tasks WHERE task_no = ?", (normalized,)
+        ).fetchone()
+        if task is None:
+            raise HTTPException(status_code=404, detail="preview task not found")
+        finished = now_iso() if payload.status in ("completed", "failed") else None
+        with connection:
+            connection.execute(
+                """UPDATE preview_tasks SET status = ?, port = ?, note = ?, finished_at = COALESCE(?, finished_at)
+                   WHERE task_no = ?""",
+                (payload.status, payload.port, compact(payload.note, 1000) or None, finished, normalized),
+            )
+            if payload.status in ("running", "completed"):
+                address = f"http://127.0.0.1:{payload.port}" if payload.port else ""
+                connection.execute(
+                    "UPDATE training_jobs SET preview_at = ?, preview_note = ? WHERE job_no = ?",
+                    (now_iso(), f"候选模型预览就绪 {address}".strip(), task["job_no"]),
+                )
+    finally:
+        connection.close()
+    return {"accepted": True, "task_no": normalized, "status": payload.status}
 
 
 @app.post("/api/v1/admin/release/jobs/{release_no}/reset")
@@ -6115,24 +6445,22 @@ def admin_db_rows(
         ).fetchall()
         trials: dict[str, sqlite3.Row] = {}
         subscriptions: dict[str, sqlite3.Row] = {}
+        activation_subscriptions: dict[str, sqlite3.Row] = {}
         legacy_licensed: set[str] = set()
         event_emails: dict[str, str] = {}
-        job_releases: dict[str, dict[str, Any]] = {}
+        job_releases: dict[str, list[dict[str, Any]]] = {}
         if table == "training_jobs" and rows:
-            # 训练任务与发版任务的关联：用于在列表里直接判断该任务是否已发版
+            # 训练任务与发版任务的关联：按平台聚合，判断每个平台是否已发布
             job_nos = [str(row["job_no"]) for row in rows]
             placeholders = ",".join("?" * len(job_nos))
             for release_row in connection.execute(
-                f"""SELECT job_no, release_no, version, status FROM release_jobs
+                f"""SELECT job_no, release_no, platform, version, status FROM release_jobs
                     WHERE job_no IN ({placeholders}) ORDER BY id DESC""",
                 job_nos,
             ):
-                key = str(release_row["job_no"])
-                latest = dict(release_row)
-                current = job_releases.get(key)
-                # 优先展示有效发版记录，只有全部失败时才回落到失败记录
-                if current is None or (current["status"] == "failed" and latest["status"] != "failed"):
-                    job_releases[key] = latest
+                record = dict(release_row)
+                record["platform"] = record.get("platform") or "macos"
+                job_releases.setdefault(str(release_row["job_no"]), []).append(record)
         if table == "order_events" and rows:
             order_ids = [str(row["order_id"]) for row in rows]
             placeholders = ",".join("?" * len(order_ids))
@@ -6140,6 +6468,16 @@ def admin_db_rows(
                 f"SELECT id, email FROM orders WHERE id IN ({placeholders})", order_ids
             ):
                 event_emails[str(order_row["id"])] = str(order_row["email"])
+        if table == "activations" and rows:
+            # 激活记录的授权时长与到期时间来自同订单的订阅记录
+            order_nos = sorted({str(row["order_no"]) for row in rows})
+            placeholders = ",".join("?" * len(order_nos))
+            for subscription in connection.execute(
+                f"""SELECT order_no, duration_days, bonus_days, expires_at FROM subscriptions
+                    WHERE order_no IN ({placeholders})""",
+                order_nos,
+            ):
+                activation_subscriptions[str(subscription["order_no"])] = subscription
         if table == "users" and rows:
             emails = [row["email"] for row in rows]
             placeholders = ",".join("?" * len(emails))
@@ -6171,17 +6509,35 @@ def admin_db_rows(
         columns.append("试用剩余天数")
     if table == "order_events":
         columns.append("邮箱")
+    if table == "activations":
+        columns.extend(["duration_days", "expires_at", "remaining_days"])
     for row in rows:
         item = dict(row)
         if table in ("orders", "subscriptions"):
             item["plan"] = plan_label(str(row["plan"]))
         if table == "order_events":
             item["邮箱"] = event_emails.get(str(row["order_id"]), "")
+        if table == "activations":
+            subscription = activation_subscriptions.get(str(row["order_no"]))
+            if subscription is None:
+                # 买断老订单没有订阅记录，授权视为永久
+                item["duration_days"] = "永久"
+                item["expires_at"] = "永久"
+                item["remaining_days"] = "永久"
+            else:
+                days = int(subscription["duration_days"] or 0)
+                bonus = int(subscription["bonus_days"] or 0)
+                item["duration_days"] = f"{days + bonus} 天" + (f"（含赠送 {bonus} 天）" if bonus > 0 else "")
+                item["expires_at"] = subscription["expires_at"]
+                left = trial_days_left(subscription["expires_at"])
+                item["remaining_days"] = f"{left} 天" if left > 0 else "已过期"
         if table == "training_jobs":
-            release = job_releases.get(str(row["job_no"]))
-            item["release_no"] = release["release_no"] if release else ""
-            item["release_status"] = release["status"] if release else ""
-            item["release_version"] = release["version"] if release else ""
+            releases = job_releases.get(str(row["job_no"]), [])
+            latest = next((item for item in releases if item["status"] != "failed"), None)
+            item["release_no"] = latest["release_no"] if latest else ""
+            item["release_status"] = latest["status"] if latest else ""
+            item["release_version"] = latest["version"] if latest else ""
+            item["release_platforms"] = json.dumps(releases, ensure_ascii=False)
         if table == "trial_requests":
             if row["status"] != "activated":
                 item["试用剩余天数"] = "激活后开始计算"
@@ -6751,18 +7107,24 @@ def delete_announcement(announcement_id: int, _: None = Depends(require_admin_to
 
 @app.get("/manifest.json")
 def manifest(request: Request) -> JSONResponse:
-    path = RELEASE_DIR / "manifest.json"
-    if not path.is_file():
+    data = load_manifest()
+    if not data:
         raise HTTPException(status_code=404, detail="manifest not found")
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=500, detail="invalid manifest") from exc
-    download_key = re.sub(r"[^0-9a-zA-Z._-]", "", compact(data.get("download_key"), 200))
-    if download_key and re.search(r"\.(zip|dmg|pkg|exe|msi|json)$", download_key, re.I):
-        url = str(request.base_url).rstrip("/") + f"/download/{download_key}"
-        data["download_url"] = url
-        data["url"] = url
+    base_url = str(request.base_url).rstrip("/")
+    pattern = r"\.(zip|dmg|pkg|exe|msi|json)$"
+
+    def attach(entry: dict[str, Any]) -> None:
+        key = re.sub(r"[^0-9a-zA-Z._-]", "", compact(entry.get("download_key"), 200))
+        if key and re.search(pattern, key, re.I):
+            url = f"{base_url}/download/{key}"
+            entry["download_url"] = url
+            entry["url"] = url
+
+    platforms = data.get("platforms") if isinstance(data.get("platforms"), dict) else {}
+    for entry in platforms.values():
+        if isinstance(entry, dict):
+            attach(entry)
+    attach(data)
     return JSONResponse(data, headers={"Cache-Control": "public, max-age=300"})
 
 

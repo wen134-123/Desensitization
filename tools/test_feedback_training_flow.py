@@ -319,6 +319,41 @@ def main() -> int:
                     json={"version": "1.0.22", "notes": "合并模型更新"})
     check("合并模型只创建一个发版任务", r.status_code == 200 and r.json().get("release_no"), r.text)
 
+    # 失败任务会把样本退回样本池；重置必须把样本重新绑定回来，否则重领会因「没有可训练样本」秒失败
+    reset_jsonl = (
+        '{"domain":"bidding_finance","text":"重置用例由⟦示例科技有限公司⟧签署","label":"COMPANY","decision":"accept"}\n'
+        '{"domain":"legal","text":"重置用例原告⟦孙丽⟧起诉","label":"PERSON","decision":"accept"}\n'
+    )
+    client.post("/api/v1/admin/training/samples/import", headers=admin,
+                files={"file": ("reset.jsonl", reset_jsonl)})
+    job4 = app.create_training_job(True)
+    client.get("/api/v1/training/jobs/next", headers=worker)
+    client.post(f"/api/v1/training/jobs/{job4['job_no']}/status", headers=worker,
+                json={"status": "failed", "note": "门禁未通过：模拟", "gate_status": "failed"})
+    conn = app.connect_db()
+    bound_after_fail = conn.execute(
+        "SELECT COUNT(*) AS c FROM training_samples WHERE training_job_no = ?",
+        (job4["job_no"],)).fetchone()["c"]
+    conn.close()
+    check("失败后样本退回样本池", bound_after_fail == 0, f"bound={bound_after_fail}")
+
+    r = client.post(f"/api/v1/admin/training/jobs/{job4['job_no']}/reset", headers=admin)
+    check("重置任务", r.status_code == 200, r.text)
+    conn = app.connect_db()
+    restored = conn.execute(
+        "SELECT COUNT(*) AS c FROM training_samples WHERE training_job_no = ?",
+        (job4["job_no"],)).fetchone()["c"]
+    conn.close()
+    check("重置后样本重新绑定回任务",
+          restored == job4["sample_count"], f"restored={restored} expected={job4['sample_count']}")
+    reclaimed4 = client.get("/api/v1/training/jobs/next", headers=worker).json()
+    check("重置后重领仍带可训练样本",
+          reclaimed4["job"]["job_no"] == job4["job_no"]
+          and len(reclaimed4["samples"]) == job4["sample_count"],
+          f"samples={len(reclaimed4.get('samples') or [])}")
+    client.post(f"/api/v1/training/jobs/{job4['job_no']}/status", headers=worker,
+                json={"status": "completed", "gate_status": "passed", "gate_report": "{\"passed\": true}"})
+
     print(f"\n通过 {len(PASSED)} 项，失败 {len(FAILED)} 项")
     for name in FAILED:
         print(f"  - {name}")

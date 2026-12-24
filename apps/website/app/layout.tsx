@@ -56,6 +56,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="zh-CN">
       <body>
+        {/* 字节跳动自动收录（ttzz） */}
+        <script
+          id="ttzz"
+          src="https://lf1-cdn-tos.bytegoofy.com/goofy/ttzz/push.js?e2fd28a44a5f031fca89f7781841ac79d201b2139226608a58739987dd6e6bfe3871f0d6a9220c04b06cd03d5ba8e733fe66d20303562cd119c1d6f449af6378"
+        />
         <a className="skip-link" href="#main">跳到主要内容</a>
         <SiteHeader />
         <main id="main">{children}</main>

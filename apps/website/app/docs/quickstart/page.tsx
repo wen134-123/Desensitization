@@ -18,9 +18,9 @@ export default function QuickstartPage() {
       <section className="docs-section" id="install">
         <h2>1. 下载并安装</h2>
         <ol className="docs-step-list">
-          <li><b>下载安装包</b><p>前往 <Link href="/download">下载页</Link> 获取当前 macOS 版本。Windows 版的发布状态以下载页为准。</p></li>
-          <li><b>移入应用程序</b><p>双击下载的 <code>.dmg</code> 磁盘映像，把遂新脱敏图标拖进「应用程序」文件夹。</p></li>
-          <li><b>首次打开</b><p>从「应用程序」启动。若系统提示无法验证开发者，请先确认安装包来自官方下载页，再按 macOS 的安全提示处理。</p></li>
+          <li><b>下载安装包</b><p>前往 <Link href="/download">下载页</Link> 选择 macOS 或 Windows 安装包，版本号与包体积以页面显示为准。</p></li>
+          <li><b>安装客户端</b><p>macOS：双击 <code>.dmg</code>，把遂新脱敏图标拖进「应用程序」。Windows：运行下载的 <code>.exe</code> 安装包，按向导完成安装。</p></li>
+          <li><b>首次打开</b><p>macOS 若提示无法验证开发者，在「隐私与安全性」里允许打开；Windows 若提示「已保护你的电脑」，点「更多信息 → 仍要运行」。</p></li>
         </ol>
       </section>
 

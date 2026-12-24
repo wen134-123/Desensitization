@@ -3,12 +3,15 @@
 
 Run on Windows 10+ with 64-bit Python 3.12:
     .\\venv-build\\Scripts\\python.exe -m PyInstaller --noconfirm --clean bidredact-windows.spec
+
+或者直接跑 build_windows.ps1（会连带用 Inno Setup 生成安装包）。
 """
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files
 
 ROOT = Path(SPECPATH)
+ICON = ROOT / "icon.ico"
 
 datas = [
     (str(ROOT / "apps" / "desktop-ui"), "desktop-ui"),
@@ -75,6 +78,7 @@ exe = EXE(
     upx=False,
     console=False,
     disable_windowed_traceback=False,
+    icon=str(ICON) if ICON.is_file() else None,
 )
 coll = COLLECT(
     exe,
@@ -84,3 +88,4 @@ coll = COLLECT(
     upx=False,
     name="BidRedact",
 )
+

@@ -8,6 +8,9 @@ jieba>=0.42
 
 # 桌面壳（pywebview，macOS 走系统 WebKit）
 pywebview>=5.0
+# Windows 端 pywebview 走 WinForms + WebView2，必须带 pythonnet
+pythonnet>=3.0; sys_platform == "win32"
+clr-loader>=0.2.6; sys_platform == "win32"
 
 # 本地 NER：ONNX 推理（模型随安装包内置，CPU 可跑）
 # 未安装时自动降级为 jieba 词性识别

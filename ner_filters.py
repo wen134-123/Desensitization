@@ -248,6 +248,18 @@ def _keep_person(t: str) -> bool:
     return False
 
 
+def _followed_by_shi(text: str, hit: dict) -> bool:
+    """人名紧跟「氏」的是「邓白氏」「张氏」这类机构简称/称谓，不是完整人名。
+
+    例：「邓白氏编码：12-345-6789」模型会截断成人名「邓白」，
+    精确黑名单（PERSON_BLACKLIST）匹配不到，需按上下文剔除。
+    """
+    end = hit.get("end")
+    if not isinstance(end, int) or end >= len(text or ""):
+        return False
+    return text[end] == "氏"
+
+
 def _valid_company_core(t: str) -> bool:
     """裁边后/原始公司名的硬校验（不含裁边逻辑）"""
     if not t or len(t) < 4:
@@ -405,7 +417,7 @@ def filter_hits(text: str, hits: list[dict]) -> list[dict]:
     """过滤 NER 命中。
 
     参数：
-        text: 命中所来源的完整段落文本（预留做上下文规则用）
+        text: 命中所来源的完整段落文本（用于上下文规则，如人名后接「氏」）
         hits: 后端输出，每条 {"start","end","category","text"}
     返回：
         通过校验的命中列表。COMPANY 命中可能已被裁边（start/text 同步修正）；
@@ -432,7 +444,10 @@ def filter_hits(text: str, hits: list[dict]) -> list[dict]:
                 kept.append(fixed)
             continue
         checker = {"PERSON": _keep_person, "ADDRESS": _keep_address}.get(cat)
-        if checker is None or checker(t):
+        keep = checker is None or checker(t)
+        if keep and cat == "PERSON" and _followed_by_shi(text, hit):
+            keep = False
+        if keep:
             kept.append(hit)
         else:
             LOGGER.debug("NER 误报过滤: [%s] %s", cat, t)

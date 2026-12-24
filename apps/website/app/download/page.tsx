@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { DownloadCard, ReleaseBadge } from "@/components/download-card";
+import { DownloadPanel, ReleaseBadge } from "@/components/download-card";
 
 export const metadata: Metadata = {
   title: "下载",
   description:
-    "下载遂新脱敏 macOS 最新版安装包，查看安装包格式与试用说明；Windows 版筹备中。",
+    "下载遂新脱敏 macOS 与 Windows 最新版安装包，查看安装包格式与试用说明。",
 };
 
 export default function DownloadPage() {
@@ -17,26 +17,16 @@ export default function DownloadPage() {
           <ReleaseBadge />
           <h1>下载遂新脱敏</h1>
           <p>
-            识别、遮蔽、还原全部在本机完成，安装后可直接断网使用。macOS 版已就绪；Windows 版安装包与分发链路筹备中。
+            识别、遮蔽、还原全部在本机完成，安装后可直接断网使用。macOS 与 Windows 安装包均在本页下载，版本随发版自动更新。
           </p>
         </div>
       </section>
 
       <section className="section-v2">
-        <div className="container platform-grid">
-          <DownloadCard />
-
-          <article className="platform-card pending">
-            <span className="download-tag">Windows</span>
-            <h2>遂新脱敏 for Windows</h2>
-            <p>安装包与分发链路筹备中，发布后在本页开放下载。</p>
-            <ul className="check-list">
-              <li>同一套本地识别与脱敏引擎</li>
-              <li>支持 .docx / .txt / .md</li>
-              <li>上线前会提前公告并给出校验值</li>
-            </ul>
-            <Link className="btn btn-outline-blue" href="/docs/support#support">获取发布通知</Link>
-          </article>
+        <div className="container">
+          <div className="download-panel-wrap">
+            <DownloadPanel />
+          </div>
         </div>
       </section>
 
@@ -94,12 +84,12 @@ export default function DownloadPage() {
           </div>
           <div className="steps-3">
             <article className="step-card">
-              <h3>打开 .dmg</h3>
-              <p>双击下载的磁盘映像，把遂新脱敏图标拖进「应用程序」文件夹。</p>
+              <h3>安装客户端</h3>
+              <p>macOS：双击 .dmg，把图标拖进「应用程序」。Windows：运行 .exe 安装包，按向导下一步完成安装。</p>
             </article>
             <article className="step-card">
-              <h3>首次启动</h3>
-              <p>在「应用程序」中打开。若提示「无法验证开发者」，请确认包来自官方渠道后再放行。</p>
+              <h3>首次启动放行</h3>
+              <p>macOS 若提示「无法验证开发者」，在「隐私与安全性」里选择仍要打开；Windows 若提示「已保护你的电脑」，点「更多信息 → 仍要运行」。</p>
             </article>
             <article className="step-card">
               <h3>输入激活码</h3>

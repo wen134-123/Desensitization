@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""在打包机上领取发版任务：替换候选模型 -> 打包 App/DMG -> 上传清单。
+"""在打包机上领取发版任务：替换候选模型 -> 打包安装包 -> 上传清单。
 
-用法：
+用法（Mac）：
   export BIDREACT_TRAINING_URL='https://你的域名'
   export BIDREACT_TRAINING_TOKEN='服务端 .env 里的 TRAINING_WORKER_TOKEN'
-  .venv-build/bin/python tools/release_worker.py
+  .venv-build/bin/python tools/release_worker.py --platform macos
+
+用法（Windows，PowerShell）：
+  $env:BIDREACT_TRAINING_URL='https://你的域名'
+  $env:BIDREACT_TRAINING_TOKEN='服务端 .env 里的 TRAINING_WORKER_TOKEN'
+  .\\.venv-build\\Scripts\\python.exe tools\\release_worker.py --platform windows
 
 训练与打包可以分机：本机找不到 model_output 时，会从服务端下载模型产物。
+每个平台只领取自己平台的任务，同一版本号两平台各出一份安装包。
 """
 from __future__ import annotations
 
@@ -170,26 +176,34 @@ def resolve_model_source(base_url: str, token: str, release: dict,
         raise RuntimeError(f"无法获取候选模型：{exc}") from exc
 
 
-def bump_version(version: str) -> tuple[str, str]:
+def bump_version(version: str, platform: str) -> tuple[str, str]:
+    """把版本号写进源码后再打包，打包结束由 restore_version 还原。
+
+    macOS 版本号在 bidredact.spec 的 Info.plist 里；Windows 的 exe 版本号
+    由 Inno Setup /DMyAppVersion 注入，无需改 spec。
+    """
     webapp = ROOT / "webapp.py"
-    spec = ROOT / "bidredact.spec"
     webapp_original = webapp.read_text(encoding="utf-8")
-    spec_original = spec.read_text(encoding="utf-8")
     webapp.write_text(
         re.sub(r'APP_VERSION\s*=\s*"[^"]+"', f'APP_VERSION = "{version}"', webapp_original, count=1),
         encoding="utf-8",
     )
-    spec_text = re.sub(r'"CFBundleShortVersionString":\s*"[^"]+"',
-                       f'"CFBundleShortVersionString": "{version}"', spec_original)
-    spec_text = re.sub(r'"CFBundleVersion":\s*"[^"]+"',
-                       f'"CFBundleVersion": "{version}"', spec_text)
-    spec.write_text(spec_text, encoding="utf-8")
+    spec_original = ""
+    if platform == "macos":
+        spec = ROOT / "bidredact.spec"
+        spec_original = spec.read_text(encoding="utf-8")
+        spec_text = re.sub(r'"CFBundleShortVersionString":\s*"[^"]+"',
+                           f'"CFBundleShortVersionString": "{version}"', spec_original)
+        spec_text = re.sub(r'"CFBundleVersion":\s*"[^"]+"',
+                           f'"CFBundleVersion": "{version}"', spec_text)
+        spec.write_text(spec_text, encoding="utf-8")
     return webapp_original, spec_original
 
 
 def restore_version(webapp_original: str, spec_original: str) -> None:
     (ROOT / "webapp.py").write_text(webapp_original, encoding="utf-8")
-    (ROOT / "bidredact.spec").write_text(spec_original, encoding="utf-8")
+    if spec_original:
+        (ROOT / "bidredact.spec").write_text(spec_original, encoding="utf-8")
 
 
 def install_model(source: Path, backup_dir: Path) -> None:
@@ -210,14 +224,20 @@ def prune_backups() -> None:
         shutil.rmtree(path, ignore_errors=True)
 
 
-def build_app(version: str, meter: ReleaseProgress | None = None) -> Path:
-    """打包 App 并生成 DMG；meter 用于上报发版进度。"""
-    pyinstaller = ROOT / ".venv-build" / "bin" / "pyinstaller"
+def _run_pyinstaller(spec_name: str, meter: ReleaseProgress | None, label: str) -> None:
+    """跑 PyInstaller 并解析关键阶段输出，驱动发版进度条。"""
+    if os.name == "nt":
+        python = ROOT / ".venv-build" / "Scripts" / "python.exe"
+        command = [str(python if python.is_file() else sys.executable), "-m", "PyInstaller",
+                   "--noconfirm", "--clean", spec_name]
+    else:
+        pyinstaller = ROOT / ".venv-build" / "bin" / "pyinstaller"
+        command = [str(pyinstaller), "--noconfirm", "--clean", spec_name]
     env = dict(os.environ)
-    env.setdefault("PYINSTALLER_CONFIG_DIR", "/private/tmp/pyinstaller-cache")
+    if os.name != "nt":
+        env.setdefault("PYINSTALLER_CONFIG_DIR", "/private/tmp/pyinstaller-cache")
     process = subprocess.Popen(
-        [str(pyinstaller), "--noconfirm", "--clean", "bidredact.spec"],
-        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+        command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
     )
     stage = {"value": 10.0}
     for line in process.stdout or []:
@@ -226,12 +246,17 @@ def build_app(version: str, meter: ReleaseProgress | None = None) -> Path:
             if marker in line and percent > stage["value"]:
                 stage["value"] = percent
                 if meter:
-                    meter.report(percent, f"打包中（{note}）")
+                    meter.report(percent, f"{label}（{note}）")
                     # 每个阶段结束后给心跳留一点余量，避免两个阶段之间长时间不动
                     meter.raise_ceiling(min(87.0, percent + 6.0))
                 break
     if process.wait() != 0:
-        raise RuntimeError("PyInstaller 打包失败")
+        raise RuntimeError(f"PyInstaller 打包失败（{spec_name}）")
+
+
+def build_macos_package(version: str, meter: ReleaseProgress | None = None) -> Path:
+    """打包 .app 并生成 DMG。"""
+    _run_pyinstaller("bidredact.spec", meter, "打包中")
     app_path = ROOT / "dist" / "BidRedact.app"
     if not app_path.is_dir():
         raise RuntimeError("打包未生成 dist/BidRedact.app")
@@ -247,7 +272,50 @@ def build_app(version: str, meter: ReleaseProgress | None = None) -> Path:
     return dmg_path
 
 
-def upload_release(base_url: str, token: str, release: dict, package: Path,
+def find_iscc() -> Path | None:
+    """定位 Inno Setup 编译器：优先 PATH，其次默认安装目录。"""
+    found = shutil.which("ISCC.exe") or shutil.which("iscc")
+    if found:
+        return Path(found)
+    candidates = [
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Inno Setup 6" / "ISCC.exe",
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Inno Setup 6" / "ISCC.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Inno Setup 6" / "ISCC.exe",
+    ]
+    return next((path for path in candidates if path.is_file()), None)
+
+
+def build_windows_package(version: str, meter: ReleaseProgress | None = None) -> Path:
+    """打包 exe 目录并用 Inno Setup 生成 Setup 安装包。"""
+    _run_pyinstaller("bidredact-windows.spec", meter, "打包中")
+    exe_path = ROOT / "dist" / "BidRedact" / "BidRedact.exe"
+    if not exe_path.is_file():
+        raise RuntimeError("打包未生成 dist/BidRedact/BidRedact.exe")
+    iscc = find_iscc()
+    if iscc is None:
+        raise RuntimeError("未找到 ISCC.exe，请先安装 Inno Setup 6")
+    if meter:
+        meter.report(88.0, "生成 Setup 安装包…")
+        meter.raise_ceiling(93.0)
+    command = [str(iscc), f"/DMyAppVersion={version}"]
+    language_file = iscc.parent / "Languages" / "ChineseSimplified.isl"
+    if language_file.is_file():
+        command.append(f"/DChineseLang={language_file}")
+    command.append(str(ROOT / "windows" / "BidRedact.iss"))
+    subprocess.run(command, cwd=ROOT, check=True)
+    installer = ROOT / "dist" / f"BidRedact-Setup-{version}.exe"
+    if not installer.is_file():
+        raise RuntimeError(f"安装包未生成：{installer}")
+    return installer
+
+
+def build_package(version: str, platform: str, meter: ReleaseProgress | None = None) -> Path:
+    if platform == "windows":
+        return build_windows_package(version, meter)
+    return build_macos_package(version, meter)
+
+
+def upload_release(base_url: str, token: str, release: dict, package: Path, platform: str,
                    meter: ReleaseProgress | None = None) -> None:
     """以流式 multipart 上传安装包，并按已发送字节上报 96%~99.5% 的真实进度。"""
     parsed = urllib.parse.urlsplit(base_url)
@@ -255,6 +323,7 @@ def upload_release(base_url: str, token: str, release: dict, package: Path,
     boundary = uuid.uuid4().hex
     fields = {
         "version": release["version"],
+        "platform": platform,
         "notes": release.get("notes") or "识别模型更新",
         "sha256": release["sha256"],
         "size": str(package.stat().st_size),
@@ -342,12 +411,13 @@ def run_release_gate(model_dir: Path, release_no: str) -> str:
 def run_release(base_url: str, token: str, release: dict) -> None:
     release_no = str(release["release_no"])
     version = str(release["version"])
+    platform = str(release.get("platform") or default_platform())
     backup_dir = BACKUP_ROOT / f"ner-backup-{release_no}"
     webapp_original = spec_original = ""
     model_installed = False
     meter = ReleaseProgress(base_url, token, release_no)
     try:
-        print(f"[{release_no}] 获取候选模型并打包 {version}", flush=True)
+        print(f"[{release_no}] 获取候选模型并打包 {version}（{platform}）", flush=True)
         meter.report(5.0, "下载候选模型…")
         source = resolve_model_source(base_url, token, release, meter)
         meter.report(8.5, "安装候选模型…")
@@ -357,20 +427,20 @@ def run_release(base_url: str, token: str, release: dict) -> None:
         gate_summary = run_release_gate(ROOT / "models" / "ner", release_no)
         print(f"[{release_no}] 门禁通过：{gate_summary}", flush=True)
         meter.report(10.0, "更新版本号，准备打包…")
-        webapp_original, spec_original = bump_version(version)
+        webapp_original, spec_original = bump_version(version, platform)
         meter.begin(22.0, step=0.2, interval=2.0)
-        package = build_app(version, meter)
+        package = build_package(version, platform, meter)
         meter.report(94.0, "计算安装包校验值…")
         release["sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
         print(f"[{release_no}] 上传 {package.name} ({package.stat().st_size} bytes)", flush=True)
         meter.report(96.0, f"上传安装包 {package.name}…")
         meter.raise_ceiling(99.5)
-        upload_release(base_url, token, release, package, meter)
+        upload_release(base_url, token, release, package, platform, meter)
         # 发布成功后服务端会把进度置为 100%，这里不再补报以免 409 噪声
         restore_version(webapp_original, spec_original)
-        print(f"[{release_no}] 发版完成：{version}", flush=True)
+        print(f"[{release_no}] 发版完成：{version}（{platform}）", flush=True)
     except Exception as exc:
-        if webapp_original and spec_original:
+        if webapp_original:
             restore_version(webapp_original, spec_original)
         if model_installed and backup_dir.is_dir():
             target = ROOT / "models" / "ner"
@@ -388,10 +458,19 @@ def run_release(base_url: str, token: str, release: dict) -> None:
             (ARTIFACT_ROOT / f"{job_no}.zip").unlink(missing_ok=True)
 
 
+def default_platform() -> str:
+    if sys.platform == "darwin":
+        return "macos"
+    if os.name == "nt":
+        return "windows"
+    return "macos"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="领取并执行后台发版任务")
     parser.add_argument("--base-url", default=os.environ.get("BIDREACT_TRAINING_URL", ""))
     parser.add_argument("--token", default=os.environ.get("BIDREACT_TRAINING_TOKEN", ""))
+    parser.add_argument("--platform", choices=("macos", "windows"), default=default_platform())
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
@@ -402,10 +481,14 @@ def main() -> None:
         raise SystemExit("请设置 BIDREACT_TRAINING_URL（例如 https://你的域名）")
     if not token:
         raise SystemExit("请设置 BIDREACT_TRAINING_TOKEN（服务端 .env 里的 TRAINING_WORKER_TOKEN）")
+    platform = args.platform
+    print(f"发版机平台：{platform}，只领取该平台的发版任务", flush=True)
 
     while True:
         try:
-            result = request_json(f"{base_url}/api/v1/training/releases/next", token)
+            result = request_json(
+                f"{base_url}/api/v1/training/releases/next?platform={platform}", token,
+            )
         except urllib.error.HTTPError as exc:
             print(f"领取发版任务失败：HTTP {exc.code}", flush=True)
             if exc.code not in RETRYABLE_STATUS:

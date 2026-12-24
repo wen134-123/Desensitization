@@ -27,6 +27,6 @@ export default function robots(): MetadataRoute.Robots {
       ...crawlers.map((userAgent) => ({ userAgent, allow: "/", disallow })),
     ],
     sitemap: "https://sxwork.top/sitemap.xml",
-    host: "https://sxwork.top",
+    host: "sxwork.top",
   };
 }
