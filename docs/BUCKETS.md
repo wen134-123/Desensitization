@@ -1,6 +1,7 @@
 # 脱敏类别桶清单（30 类）
 
-> 快照日期：2026-12-18 · 模型 `v-TR-20261218-238772`（`trained_categories` 与本文一致）
+> 快照日期：2026-12-25（核对至模型 `v-TR-20261224-218452`）
+> **版本与桶集合以 `models/ner/model_meta.json` 的 `version` / `trained_categories` 为准**；本文只是它的镜像。重训后若桶集合有增减，需同步本表并在发版 checklist 里打勾。
 > 适用引擎：`redactor.py` 规则层 + `models/ner` 模型层（`labels.json`）
 
 本文是"桶名 ↔ 中文名 ↔ 样例"的唯一对照表。样例均为 `redactor.detect()` 实测命中结果，可直接复制到评测集或反馈样本里复现。
@@ -95,5 +96,5 @@
 
 1. [redactor.py](../redactor.py#L71-L102) `CATEGORIES` + `ZH2EN` 中文别名；
 2. `models/ner/labels.json` 与 `model_meta.json` 的 `labels` / `trained_categories`（训练侧由 `tools/train_ner_from_feedback.py` 按 `CATEGORIES` 自动展开，需重训才生效）；
-3. [webapp.py](../webapp.py#L641-L647) `FEEDBACK_CATEGORIES`——目前缺 `BANK_BRANCH`，该桶的反馈在 `/api/feedback` 会被判为非法类别而丢弃，属已知待补项；
-4. `tools/release_gate.py` 的 `NER_CATEGORIES` / `EXPECTED_LABEL_COUNT` 由 `CATEGORIES` 派生，重训后自动跟随；但 Macro-F1 只统计评测集中有 gold 正例的类别，`datasets/ner/rule_eval.jsonl` 需为新桶补至少一条正例，否则该类不出现在报告指标表里。
+3. [webapp.py](../webapp.py#L641-L649) `FEEDBACK_CATEGORIES`——必须与 `CATEGORIES` 等长（已补齐 `BANK_BRANCH`）。该集合漏一类，对应桶的人工反馈会在本地保存与云端上传两处被静默丢弃，且无法回溯；
+4. `tools/release_gate.py` 的 `NER_CATEGORIES` / `EXPECTED_LABEL_COUNT` 由 `CATEGORIES` 派生，重训后自动跟随；但 Macro-F1 只统计评测集中有 gold 正例的类别（门禁取 holdout，仅 PERSON/COMPANY/ADDRESS 三类），规则层 `datasets/ner/rule_eval.jsonl` 目前覆盖 9 桶、其余 21 桶零正例，报告里该表也只列出现过的类别。

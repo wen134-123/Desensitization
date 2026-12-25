@@ -644,6 +644,7 @@ FEEDBACK_CATEGORIES = {
     "REG_CAPITAL", "AMOUNT_DEPOSIT", "MATERIAL_SPEC", "GOV_UNIT",
     "PUBLIC_PLACE", "CODE", "CREDITCODE", "IDENTITY", "CONTACT", "ORGCODE",
     "DOCNO", "FINANCE", "CERT", "PROJECTNAME", "VEHICLE", "DATE", "BRAND",
+    "BANK_BRANCH",
 }
 FEEDBACK_DECISIONS = {"accept", "reject"}
 FEEDBACK_CONTEXT_MODES = {"hash", "result", "short", "full"}
@@ -815,7 +816,7 @@ async def export_ner_feedback(req: NERFeedbackRequest):
             items.append(item)
 
     if not items:
-        raise HTTPException(400, "没有有效的 PERSON / COMPANY / ADDRESS 反馈片段")
+        raise HTTPException(400, "没有有效的反馈片段；请检查类别、实体与上下文是否匹配")
     try:
         with output_path.open("a", encoding="utf-8") as output:
             for item in items:
@@ -883,7 +884,7 @@ async def upload_ner_feedback(req: NERFeedbackUploadRequest):
         else:
             items.append(item)
     if not items:
-        raise HTTPException(400, "没有有效的 PERSON / COMPANY / ADDRESS 反馈片段")
+        raise HTTPException(400, "没有有效的反馈片段；请检查类别、实体与上下文是否匹配")
 
     try:
         model_info = redactor.ner_info()
