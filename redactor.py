@@ -335,7 +335,7 @@ def _merge_person_table_hits(
                 hits.remove(hit)
         if not any(hit.start < end and hit.end > start for hit in hits):
             hits.append(Hit(start, end, "PERSON", value, "表格", "high"))
-    return sorted(hits, key=lambda hit: hit.start)
+    return sorted(_reclassify_company_terms(hits), key=lambda hit: hit.start)
 
 
 def _assign_occurrence_keys(hits: list[Hit], text: str, record_index: int) -> list[Hit]:
@@ -805,11 +805,13 @@ PERSON_STOP = {
     "监理人", "代理人", "委托人", "甲方", "乙方", "本单位", "公司", "单位",
     "本工程", "项目部经理", "项目经理", "技术负责人", "法定代表人", "法人代表",
     "总工程师", "工程师", "主任", "经理", "先生", "女士", "同志", "中标",
-    "马歇尔", "成孔", "满足", "梁承台",
+    "马歇尔", "成孔", "满足", "梁承台", "前方", "后方",
 }
 PERSON_BAD_SUFFIX = (
     "公司", "集团", "经理", "主任", "工程", "项目", "单位", "部门", "中心",
     "负责", "管理", "技术", "施工", "安全", "质量", "先生", "女士", "同志", "工", "总",
+    # 行业/业务词收尾：模型会把「房地产业」「金融客户」等泛称判成人名
+    "产业", "客户", "较好", "一般", "税", "证券", "银行", "保险", "基金", "信托",
 )
 
 STANDALONE_PERSON_STOP = {
@@ -922,6 +924,10 @@ def _person_ok(name: str, require_surname: bool = False) -> bool:
     if name in PERSON_STOP:
         return False
     if any(name.endswith(x) for x in PERSON_BAD_SUFFIX):
+        return False
+    # 「毕业学校」「职称」「主要经历」这类表头标签会被表头锚点拼成「姓名：职称」，
+    # 一律不当人名，避免整份标书里同一表头被反复脱敏。
+    if _looks_like_field_label(name):
         return False
     if require_surname:
         if not (name.startswith(tuple(COMPOUND_SURNAMES.split("|"))) or name[0] in SURNAMES):
@@ -1445,7 +1451,11 @@ def detect(
     for m in MATERIAL_LABEL_RE.finditer(text):
         add(m.start(1), m.end(1), "MATERIAL_SPEC", "规则", m.group(1).strip(), "high")
     for m in PERSON_LABEL_RE.finditer(text):
-        add(m.start(1), m.end(1), "PERSON", "规则", m.group(1), "high")
+        # 锚点命中的值必须过人名校验：表格里「姓名：时间」这类表头拼出的
+        # 「时间」曾在整份标书里被当成 10+ 次人名命中（表头单元格 + 左邻锚点）。
+        name = m.group(1)
+        if _person_ok(name, require_surname=True):
+            add(m.start(1), m.end(1), "PERSON", "规则", name, "high")
     for m in PROJECT_LABEL_RE.finditer(text):
         add(m.start(1), m.end(1), "PROJECTNAME", "规则", m.group(1), "high")
     for m in DOCNO_LABEL_RE.finditer(text):
@@ -1601,7 +1611,8 @@ def detect(
 
     for m in PERSON_ROLE_RE.finditer(text):
         name = m.group(1)
-        if _person_ok(name):
+        # 角色锚点后必须像真实人名（有姓氏）：「授权代表：签字或盖章」不能把人造词吃掉。
+        if _person_ok(name, require_surname=True):
             add(m.start(1), m.end(1), "PERSON", "规则")
     for m in NAME_STANDALONE_RE.finditer(text):
         name = m.group(1)
@@ -1633,8 +1644,34 @@ def detect(
             if name and _person_ok(name, require_surname=True) and name not in COMPANY_GENERIC:
                 add(match.start(group_index), match.end(group_index), "PERSON", "规则", name, "medium")
 
+    hits = _reclassify_company_terms(hits)
     hits = _expand_code_spans(text, hits)
     hits.sort(key=lambda h: h.start)
+    return hits
+
+
+# 客户名单/品牌短名常被模型判成人名：「万科、华润、龙湖、金地…」。
+# 这些词本身是机构/品牌，按公司处理（占位符与策略都用公司口径），不要当人名。
+PERSON_AS_COMPANY_WORDS = {
+    "万科", "华润", "龙湖", "金地", "莱蒙", "华侨城", "国药", "小米", "耐克",
+    "联想", "佳沃", "五矿", "保利", "碧桂园", "恒大", "绿地", "中海", "招商",
+    "远洋", "华润置地", "中粮", "中冶", "中航", "首创", "金茂", "世茂", "融创",
+}
+PERSON_AS_COMPANY_ENDS = (
+    "证券", "银行", "保险", "基金", "信托", "控股", "地产", "置业", "矿业",
+    "实业", "医药", "药业", "科技", "电子", "能源", "传媒", "物流", "贸易",
+    "环保", "通信", "网络", "软件", "智能", "教育", "广告", "装饰", "园林",
+    "机械", "检测", "认证", "汽车", "化工", "钢铁", "事务所", "研究院",
+)
+
+
+def _reclassify_company_terms(hits: list[Hit]) -> list[Hit]:
+    """把「像机构/品牌」的人名命中改判为公司，避免复核列表出现「人名：万科」。"""
+    for hit in hits:
+        if hit.category != "PERSON":
+            continue
+        if hit.text in PERSON_AS_COMPANY_WORDS or hit.text.endswith(PERSON_AS_COMPANY_ENDS):
+            hit.category = "COMPANY"
     return hits
 
 
@@ -1815,6 +1852,97 @@ def _restore_rpr(run_element, original_rpr) -> None:
         run_element.remove(current)
     if original_rpr is not None:
         run_element.insert(0, copy.deepcopy(original_rpr))
+
+
+def _recolor_masks(doc) -> None:
+    """全文档统一遮罩色：任何路径写入的 █ 都必须着浅灰。
+
+    首轮替换后会调用 _apply_mask_color，但「二轮回填」「残余补遮」等路径
+    只写了 █ 没有着色，导致同一份文档里黑块与浅灰块并存。
+    """
+    for para in iter_paragraphs(doc):
+        if "█" in paragraph_text(para):
+            _apply_mask_color(para)
+
+
+VML_NS = "urn:schemas-microsoft-com:vml"
+EMU_PER_PIXEL = 9525
+# 浏览器可直接渲染的图片格式；其余（emf/wmf 等）预览里给占位提示
+PREVIEW_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg"}
+
+
+def _docx_image_count(doc) -> int:
+    """文档包内图片文件数（去重），用于提示「图片内容未参与脱敏」。"""
+    seen: set[str] = set()
+    for part in doc.part.package.iter_parts():
+        for rel in getattr(part, "rels", {}).values():
+            if getattr(rel, "is_external", False):
+                continue
+            if not str(getattr(rel, "reltype", "")).endswith("/image"):
+                continue
+            target = str(getattr(getattr(rel, "target_part", None), "partname", "") or "")
+            if target:
+                seen.add(target)
+    return len(seen)
+
+
+def _image_preview_block(doc, rid: str, element) -> Optional[dict]:
+    """把一个图片引用转成预览块；只暴露 word/media 内的相对路径。"""
+    rel = doc.part.rels.get(rid or "")
+    if rel is None or getattr(rel, "is_external", False):
+        return None
+    if not str(getattr(rel, "reltype", "")).endswith("/image"):
+        return None
+    partname = str(getattr(rel.target_part, "partname", "")).lstrip("/")
+    if not partname.startswith("word/media/"):
+        return None
+    suffix = Path(partname).suffix.lower()
+    width = height = 0
+    for extent in element.iter(qn("wp:extent")):
+        try:
+            width = round(int(extent.get("cx") or 0) / EMU_PER_PIXEL)
+            height = round(int(extent.get("cy") or 0) / EMU_PER_PIXEL)
+        except (TypeError, ValueError):
+            width = height = 0
+        break
+    if not width:
+        # VML（w:pict）用 pt 标注尺寸
+        style = element.get("style") or ""
+        m_w = re.search(r"width:\s*([\d.]+)pt", style)
+        m_h = re.search(r"height:\s*([\d.]+)pt", style)
+        if m_w and m_h:
+            width = round(float(m_w.group(1)) * 96 / 72)
+            height = round(float(m_h.group(1)) * 96 / 72)
+    if suffix not in PREVIEW_IMAGE_SUFFIXES:
+        # emf/wmf 等浏览器不支持，给出占位说明，避免预览里整段空白
+        return {
+            "type": "image", "level": 0, "label": "", "changed": False,
+            "media": "", "width": width, "height": height,
+            "note": f"图片格式（{suffix or '未知'}）不支持预览，导出文档中仍保留原图",
+        }
+    return {
+        "type": "image", "level": 0, "label": "", "changed": False,
+        "media": partname, "width": width, "height": height,
+    }
+
+
+def _paragraph_image_blocks(para, doc) -> list[dict]:
+    """提取段落里的图片（DrawingML + VML），按文档顺序返回预览块。"""
+    blocks: list[dict] = []
+    for drawing in para._p.iter(qn("w:drawing")):
+        blip = next(iter(drawing.iter(qn("a:blip"))), None)
+        if blip is None:
+            continue
+        rid = blip.get(qn("r:embed")) or blip.get(qn("r:link"))
+        block = _image_preview_block(doc, rid, drawing)
+        if block:
+            blocks.append(block)
+    for imagedata in para._p.iter(f"{{{VML_NS}}}imagedata"):
+        rid = imagedata.get(qn("r:id"))
+        block = _image_preview_block(doc, rid, imagedata)
+        if block:
+            blocks.append(block)
+    return blocks
 
 
 def _residual_value_ok(value: str, category: str = "") -> bool:
@@ -2886,6 +3014,30 @@ def _full_context(text: str, start: int, end: int, limit: int = FULL_CONTEXT_LIM
     return prefix + re.sub(r"\s+", " ", text[begin:finish]).strip() + suffix
 
 
+_TABLE_LABEL_ENDS = (
+    "名称", "编号", "代码", "账号", "帐号", "账户", "标识", "类型", "方式",
+    "地址", "电话", "手机", "邮箱", "日期", "金额", "额度", "期限", "单位",
+    "职务", "岗位", "比例", "费率", "规格", "学校", "院校", "学历", "学位",
+    "职称", "年限", "经历", "机构", "情况", "简介", "要点", "专业", "性别",
+    "年龄", "民族", "籍贯", "住址", "面貌", "备注", "说明", "内容", "序号", "部门",
+)
+# 简历/人员表里高频出现的字段名：它们只是表头标签，不是值。
+_TABLE_LABEL_WORDS = {
+    "姓名", "性别", "年龄", "职称", "学历", "学位", "专业", "职务", "岗位",
+    "工作年限", "主要经历", "毕业学校", "毕业院校", "现所在机构", "政治面貌",
+    "婚姻状况", "联系电话", "电子邮箱", "身份证号", "单位简介", "机构情况",
+    "评价要点", "序号", "备注", "合计", "小计",
+}
+
+
+def _looks_like_field_label(text: str) -> bool:
+    """判断单元格文字是不是字段名/表头，而不是值。"""
+    text = (text or "").strip()
+    if not 2 <= len(text) <= 12:
+        return False
+    return text in _TABLE_LABEL_WORDS or text.endswith(_TABLE_LABEL_ENDS)
+
+
 def _table_contexts(doc) -> dict[str, str]:
     """为表格段落生成行/列标题上下文，避免独立单元格金额无法判断含义。"""
     contexts: dict[str, str] = {}
@@ -2903,6 +3055,10 @@ def _table_contexts(doc) -> dict[str, str]:
                           for cell in row.cells]
             row_label = next((text for text in cell_texts if text), "")
             for column_index, cell in enumerate(row.cells):
+                # 单元格本身就是字段名（「职称」「毕业学校」「工作年限」）时不能再拼锚点：
+                # 拼出来是「姓名：职称」，会把人造词当人名/公司识别出来。
+                if _looks_like_field_label(cell_texts[column_index]):
+                    continue
                 parts: list[str] = []
                 if row_label and row_label not in {cell_texts[column_index], "合计", "小计"}:
                     parts.append(row_label)
@@ -2927,13 +3083,7 @@ def _row_field_label(cell_texts: list[str], column_index: int) -> str:
     if column_index <= 0 or column_index - 1 >= len(cell_texts):
         return ""
     text = (cell_texts[column_index - 1] or "").strip()
-    if not 2 <= len(text) <= 12:
-        return ""
-    if text.endswith(("名称", "编号", "代码", "账号", "帐号", "账户", "标识", "类型",
-                      "方式", "地址", "电话", "手机", "邮箱", "日期", "金额", "额度",
-                      "期限", "单位", "职务", "岗位", "比例", "费率", "规格")):
-        return text
-    return ""
+    return text if _looks_like_field_label(text) else ""
 
 
 def _table_semantics(doc) -> tuple[dict[str, str], dict[str, list[tuple[int, int, str]]], dict[str, dict]]:
@@ -3850,6 +4000,7 @@ def build_preview_document(
                 "rows": rows, "col_widths": col_width_css}
 
     blocks: list[dict] = []
+    image_total = 0
     if suffix == ".docx":
         doc = Document(str(src))
         occurrence_indices = _docx_occurrence_indices(doc)
@@ -3870,13 +4021,29 @@ def build_preview_document(
                 text = paragraph_text(para)
                 if text.strip():
                     level = _heading_level(para)
-                    blocks.append(make_block(
-                        factory, text, "heading" if level else "paragraph", level,
-                        preset_hits=record_hits.get(_paragraph_location_key(para)),
-                        style_segments=_run_segments(para),
-                        block_style=_paragraph_style(para)))
+                    try:
+                        blocks.append(make_block(
+                            factory, text, "heading" if level else "paragraph", level,
+                            preset_hits=record_hits.get(_paragraph_location_key(para)),
+                            style_segments=_run_segments(para),
+                            block_style=_paragraph_style(para)))
+                    except Exception:  # 单个异常段落不能拖垮整份预览
+                        LOGGER.exception("预览段落生成失败")
+                        blocks.append({"type": "paragraph", "level": 0, "label": "",
+                                       "changed": False, "original": text, "redacted": text,
+                                       "original_parts": [{"text": text, "changed": False, "style": {}}],
+                                       "redacted_parts": [{"text": text, "changed": False, "style": {}}]})
+                # 图片（扫描件/证书截图）以前被整段跳过，导致图片多的文档预览大片空白
+                try:
+                    blocks.extend(_paragraph_image_blocks(para, doc))
+                except Exception:
+                    LOGGER.exception("预览图片提取失败")
             elif child.tag == qn("w:tbl"):
-                blocks.append(make_table_block(factory, Table(child, doc)))
+                try:
+                    blocks.append(make_table_block(factory, Table(child, doc)))
+                except Exception:
+                    LOGGER.exception("预览表格生成失败")
+        image_total = _docx_image_count(doc)
         for para, label in _iter_content_paragraphs(doc):
             text = paragraph_text(para)
             if text.strip():
@@ -3909,6 +4076,8 @@ def build_preview_document(
         "changed_blocks": sum(1 for b in blocks if b["changed"]),
         "entities": len(factory.items),
         "occurrences": occurrences,
+        "images": image_total,
+        "image_blocks": sum(1 for b in blocks if b.get("type") == "image"),
     }
 
 
@@ -4371,6 +4540,7 @@ def redact_document(
     suffix = src.suffix.lower()
     stem = _sanitize_stem(src.name)
     processed_occurrences = 0
+    image_count = 0
 
     def _scrub_docx_metadata(document) -> None:
         props = document.core_properties
@@ -4432,6 +4602,9 @@ def redact_document(
         # 二次回填：同一敏感值可能在别处以"无锚点/未检出"的形态重复出现。
         # 用首轮已确认的原文→掩码映射在全文档补遮，保证检出即全量回填。
         _apply_known_values_docx(doc, factory)
+        # 二轮回填写入的 █ 没有走首轮着色，必须统一补色，否则导出稿黑块/灰块并存
+        _recolor_masks(doc)
+        image_count = _docx_image_count(doc)
         out_file = out_dir / f"{stem}_脱敏.docx"
         out_dir.mkdir(parents=True, exist_ok=True)
         _scrub_docx_metadata(doc)
@@ -4482,6 +4655,11 @@ def redact_document(
                      "、".join(f"{i['category_cn']}:{i['text']}" for i in residual_leaks[:20]))
         for leak in reversed(residual_leaks):
             warnings.insert(0, f"【漏遮拦截】已识别实体仍为明文：{leak['category_cn']} {leak['text']}")
+    if image_count:
+        # 图片（扫描件/截图）里的文字不在识别范围内，导出前必须明确提示，
+        # 避免用户把「文字已脱敏」误当成「整份文档已脱敏」。
+        warnings.append(
+            f"文档含 {image_count} 张图片（扫描件/截图），图片中的文字不会被识别或脱敏，请人工核对")
     payload = {
         "version": 2,
         "tool": "遂新脱敏 v3",
@@ -4514,6 +4692,7 @@ def redact_document(
         "excluded_values": excluded_values,
         "elapsed": round(time.time() - t0, 2),
         "mapping_encrypted": bool(password),
+        "images": image_count,
     }
 
 

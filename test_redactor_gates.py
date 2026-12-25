@@ -333,3 +333,25 @@ def test_v9_vocational_center_is_gov_unit():
     assert [(hit.category, hit.text) for hit in hits] == [
         ("GOV_UNIT", "临江市清和县职业教育中心")]
 
+
+def test_v10_table_header_not_person():
+    # 表格里「姓名」当锚点、单元格本身是表头字段时，不能把表头拼成人名
+    for header in ("时间", "职称", "毕业学校", "学历", "主要经历", "现所在机构或部门"):
+        assert redactor.detect_with_context(header, "表格｜姓名：") == [], header
+    # 真实姓名不受影响
+    hits = redactor.detect_with_context("朱虹", "表格｜姓名：")
+    assert [(hit.category, hit.text) for hit in hits] == [("PERSON", "朱虹")]
+    # 角色锚点后接「签字或盖章」这类人造词也不能当人名
+    assert redactor.detect("授权代表：               签字或盖章") == []
+
+
+def test_v10_person_terms_reclassified_and_dropped():
+    # 客户名单里的品牌短名不是人名，按公司口径处理
+    hits = [redactor.Hit(0, 2, "PERSON", "万科"),
+            redactor.Hit(3, 7, "PERSON", "华龙证券")]
+    assert [h.category for h in redactor._reclassify_company_terms(hits)] == ["COMPANY", "COMPANY"]
+    # 泛称/评价语不能被判成人名
+    for word in ("房地产业", "金融客户", "陈述较好", "陈述一般", "管好税", "后方"):
+        assert not any(h.category == "PERSON"
+                       for h in redactor.detect_with_context(word, "表格｜姓名：")), word
+

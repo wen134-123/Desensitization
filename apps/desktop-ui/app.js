@@ -705,6 +705,7 @@
       });
     }).then(function (data) {
       if (seq !== state.previewSeq) return;
+      if (!data || !Array.isArray(data.blocks)) throw new Error("预览数据格式异常");
       state.preview = data;
       renderPreview(data);
       if (progress) { progress.classList.remove("active"); hide(progress); }
@@ -741,22 +742,40 @@
       visible.forEach(function (block) {
         var row = document.createElement("div");
         row.className = "compare-row" + (block.changed ? " changed" : "");
-        if (block.type === "table") {
-          row.appendChild(buildTableSide(block, "original"));
-          row.appendChild(buildTableSide(block, "redacted"));
-        } else {
-          row.appendChild(buildTextSide(block, "original"));
-          row.appendChild(buildTextSide(block, "redacted"));
+        // 单个内容块渲染异常不能把整页变成空白：捕获后降级成纯文本/提示
+        try {
+          if (block.type === "image") {
+            row.appendChild(buildImageSide(block));
+            row.appendChild(buildImageSide(block));
+          } else if (block.type === "table") {
+            row.appendChild(buildTableSide(block, "original"));
+            row.appendChild(buildTableSide(block, "redacted"));
+          } else {
+            row.appendChild(buildTextSide(block, "original"));
+            row.appendChild(buildTextSide(block, "redacted"));
+          }
+        } catch (err) {
+          console.error("预览内容块渲染失败", err, block);
+          row.className = "compare-row compare-row-error";
+          var failNote = document.createElement("div");
+          failNote.className = "compare-cell";
+          failNote.textContent = "此内容块渲染失败：" + ((err && err.message) || err) +
+            "；原文：" + (block.original || "");
+          row.appendChild(failNote);
         }
         body.appendChild(row);
       });
     }
     syncCompareDivider();
 
-    $("previewSubtitle").textContent =
+    var subtitle =
       ($("onlyChanged").checked ? "有变化内容块 " + blocks.length + " 个；" : "") +
       "全文共 " + data.blocks.length + " 个内容块，" + data.changed_blocks +
       " 个有变化；替换 " + data.entities + " 个实体、" + data.occurrences + " 处。";
+    if (data.images) {
+      subtitle += " 注意：文档含 " + data.images + " 张图片（扫描件/截图），图片中的文字不会被识别或脱敏，请人工核对。";
+    }
+    $("previewSubtitle").textContent = subtitle;
 
     var pager = $("previewPager");
     if (pager) {
@@ -785,7 +804,12 @@
       paragraph.className = "doc-heading doc-h" + level;
     } else { paragraph.className = "doc-p"; }
     applyStyle(paragraph, block.style);
-    fillParts(paragraph, parts, hlClass, side);
+    // 片段数据缺失时退化为整段文字，避免整块空白
+    if ((!parts || !parts.length) && block[side]) {
+      paragraph.textContent = block[side];
+    } else {
+      fillParts(paragraph, parts, hlClass, side);
+    }
     cell.appendChild(paragraph);
     return cell;
   }
@@ -795,6 +819,37 @@
     var body = $("compareBody");
     if (!compare || !body) return;
     compare.style.setProperty("--compare-scrollbar-width", Math.max(0, body.offsetWidth - body.clientWidth) + "px");
+  }
+
+  function buildImageSide(block) {
+    var cell = document.createElement("div");
+    cell.className = "compare-cell doc-cell doc-image";
+    var label = document.createElement("span");
+    label.className = "doc-label";
+    label.textContent = "图片 · 图片内文字不参与脱敏";
+    cell.appendChild(label);
+    if (block.media && state.jobId) {
+      var img = document.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.alt = "文档图片（未脱敏）";
+      // 尺寸交给 CSS 的 max-width/max-height 等比缩放，写死 px 会把整页扫描图撑破版面
+      // 图片读不出来时给出说明，不能留一块空白让用户以为预览丢了内容
+      img.onerror = function () {
+        var hint = document.createElement("span");
+        hint.className = "doc-image-hint";
+        hint.textContent = "图片加载失败，无法预览（不影响导出，导出文档仍保留原图）";
+        if (img.parentNode) img.parentNode.replaceChild(hint, img);
+      };
+      img.src = "/api/jobs/" + state.jobId + "/media/" + block.media;
+      cell.appendChild(img);
+    } else {
+      var note = document.createElement("span");
+      note.className = "doc-image-hint";
+      note.textContent = block.note || "该图片格式不支持预览（导出文档仍保留原图）";
+      cell.appendChild(note);
+    }
+    return cell;
   }
 
   function buildTableSide(block, side) {
@@ -816,7 +871,12 @@
       row.forEach(function (cellData) {
         var td = document.createElement("td");
         applyStyle(td, cellData.style);
-        fillParts(td, cellData[side + "_parts"], hlClass, side);
+        var cellParts = cellData[side + "_parts"];
+        if (!cellParts || !cellParts.length) {
+          td.textContent = cellData[side] || "";
+        } else {
+          fillParts(td, cellParts, hlClass, side);
+        }
         tr.appendChild(td);
       });
       table.appendChild(tr);
@@ -1927,6 +1987,9 @@
     var subtitle = "共 " + data.entities + " 个实体、" + data.occurrences + " 处替换";
     if (data.irreversible_entities) subtitle += "；其中 " + data.irreversible_entities + " 个实体使用不可还原策略";
     subtitle += "。耗时 " + data.elapsed + " 秒。";
+    if (data.images) {
+      subtitle += " 注意：文档含 " + data.images + " 张图片（扫描件/截图），图片中的文字不会被识别或脱敏，请人工核对。";
+    }
     $("resultSubtitle").textContent = subtitle;
 
     var hasRestore = (data.reversible_entities || 0) > 0;

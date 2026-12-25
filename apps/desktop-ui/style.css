@@ -1467,6 +1467,31 @@ body[data-view="work"] .steps { display: flex; }
   color: #64748b;
   font: 600 10.5px/1.7 -apple-system, "PingFang SC", sans-serif;
 }
+.doc-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  height: auto;
+  margin-top: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+.doc-image-hint {
+  display: block;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+}
+.compare-row-error .compare-cell {
+  color: #b91c1c;
+  background: #fef2f2;
+}
 .doc-cell-table { padding: 8px 12px; overflow: auto; min-width: 0; }
 .doc-table {
   width: 100%;

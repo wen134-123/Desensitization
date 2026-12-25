@@ -26,6 +26,7 @@ import threading
 import time
 import uuid
 import webbrowser
+import zipfile
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -35,7 +36,7 @@ from urllib.parse import quote, urlsplit
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -741,6 +742,7 @@ async def redact(req: RedactRequest):
         "irreversible_entities": len(result["items"]) - reversible,
         "occurrences": result["occurrences"],
         "warnings": result["warnings"],
+        "images": result.get("images", 0),
         "elapsed": result["elapsed"],
         "mapping_encrypted": result["mapping_encrypted"],
         "files": files,
@@ -1869,6 +1871,37 @@ async def restore(
         "replaced": result["replaced"],
         "file": _file_info(job_id, "restored", out_path, out_name),
     }
+
+
+# ---------------------------------------------------------------------
+# 任务内图片：预览里还原扫描件/截图，避免图片多的文档预览大片空白
+# ---------------------------------------------------------------------
+PREVIEW_MEDIA_TYPES = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".gif": "image/gif", ".bmp": "image/bmp", ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+}
+
+
+@app.get("/api/jobs/{job_id}/media/{media_path:path}")
+async def job_media(job_id: str, media_path: str):
+    _require_license()
+    manifest = _load_manifest(job_id)
+    src = _job_path(job_id) / manifest["source"]
+    if not src.is_file():
+        raise HTTPException(404, "源文件已丢失，请重新上传")
+    if not media_path.startswith("word/media/") or ".." in media_path:
+        raise HTTPException(404, "图片不存在")
+    media_type = PREVIEW_MEDIA_TYPES.get(Path(media_path).suffix.lower())
+    if not media_type:
+        raise HTTPException(404, "图片不存在")
+    try:
+        with zipfile.ZipFile(src) as archive:
+            data = archive.read(media_path)
+    except (KeyError, zipfile.BadZipFile):
+        raise HTTPException(404, "图片不存在")
+    return Response(content=data, media_type=media_type,
+                    headers={"Cache-Control": "private, max-age=3600"})
 
 
 # ---------------------------------------------------------------------
