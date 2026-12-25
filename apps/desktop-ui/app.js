@@ -85,7 +85,8 @@
     { value: "delete", label: "严格删除（不可还原）" }
   ];
 
-  var DOC_EXT = [".docx", ".txt", ".md", ".markdown"];
+  var DOC_EXT = [".doc", ".docx", ".txt", ".md", ".markdown"];
+  var RESTORE_DOC_EXT = [".docx", ".txt", ".md", ".markdown"];
   var MAX_SIZE = 800 * 1024 * 1024;
   var FEEDBACK_HIGH_RISK_DOMAINS = {
     legal: true,
@@ -515,7 +516,7 @@
     setAlert($("uploadZoneError"), "");
     if (!file) return;
     if (DOC_EXT.indexOf(extOf(file.name)) < 0) {
-      setAlert($("uploadZoneError"), "只支持 .docx / .txt / .md 文件，当前为：" + (extOf(file.name) || "未知格式"));
+      setAlert($("uploadZoneError"), "只支持 .doc / .docx / .txt / .md 文件，当前为：" + (extOf(file.name) || "未知格式"));
       return;
     }
     if (file.size > MAX_SIZE) {
@@ -529,6 +530,11 @@
     var name = document.createElement("span"); name.textContent = file.name;
     var size = document.createElement("span"); size.className = "size"; size.textContent = formatSize(file.size);
     meta.appendChild(name); meta.appendChild(size);
+    if (extOf(file.name) === ".doc") {
+      var legacy = document.createElement("span"); legacy.className = "size";
+      legacy.textContent = "旧版 .doc · 识别与导出按 .docx 处理";
+      meta.appendChild(legacy);
+    }
     show(meta);
     $("analyzeBtn").disabled = false;
   }
@@ -2027,7 +2033,7 @@
     var map = $("restoreMap").files && $("restoreMap").files[0];
     var msg = $("restoreMsg"); msg.innerHTML = ""; hide($("restoreResult"));
     if (!doc || !map) { setAlert(msg, "请同时选择脱敏后的文档和映射文件", "error"); return; }
-    if (DOC_EXT.indexOf(extOf(doc.name)) < 0) { setAlert(msg, "文档格式不支持", "error"); return; }
+    if (RESTORE_DOC_EXT.indexOf(extOf(doc.name)) < 0) { setAlert(msg, "文档格式不支持", "error"); return; }
     if ([".enc", ".json", ".maskmap"].indexOf(extOf(map.name)) < 0) { setAlert(msg, "映射文件格式不支持", "error"); return; }
 
     state.restoring = true;

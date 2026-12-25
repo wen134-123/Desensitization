@@ -51,6 +51,9 @@ hiddenimports = [
     "webview.platforms.edgechromium",
     "clr_loader",
     "pythonnet",
+    "win32com",
+    "win32com.client",
+    "pythoncom",
 ]
 
 a = Analysis(

@@ -59,6 +59,8 @@ NO_STORE = {"Cache-Control": "no-store, must-revalidate"}
 MAX_UPLOAD = 800 * 1024 * 1024
 JOB_TTL = 24 * 3600
 ALLOWED_DOCS = {".docx", ".txt", ".md", ".markdown"}
+# .doc 需先转成 .docx 才能识别，还原时仍只接受 .docx / .txt / .md
+ALLOWED_UPLOADS = ALLOWED_DOCS | {".doc"}
 ALLOWED_MAPS = {".json", ".enc", ".maskmap"}
 
 app = FastAPI(title="遂新脱敏", docs_url=None, redoc_url=None)
@@ -238,6 +240,117 @@ async def _save_upload(upload: UploadFile, dest: Path, allowed: set[str]) -> int
         dest.unlink(missing_ok=True)
         raise HTTPException(400, "文件为空")
     return size
+
+
+SOFFICE_CANDIDATES = (
+    "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+    "/usr/bin/soffice",
+    "/usr/local/bin/soffice",
+    r"C:\Program Files\LibreOffice\program\soffice.exe",
+    r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+)
+# Word 与 WPS 的 COM 接口一致，按顺序尝试
+WORD_PROG_IDS = ("Word.Application", "KWps.Application")
+
+
+def _file_head(path: Path, size: int = 8) -> bytes:
+    try:
+        with path.open("rb") as fh:
+            return fh.read(size)
+    except OSError:
+        return b""
+
+
+def _convert_with_textutil(src: Path, target: Path) -> None:
+    proc = subprocess.run(
+        ["textutil", "-convert", "docx", "-output", str(target), str(src)],
+        capture_output=True, text=True, timeout=180,
+    )
+    if proc.returncode != 0 or not target.exists():
+        raise RuntimeError((proc.stderr or "textutil 转换失败").strip())
+
+
+def _convert_with_soffice(src: Path, target: Path) -> None:
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        soffice = next((p for p in SOFFICE_CANDIDATES if Path(p).is_file()), None)
+    if not soffice:
+        raise RuntimeError("未找到 LibreOffice")
+    out_dir = target.parent
+    proc = subprocess.run(
+        [soffice, "--headless", "--norestore", "--convert-to", "docx",
+         "--outdir", str(out_dir), str(src)],
+        capture_output=True, text=True, timeout=180,
+    )
+    produced = out_dir / f"{src.stem}.docx"
+    if proc.returncode != 0 or not produced.exists():
+        raise RuntimeError((proc.stderr or proc.stdout or "LibreOffice 转换失败").strip())
+    if produced != target:
+        produced.replace(target)
+
+
+def _convert_with_word(src: Path, target: Path) -> None:
+    import pythoncom  # type: ignore
+    import win32com.client  # type: ignore
+
+    pythoncom.CoInitialize()
+    app = None
+    try:
+        last_error: Exception | None = None
+        for prog_id in WORD_PROG_IDS:
+            try:
+                app = win32com.client.DispatchEx(prog_id)
+                break
+            except Exception as exc:  # 未安装该组件
+                last_error = exc
+        if app is None:
+            raise RuntimeError(f"未找到 Word / WPS：{last_error}")
+        app.Visible = False
+        app.DisplayAlerts = 0
+        doc = app.Documents.Open(str(src), ReadOnly=True, AddToRecentFiles=False)
+        try:
+            doc.SaveAs(str(target), FileFormat=12)  # wdFormatXMLDocument
+        finally:
+            doc.Close(False)
+    finally:
+        if app is not None:
+            app.Quit()
+        pythoncom.CoUninitialize()
+
+
+def _convert_legacy_doc(src: Path) -> Path:
+    """把 .doc 转成同目录 .docx，返回可被引擎直接识别的路径。
+
+    兼容扩展名写成 .doc 但内容其实是 docx / RTF / HTML 的文件：
+    内容本身是 docx 时直接改名复制，其余走系统转换器
+    （macOS textutil / Windows Word·WPS / 全平台 LibreOffice）。
+    """
+    target = src.with_suffix(".docx")
+    if target.exists():
+        return target
+    if _file_head(src)[:4] == b"PK\x03\x04":
+        shutil.copyfile(src, target)
+        return target
+    if platform.system() == "Darwin":
+        steps = [_convert_with_textutil, _convert_with_soffice]
+    elif platform.system() == "Windows":
+        steps = [_convert_with_word, _convert_with_soffice]
+    else:
+        steps = [_convert_with_soffice]
+    errors: list[str] = []
+    for step in steps:
+        try:
+            step(src, target)
+            if target.exists():
+                return target
+        except Exception as exc:
+            errors.append(str(exc))
+    target.unlink(missing_ok=True)
+    detail = "；".join(e for e in errors if e) or "未知原因"
+    raise HTTPException(
+        400,
+        f"无法转换 .doc 文件，请在 Word / WPS 中另存为 .docx 后重试（{detail}）",
+    )
 
 
 def _file_info(job_id: str, kind: str, path: Path, display_name: str) -> dict:
@@ -463,13 +576,16 @@ async def analyze(
 ):
     _require_license()
     suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in ALLOWED_DOCS:
-        raise HTTPException(400, "当前支持 .docx / .txt / .md 文件")
+    if suffix not in ALLOWED_UPLOADS:
+        raise HTTPException(400, "当前支持 .doc / .docx / .txt / .md 文件")
     job_id, job_dir = _new_job()
     display_name = _safe_name(file.filename, f"文档{suffix}")
     src = job_dir / display_name
-    size = await _save_upload(file, src, ALLOWED_DOCS)
+    size = await _save_upload(file, src, ALLOWED_UPLOADS)
     try:
+        if suffix == ".doc":
+            # .doc 先转成 .docx，后续识别 / 预览 / 导出 / 还原全部按 docx 处理
+            src = await run_in_threadpool(_convert_legacy_doc, src)
         analysis = await run_in_threadpool(
             redactor.analyze_document,
             src,

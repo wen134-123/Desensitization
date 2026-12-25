@@ -101,15 +101,15 @@
       <!-- Step 1: 上传 + 配置 -->
       <div id="uploadCard" class="card">
         <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖入标书文件">
-          <input id="fileInput" type="file" accept=".docx,.txt,.md,.markdown" hidden>
+          <input id="fileInput" type="file" accept=".doc,.docx,.txt,.md,.markdown" hidden>
           <div class="drop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6">
               <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/>
               <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>
             </svg>
           </div>
-          <div class="drop-title">拖入标书，或点击选择文件</div>
-          <div class="drop-sub">支持 .docx / .txt / .md，单个文件最大 800MB</div>
+          <div class="drop-title">拖入或点击选择文件</div>
+          <div class="drop-sub">支持 .doc / .docx / .txt / .md，单个文件最大 800MB</div>
           <div id="uploadZoneError" class="drop-error hidden" role="alert"></div>
           <div id="fileMeta" class="file-meta hidden"></div>
         </div>
@@ -169,6 +169,7 @@
                 <span>一键设置</span>
                 <select id="quickStrategy">
                   <option value="">无</option>
+                  <option value="none">不需脱敏（保留原文）</option>
                   <option value="fake">假名替换（可还原）</option>
                   <option value="star">星号遮盖（不可还原）</option>
                   <option value="mask">涂色遮罩（不可还原）</option>
