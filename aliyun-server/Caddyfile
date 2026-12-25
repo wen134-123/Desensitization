@@ -15,13 +15,23 @@
 	@legacy_release path /release-checklist /release-checklist/
 	redir @legacy_release /docs permanent
 
+	# 去掉多余尾斜杠，统一到规范 URL（静态导出无目录索引页）
+	@trailing_slash path_regexp slash ^(.+)/$
+	redir @trailing_slash {re.slash.1} permanent
+
 	handle @backend {
 		reverse_proxy backend:8000
 	}
 
 	handle {
 		root * /srv/site
-		try_files {path} {path}.html {path}/ /index.html
+		# 不存在的路径必须返回 404，避免软 404 拖累收录
+		try_files {path} {path}.html {path}/index.html =404
+		file_server
+	}
+
+	handle_errors {
+		rewrite * /404.html
 		file_server
 	}
 
@@ -31,6 +41,10 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 	}
+
+	# sitemap 用 application/xml，部分搜索引擎校验器只认这个
+	@sitemap path /sitemap.xml
+	header @sitemap Content-Type "application/xml; charset=utf-8"
 
 	# 访问日志：便于排查搜索引擎抓取与 404；API 请求含令牌头，跳过不落盘
 	log {
