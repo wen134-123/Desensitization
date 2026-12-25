@@ -919,7 +919,14 @@
   function applyStyle(el, styles) {
     Object.keys(styles || {}).forEach(function (key) {
       var value = styles[key];
-      if (value !== null && value !== undefined && value !== "") el.style[key] = value;
+      if (value === null || value === undefined || value === "") return;
+      // 防御：异常行距/字号会把单个段落撑成几十万像素高，整页看起来就是空白
+      if (key === "line-height" || key === "font-size") {
+        var num = parseFloat(value);
+        var isPt = String(value).indexOf("pt") >= 0;
+        if (!isNaN(num) && num > (isPt ? 200 : 6)) return;
+      }
+      el.style[key] = value;
     });
   }
 

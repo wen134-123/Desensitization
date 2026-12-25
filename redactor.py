@@ -3664,10 +3664,33 @@ def _style_chain_css(style) -> dict:
                 value = _css_pt(getattr(pf, attr, None))
                 if value:
                     css.setdefault(prop, value)
-            if pf.line_spacing:
-                css.setdefault("line-height", str(pf.line_spacing))
+            line_height = _css_line_height(pf.line_spacing)
+            if line_height:
+                css.setdefault("line-height", line_height)
         style = getattr(style, "base_style", None)
     return css
+
+
+def _css_line_height(value) -> str:
+    """行距转 CSS：倍数照抄，固定值（Length/EMU）要换算成 pt。
+
+    原来直接 str(line_spacing)，固定值 28 磅会输出 "355600"（EMU），
+    在 CSS 里被当成 35 万倍行距，单个段落就把预览撑成几十万像素高的空白页。
+    """
+    if value is None:
+        return ""
+    pt = getattr(value, "pt", None)
+    if pt is not None:
+        if not 1 <= pt <= 200:
+            return ""
+        return f"{pt:.2f}pt"
+    try:
+        multiple = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if not 0.5 <= multiple <= 5:
+        return ""
+    return str(round(multiple, 2))
 
 
 def _paragraph_style(para: Paragraph) -> dict:
@@ -3690,8 +3713,9 @@ def _paragraph_style(para: Paragraph) -> dict:
         value = _css_pt(getattr(pf, attr, None))
         if value:
             css[prop] = value
-    if pf.line_spacing:
-        css["line-height"] = str(pf.line_spacing)
+    line_height = _css_line_height(pf.line_spacing)
+    if line_height:
+        css["line-height"] = line_height
     return css
 
 

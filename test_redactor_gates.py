@@ -3,6 +3,7 @@
 
 import redactor
 from docx import Document
+from docx.shared import Length
 
 
 def categories(text: str) -> list[str]:
@@ -354,4 +355,12 @@ def test_v10_person_terms_reclassified_and_dropped():
     for word in ("房地产业", "金融客户", "陈述较好", "陈述一般", "管好税", "后方"):
         assert not any(h.category == "PERSON"
                        for h in redactor.detect_with_context(word, "表格｜姓名：")), word
+
+
+def test_v11_line_height_units():
+    # 固定行距返回 Length(EMU)，必须换算成 pt；原样输出会变成 35 万倍行距撑出空白页
+    assert redactor._css_line_height(Length(355600)) == "28.00pt"
+    assert redactor._css_line_height(1.5) == "1.5"
+    assert redactor._css_line_height(355600) == ""
+    assert redactor._css_line_height(None) == ""
 
