@@ -364,3 +364,14 @@ def test_v11_line_height_units():
     assert redactor._css_line_height(355600) == ""
     assert redactor._css_line_height(None) == ""
 
+
+def test_v12_company_phrases_not_company():
+    # 描述句/量词短语不是公司名（国开证券标书里成片出现）
+    for phrase in ("特大型企业集团", "省市开设10家证券营业部", "省市开设24家分公司",
+                   "四大会计师事务所", "海外上市公司", "国内知名大型企业集团",
+                   "大型集团", "中税风控专家团队"):
+        assert not any(h.category == "COMPANY" for h in redactor.detect(phrase)), phrase
+    # 真实公司名不受影响
+    assert redactor._company_ok("中国长城资产管理股份有限公司北京分公司")
+    assert redactor._company_ok("山东重工集团山重融资租赁有限公司")
+

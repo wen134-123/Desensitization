@@ -484,6 +484,27 @@ ROAD_NAME_RE = re.compile(
 STREET_RANGE_RE = re.compile(
     r"\d+\s*[—－—]\s*\d+\s*号街区", re.I)
 COMPANY_PHRASE_STOP = ("原厂", "出厂", "关键设备提供")
+# 描述性/量词短语不是公司名：「特大型企业集团」「省市开设10家证券营业部」
+COMPANY_DESCRIPTOR_RE = re.compile(
+    r"^(?:特大型?|大型|中型|小型|中小型|国有|民营|外资|中外合资|各类|各大|多家|数家"
+    r"|四大|海外|跨国|非居民|国内|国内外)"
+    r"(?:型)?(?:企业|公司|集团|机构|上市公司)?"
+)
+COMPANY_VERB_STOP = ("开设", "设立", "下设", "成立", "拥有", "覆盖", "共计", "合计",
+                     "分布在", "包括", "任职", "加入", "依托", "知名", "先后", "以及")
+# 以团队/小组等收尾的是内部组织，不是对外主体
+COMPANY_BAD_TAIL = ("团队", "小组", "专家组", "专家", "事业部")
+# 只有通称、没有具体字号的短语不能当公司名
+COMPANY_GENERIC_ONLY = {
+    "会计师事务所", "四大会计师事务所", "证券公司", "上市公司", "海外上市公司",
+    "跨国集团", "企业集团", "集团公司", "分公司", "子公司", "营业部", "证券营业部",
+    "资产管理公司", "非居民资产管理公司", "基金公司", "保险公司", "商业银行",
+    "信托公司", "租赁公司", "融资租赁公司",
+}
+COMPANY_JOIN_RE = re.compile(
+    r"(?:银行|公司|集团|事务所|中心|医院|学校|企业).*(?:和|与|及)"
+    r".*(?:银行|公司|集团|事务所|企业)"
+)
 CODE_LABEL_RE = re.compile(
     r"(?:项目|招标|采购|合同|内部|工程|文件|标段)?(?:编号|代号|编码|标号|项目号)"
     r"\s*[:：]?\s*([\u4e00-\u9fa5A-Za-z0-9][\u4e00-\u9fa5A-Za-z0-9\-_/—－.（）()]{2,30})")
@@ -950,6 +971,20 @@ def _company_ok(name: str) -> bool:
     if not _keep_company({"text": name}):
         return False
     if any(word in name for word in COMPANY_PHRASE_STOP):
+        return False
+    if name in COMPANY_GENERIC_ONLY:
+        return False
+    if COMPANY_DESCRIPTOR_RE.match(name):
+        return False
+    if any(word in name for word in COMPANY_VERB_STOP):
+        return False
+    if COMPANY_JOIN_RE.search(name):
+        return False
+    if name.endswith(COMPANY_BAD_TAIL):
+        return False
+    if name[0] in "于在由对从和与及":  # 左扩把介词带进来了
+        return False
+    if re.search(r"\d+\s*家", name):
         return False
     if name.endswith("大学") and not re.search(r"有限|集团|公司|股份|控股", name):
         return False
@@ -1645,6 +1680,11 @@ def detect(
                 add(match.start(group_index), match.end(group_index), "PERSON", "规则", name, "medium")
 
     hits = _reclassify_company_terms(hits)
+    # 模型也会把「XX专家团队」判成公司，统一按内部组织丢掉
+    hits = [h for h in hits
+            if not (h.category == "COMPANY"
+                    and (h.text.endswith(COMPANY_BAD_TAIL)
+                         or COMPANY_DESCRIPTOR_RE.match(h.text)))]
     hits = _expand_code_spans(text, hits)
     hits.sort(key=lambda h: h.start)
     return hits
